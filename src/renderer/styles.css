@@ -9413,7 +9413,8 @@ dialog[aria-label="Sarin's Swarm setup"]::backdrop {
   margin: 0;
 }
 
-[data-metal-button] [data-swarm-glyph], [data-metal-icon-button] [data-swarm-glyph] {
+/* Icons stay put unless "Animate icons on hover" is on, which data-icon-reduced already encodes. */
+[data-metal-button] [data-swarm-glyph][data-icon-reduced], [data-metal-icon-button] [data-swarm-glyph][data-icon-reduced] {
   transform: none !important;
 }
 
@@ -13181,7 +13182,7 @@ button[aria-haspopup="dialog"]:hover:not(:disabled) {
   transform: translateX(calc(var(--segment-index) * (100% + var(--segment-gap))));
   border: var(--border-width) solid color-mix(in srgb, var(--color-wordmark-ink) 70%, transparent);
   border-radius: var(--radius-spring-control);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--color-wordmark-ink) 32%, transparent), color-mix(in srgb, var(--color-wordmark-ink) 12%, transparent));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-wordmark-ink) 16%, var(--color-spring-forest)), color-mix(in srgb, var(--color-wordmark-ink) 6%, var(--color-spring-forest)));
   box-shadow: 0 0 18px color-mix(in srgb, var(--color-wordmark-ink) 30%, transparent), inset 0 1px 0 color-mix(in srgb, var(--color-wordmark-ink) 45%, transparent);
   transition: transform calc(460ms * var(--swarm-motion-speed)) cubic-bezier(.34, 1.4, .5, 1);
 }
@@ -13204,6 +13205,7 @@ button[aria-haspopup="dialog"]:hover:not(:disabled) {
 }
 [data-launch-screen] [data-setup-surface] [data-splash-segment] > .astryx-button[aria-pressed="true"] {
   opacity: 1;
+  color: var(--color-text-primary) !important;
   background: transparent !important;
   border-color: transparent !important;
 }
@@ -13385,3 +13387,9 @@ button[aria-haspopup="dialog"]:hover:not(:disabled) {
   min-height: 0;
   max-height: 100%;
 }
+[data-rail-summary] { padding: var(--spacing-1) var(--spacing-3); font-family: var(--font-family-code) !important; font-size: 10px !important; letter-spacing: .06em; }
+[data-permission-banner][data-permission-ready] {
+  border-color: color-mix(in srgb, var(--color-success) 45%, transparent);
+  background: color-mix(in srgb, var(--color-success) 10%, var(--color-background-popover));
+}
+:root[data-motion="still"] [data-empty-invite] { animation: none; background-position: 50% 0; }

@@ -48,7 +48,7 @@ export default function ShortcutSheet({ onClose }: { onClose: () => void }) {
     <VStack padding={5} gap={4}>
       <HStack hAlign="between">
         <Heading level={2}>Keyboard shortcuts</Heading>
-        <IconButton label="Close shortcuts" tooltip="Close" icon={<X />} variant="ghost" onClick={onClose} />
+        <IconButton label="Close shortcuts" icon={<X />} variant="ghost" onClick={onClose} />
       </HStack>
       {shortcuts.map(section => <VStack key={section.group} gap={2}>
         <Text type="label" color="secondary">{section.group.toUpperCase()}</Text>

@@ -17,7 +17,7 @@ const bridge: SwarmBridge = {
     onData: callback => subscribe<PtyData>('pty:data', callback),
     onExit: callback => subscribe<PtyExit>('pty:exit', callback)
   },
-  app: { info: () => ipcRenderer.invoke('app:info'), chooseDirectory: () => ipcRenderer.invoke('app:directory'), openProject: path => ipcRenderer.invoke('app:project-open', path), createProject: request => ipcRenderer.invoke('app:project-create', request) },
+  app: { info: () => ipcRenderer.invoke('app:info'), chooseDirectory: () => ipcRenderer.invoke('app:directory'), openProject: path => ipcRenderer.invoke('app:project-open', path), createProject: request => ipcRenderer.invoke('app:project-create', request), relaunch: () => ipcRenderer.send('app:relaunch') },
   apps: { list: () => ipcRenderer.invoke('apps:list'), choose: replaceId => ipcRenderer.invoke('apps:choose', replaceId), open: (id,background) => ipcRenderer.invoke('apps:open', id,background) },
   native: { windows:() => ipcRenderer.invoke('native:windows'), prepare:id => ipcRenderer.invoke('native:prepare',id), input:request => ipcRenderer.invoke('native:input',request), resize:request => ipcRenderer.invoke('native:resize',request), menu:windowId => ipcRenderer.invoke('native:menu',windowId), caret:windowId => ipcRenderer.invoke('native:caret',windowId), permissions:() => ipcRenderer.invoke('native:permissions'), settings:kind => ipcRenderer.invoke('native:settings',kind) },
   skills: { list:cwd => ipcRenderer.invoke('skills:list',cwd), add:() => ipcRenderer.invoke('skills:add') },

@@ -11,14 +11,14 @@ const { RotateCcw } = Icons
 
 type Palette = Pick<Preferences, 'backgroundColor' | 'surfaceColor' | 'accentColor' | 'shaderColor' | 'textColor' | 'inkColor'>
 
-/** Presets write the colours the workspace actually renders with, not a separate body theme. */
+/** Presets write the colours the workspace actually renders with; each accent matches its body theme's --accent. */
 const palettes: { id: string; name: string; body: ThemeId; colors: Palette }[] = [
   { id: 'forest', name: 'Forest', body: 'chrome', colors: { backgroundColor: '#050907', surfaceColor: '#0c1410', accentColor: '#4f9567', shaderColor: '#77b68f', textColor: '#f1f3f9', inkColor: '#d0e0b2' } },
-  { id: 'chrome', name: 'Black Chrome', body: 'chrome', colors: { backgroundColor: '#060708', surfaceColor: '#111316', accentColor: '#c9d1d9', shaderColor: '#8b949e', textColor: '#f2f4f7', inkColor: '#e6e9ee' } },
-  { id: 'rec', name: 'Record Red', body: 'rec', colors: { backgroundColor: '#0a0505', surfaceColor: '#170b0b', accentColor: '#e5484d', shaderColor: '#ff8a80', textColor: '#f7eded', inkColor: '#f2c4c0' } },
-  { id: 'tungsten', name: 'Tungsten', body: 'tungsten', colors: { backgroundColor: '#0b0805', surfaceColor: '#18120b', accentColor: '#f0a14a', shaderColor: '#ffcf8a', textColor: '#f8f1e7', inkColor: '#f3d9b1' } },
-  { id: 'cyanotype', name: 'Cyanotype', body: 'cyanotype', colors: { backgroundColor: '#040a12', surfaceColor: '#0a1626', accentColor: '#3e8ed0', shaderColor: '#7cc4ff', textColor: '#eef4fb', inkColor: '#bcdcff' } },
-  { id: 'mono', name: 'Studio Mono', body: 'mono', colors: { backgroundColor: '#0a0a0a', surfaceColor: '#151515', accentColor: '#e5e5e5', shaderColor: '#a3a3a3', textColor: '#f5f5f5', inkColor: '#d4d4d4' } }
+  { id: 'chrome', name: 'Black Chrome', body: 'chrome', colors: { backgroundColor: '#060708', surfaceColor: '#111316', accentColor: '#d7dee2', shaderColor: '#8b949e', textColor: '#f2f4f7', inkColor: '#e6e9ee' } },
+  { id: 'rec', name: 'Record Red', body: 'rec', colors: { backgroundColor: '#0a0505', surfaceColor: '#170b0b', accentColor: '#d9695f', shaderColor: '#ff8a80', textColor: '#f7eded', inkColor: '#f2c4c0' } },
+  { id: 'tungsten', name: 'Tungsten', body: 'tungsten', colors: { backgroundColor: '#0b0805', surfaceColor: '#18120b', accentColor: '#d9a748', shaderColor: '#ffcf8a', textColor: '#f8f1e7', inkColor: '#f3d9b1' } },
+  { id: 'cyanotype', name: 'Cyanotype', body: 'cyanotype', colors: { backgroundColor: '#040a12', surfaceColor: '#0a1626', accentColor: '#74aad6', shaderColor: '#7cc4ff', textColor: '#eef4fb', inkColor: '#bcdcff' } },
+  { id: 'mono', name: 'Studio Mono', body: 'mono', colors: { backgroundColor: '#0a0a0a', surfaceColor: '#151515', accentColor: '#e8ecee', shaderColor: '#a3a3a3', textColor: '#f5f5f5', inkColor: '#d4d4d4' } }
 ]
 
 const colorFields: { key: keyof Palette; label: string }[] = [

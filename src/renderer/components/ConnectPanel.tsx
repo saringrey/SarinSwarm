@@ -37,8 +37,14 @@ export default function ConnectPanel(_props: { compact?: boolean }) {
   const { notify } = useWorkspace()
 
   useEffect(() => { void window.swarm?.providers.envNames().then(setNames).catch(() => setNames([])) }, [])
-  // Coming back from a browser sign-in is the moment new credentials appear.
-  useEffect(() => { window.addEventListener('focus', rescan); return () => window.removeEventListener('focus', rescan) }, [rescan])
+  // Coming back from a browser sign-in is the moment new credentials appear, but
+  // focus also fires on every app switch, so rescan at most twice a minute.
+  const scannedAt = scan?.scannedAt ?? 0
+  useEffect(() => {
+    const onFocus = () => { if (Date.now() - scannedAt > 30_000) rescan() }
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [rescan, scannedAt])
 
   // Once a scan lands, adopt its ids as the connected set if the user has never
   // chosen. Written back explicitly so a later removal stays a removal.

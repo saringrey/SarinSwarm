@@ -83,6 +83,8 @@ function installIPC(): void {
     const result = await dialog.showOpenDialog(trusted(event), { properties: ['openDirectory'], title: 'Choose swarm workspace' })
     return result.canceled ? null : result.filePaths[0]
   })
+  // Goes through the normal quit flow, so running agents still get the keep/remove choice.
+  ipcMain.on('app:relaunch', event => { trusted(event); app.relaunch(); app.quit() })
   ipcMain.handle('app:project-open', (event, path) => { trusted(event); return openProject(path) })
   ipcMain.handle('app:project-create', (event, request) => { trusted(event); return createProject(request) })
   ipcMain.handle('apps:list', async event => { trusted(event); return Promise.all((await nativeApps.list()).map(async item => ({ ...item,icon:item.installed ? await icon(item.path) : undefined }))) })

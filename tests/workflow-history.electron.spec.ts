@@ -76,7 +76,7 @@ else throw new Error('Unexpected fixture request: '+prompt.slice(0,120));
     expect(saved.tasks[0].result).toEqual(first.tasks[0].result)
     expect(saved.events?.some(event => event.type === 'ownership')).toBe(true)
     const deck = page.locator('[data-mission-deck]')
-    await expect(deck.getByRole('textbox',{name:'Mission command'})).toHaveAttribute('rows','4')
+    await expect(deck.getByRole('textbox',{name:'Task instructions'})).toHaveAttribute('rows','1')
     await deck.getByRole('button',{name:/^Runs/}).click()
     await deck.getByText('Fixture build artifact',{exact:true}).click()
     const inspector = page.locator('[aria-label="Selected task inspector"]')

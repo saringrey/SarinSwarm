@@ -5,8 +5,8 @@ import { join } from 'node:path'
 import { runtimeRotation } from '../src/renderer/lib/sessions'
 
 /**
- * Acceptance for the cockpit as it is built now: a launch screen that walks
- * welcome, connect and compose, then starts the selected agents.
+ * Acceptance for the cockpit as it is built now: a launch screen that scans
+ * the machine, composes the swarm, then starts the selected agents.
  *
  * Everything asserted here is read back out of the app. Nothing asserts a count
  * that a machine happens to produce — the agent runtime a grid is given depends
@@ -67,7 +67,7 @@ async function launchFresh(): Promise<{ app: ElectronApplication; page: Page; ho
   return { app: fresh, page: freshPage, home }
 }
 
-const setup = (target: Page) => target.getByRole('dialog', { name: "Sarin's Swarm setup" })
+const setup = (target: Page) => target.getByRole('dialog', { name: 'Launch Workspace', exact: true })
 
 /** A settings or setup nav entry, whether the design system renders it as a link or a button. */
 const navItem = (scope: Locator, name: string) => scope.locator('a, button').filter({ hasText: new RegExp(`^${name}$`) })
@@ -159,48 +159,29 @@ test.afterAll(async () => {
   if (userData) await rm(userData, { recursive: true, force: true })
 })
 
-test('a first run walks welcome, connect, then compose', async () => {
+test('a first run scans the machine, then composes and starts the swarm', async () => {
   const dialog = setup(page)
   await expect(dialog).toBeVisible({ timeout: 20000 })
 
-  // 1 — Welcome. It asks where the work is, because a swarm with no directory
-  // has nothing to run in, and it will not continue without an answer.
-  await expect(dialog.getByText('Setup swarm', { exact: true })).toBeVisible()
-  await dialog.getByRole('button', { name: 'Continue', exact: true }).click()
-  await expect(dialog.getByText('Choose a project directory to continue.', { exact: true })).toBeVisible()
-  await dialog.getByRole('textbox', { name: /Project directory/ }).fill(process.cwd())
-  await dialog.getByRole('button', { name: 'Continue', exact: true }).click()
+  // The launcher will not start without somewhere to run.
+  await dialog.getByRole('button', { name: 'Start agents', exact: true }).click()
+  await expect(dialog.getByRole('alert')).toContainText('Select a project directory to launch.')
+  await dialog.getByRole('textbox', { name: 'Project directory', exact: true }).fill(process.cwd())
 
-  // 2 — Connect. The scan runs by itself, so the step arrives pre-answered.
-  await expect(dialog.getByText('Choose your agents', { exact: true })).toBeVisible({ timeout: 15000 })
-  // The scan runs by itself, so the step can still be working when it arrives.
-  // Wait for the count it ends on rather than sampling a scan in progress.
-  const summary = dialog.getByRole('status').filter({hasText:/providers ·/}).first()
-  await expect(summary).toHaveText(/\d+ providers · \d+ connected/, { timeout: 30000 })
-  const counts = (await summary.innerText()).match(/(\d+) providers · (\d+) connected/)
-  expect(counts, `scan summary read "${await summary.innerText()}"`).not.toBeNull()
-  expect(Number(counts![1])).toBeGreaterThan(0)
-  // Everything discovered is connected by default: a first run should end in a
-  // working swarm, not in a decision nobody asked for.
-  expect(Number(counts![2])).toBe(Number(counts![1]))
-  await expect(dialog.getByText('HARNESSES', { exact: true })).toBeVisible()
-  await expect(dialog.getByRole('button', { name: 'Add provider', exact: true })).toBeVisible()
-  await expect(dialog.getByRole('button', { name: 'Re-scan' })).toBeVisible()
+  // The scan runs by itself and reports what it found, read back from the app.
+  const detected = dialog.locator('[data-splash-detected]')
+  await expect(detected.getByRole('status').filter({ hasText: /agent CLI/ })).toHaveText(/\d+ agent CLIs? · \d+ accounts?/, { timeout: 30000 })
 
-  // 3 — Compose. How many, on what, and for what.
-  await dialog.getByRole('button', { name: 'Continue', exact: true }).click()
-  await expect(dialog.getByText('Compose your workspace', { exact: true })).toBeVisible()
-  await expect(dialog.getByRole('textbox', { name: 'Agent 1 brief' })).toBeVisible()
-  await dialog.getByRole('spinbutton', { name: 'Number of agents' }).fill('2')
-
-  // Local shells are chosen for both agents: they are the runtime that
-  // is certain to have a prompt on any machine, so the brief-delivery test below
-  // is about the cockpit and not about whether a vendor's CLI is installed.
-  await pick(page, dialog, 'Pane 1 program', 'Local shell')
-  await pick(page, dialog, 'Pane 2 program', 'Local shell')
-  await dialog.getByRole('textbox', { name: 'Agent 1 brief' }).fill(BRIEF_ONE)
-  await dialog.getByRole('textbox', { name: 'Agent 2 brief' }).fill(BRIEF_TWO)
-  await dialog.getByRole('button', { name: 'START SWARM' }).click()
+  // Compose: two local shells, each with a brief. Local shells are the runtime
+  // certain to have a prompt on any machine, so the brief test below is about
+  // the cockpit, not about which vendor CLIs happen to be installed.
+  await dialog.getByRole('button', { name: '2 agents', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Customize agents', exact: true }).click()
+  await pick(page, dialog, 'Agent 1 runtime', 'Local shell')
+  await pick(page, dialog, 'Agent 2 runtime', 'Local shell')
+  await dialog.getByRole('textbox', { name: 'Agent 1 brief', exact: true }).fill(BRIEF_ONE)
+  await dialog.getByRole('textbox', { name: 'Agent 2 brief', exact: true }).fill(BRIEF_TWO)
+  await dialog.getByRole('button', { name: 'Start agents', exact: true }).click()
 
   // The composed swarm is the workspace: two agents running, briefs attached.
   await expect(dialog).toHaveCount(0, { timeout: 20000 })
@@ -263,7 +244,7 @@ test('the rail answers which project, which agents, and how many are working', a
   const mounted = await rows.count()
   expect(mounted).toBeGreaterThan(0)
   await expect(rows.first()).toContainText('01')
-  await expect(rail.getByRole('button', { name: `sarinswarm ${mounted}`, exact: true })).toHaveAttribute('aria-expanded','true')
+  await expect(rail.getByRole('button', { name: `Agents ${mounted}`, exact: true })).toHaveAttribute('aria-expanded','true')
   await expect(rail.getByText(`0/${mounted} active · 0 apps`, { exact: true })).toBeVisible()
 
   // Revealing an agent brings its panel forward rather than starting anything.
@@ -334,7 +315,7 @@ test('the grid builder assigns the CLIs this machine actually has', async () => 
   const rail = page.getByRole('navigation', { name: 'Agents' })
   const rows = rail.getByRole('button', { name: /^\d\d\s/ })
   await expect(rows).toHaveCount(9)
-  await expect(rail.getByRole('button', { name:'sarinswarm 9',exact:true })).toHaveAttribute('aria-expanded','true')
+  await expect(rail.getByRole('button', { name:'Agents 9',exact:true })).toHaveAttribute('aria-expanded','true')
   await expect(rail.getByText('0/9 active · 0 apps', { exact:true })).toBeVisible()
   // Nine agents, rotated across the runtimes the scan found: more than one, and
   // never more than the rotation holds. A hard-coded list would rot the moment a
@@ -379,7 +360,7 @@ test('widgets stay in the left rail through layouts and keep playback alive when
   await page.getByRole('button', { name: 'Settings' }).first().click()
   const dialog = page.getByRole('dialog', { name: 'Settings' })
   await navItem(dialog, 'Layout Defaults').click()
-  await dialog.getByRole('button', { name: 'Swarm matrix', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Agent grid', exact: true }).click()
   await expect(dialog).toHaveCount(0)
   const rail=page.getByRole('navigation',{name:'Agents'})
   await rail.getByRole('button',{name:'Expand Spectrum',exact:true}).click()
@@ -436,16 +417,17 @@ test('a broadcast reaches every running agent', async () => {
     const off = window.swarm!.pty.onData(event => { seen[event.id] = `${seen[event.id] ?? ''}${event.data}` })
     setTimeout(() => { off(); resolve(seen) }, 6000)
   }))
-  await page.getByRole('radio', {name:'Broadcast',exact:true}).click()
-  await expect(page.getByRole('switch', { name: 'Broadcast to all' })).toBeChecked()
+  await page.locator('[data-mission-mode="broadcast"]').click()
+  await expect(page.getByRole('switch', { name: 'Send to all agents' })).toBeChecked()
   await expect(page.getByRole('switch', { name: 'Send Enter' })).toBeChecked()
-  await page.getByRole('textbox', { name: 'Broadcast prompt' }).fill("printf 'BROADCAST-OK\\n'")
+  await page.getByRole('textbox', { name: 'Message', exact: true }).fill("printf 'BROADCAST-OK\\n'")
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   const delivered = await output
   const ids = Object.keys(delivered)
   expect(ids.length).toBeGreaterThanOrEqual(2)
   for (const id of ids) expect(delivered[id]).toContain('BROADCAST-OK')
-  await page.locator('[role=status]').filter({ hasText: 'Sent to 2 of 2 sessions' }).waitFor()
+  // Every running session receives it, and the toast says all of them got it.
+  await page.locator('[role=status]').filter({ hasText: /Sent to (\d+) of \1 sessions/ }).waitFor()
   for (const name of chosen) {
     await page.getByRole('button', { name: name.replace(' launch', ' pane options'), exact: true }).click()
     await page.getByRole('menuitem', { name: 'Stop session', exact: true }).click()
@@ -457,7 +439,7 @@ test('a relaunch opens the composed swarm, never the last session', async () => 
   await launch()
   // Setup is visible on launch, and resuming keeps the composed swarm stopped.
   await expect(setup(page)).toBeVisible()
-  await setup(page).getByRole('button', {name:'Resume workspace',exact:true}).click()
+  await setup(page).getByRole('button', {name:'Skip to Workspace',exact:true}).click()
   await expect(setup(page)).toHaveCount(0)
   await expect(page.getByRole('combobox', { name: 'Agent 1 runtime' })).toBeVisible()
   // The composed swarm, and nothing that was arranged afterwards.
@@ -483,24 +465,18 @@ test('a relaunch opens the composed swarm, never the last session', async () => 
   await expect.poll(() => agents.count()).toBeGreaterThan(composed)
 })
 
-test('a first run can be walked, skipped without ceremony, and returned to', async () => {
+test('a first run can be skipped without ceremony, and returned to', async () => {
   const fresh = await launchFresh()
   try {
     const dialog = setup(fresh.page)
     await expect(dialog).toBeVisible({ timeout: 20000 })
-    await expect(dialog.getByText('Setup swarm', { exact: true })).toBeVisible()
-    // The steps after the first are not reachable yet.
-    await expect(dialog.getByRole('button', { name: 'Continue', exact: true })).toBeVisible()
-    await dialog.getByRole('button', { name: 'Set up later' }).click()
+    await dialog.getByRole('button', { name: 'Skip to Workspace', exact: true }).click()
     await expect(dialog).toHaveCount(0)
-    await expect(fresh.page.getByText('Sarin Swarm', { exact: true })).toBeVisible()
-    // Skipped is remembered, and setup comes back on demand. The project
-    // switcher in the titlebar is the one place it is offered from: the rail
-    // used to carry a second Setup button, and two entrances to one dialog is
-    // the duplication this suite now holds us to.
+    await expect(fresh.page.locator('#swarm-workspace')).toBeVisible()
+    // Setup comes back on demand from the project switcher in the titlebar.
     await fresh.page.getByRole('button', { name: 'Choose project' }).click()
     await expect(dialog).toBeVisible()
-    await dialog.getByRole('button', { name: 'Set up later' }).click()
+    await dialog.getByRole('button', { name: 'Skip to Workspace', exact: true }).click()
     await expect(dialog).toHaveCount(0)
   } finally {
     await fresh.app.close()
@@ -533,7 +509,7 @@ test('a four-agent grid fills four even quadrants', async () => {
 })
 
 test('the workspace opens a searchable macOS app launcher', async () => {
-  if (await setup(page).isVisible()) await setup(page).getByRole('button', { name: 'Set up later' }).click()
+  if (await setup(page).isVisible()) await setup(page).getByRole('button', { name: 'Skip to Workspace' }).click()
   await page.getByRole('button', { name: 'Add agent', exact:true }).click()
   await page.getByRole('menuitem', { name: 'Mac Apps', exact:true }).click()
   const launcher = page.getByRole('dialog', { name: 'Open macOS app' })
@@ -553,9 +529,9 @@ test('the workspace opens a searchable macOS app launcher', async () => {
 })
 
 test('the cockpit is drivable from the keyboard, and says so', async () => {
-  if (await setup(page).isVisible()) await setup(page).getByRole('button', { name: 'Set up later' }).click()
+  if (await setup(page).isVisible()) await setup(page).getByRole('button', { name: 'Skip to Workspace' }).click()
   const rail = page.getByRole('navigation', { name: 'Agents' })
-  const missionCommand = page.getByRole('textbox', {name:'Mission command'})
+  const missionCommand = page.getByRole('textbox', {name:'Task instructions'})
 
   // Every one of these used to need a click. Escape closes the topmost dialog,
   // so the order below matters: it has to unwind from the inside out.
@@ -595,7 +571,7 @@ test('the camera body is choosable, and choosing one actually moves the accent',
   const dialog = page.getByRole('dialog', { name: 'Settings' })
   await expect(dialog).toBeVisible()
   await navItem(dialog, 'Appearance').click()
-  await expect(dialog.getByText('COLOR THEME', { exact: true })).toBeVisible()
+  await expect(dialog.getByText('PRESETS', { exact: true })).toBeVisible()
 
   const before = await accent()
   await dialog.getByRole('button', { name: 'Record Red' }).click()
@@ -611,7 +587,10 @@ test('the camera body is choosable, and choosing one actually moves the accent',
     })
     expect(colors.accent).not.toBe('')
     expect(colors.component).toBe(colors.accent)
-    expect(colors.componentInk).toBe(colors.ink)
+    // Label ink on the accent must be readable, whichever of light or dark the accent calls for.
+    const luminance = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0)
+    const [a, b] = [luminance(colors.componentInk), luminance(colors.component)]
+    expect((Math.max(a, b) + .05) / (Math.min(a, b) + .05)).toBeGreaterThanOrEqual(4.5)
     expect(colors.icon).toBe(colors.accent)
     expect(colors.text).toBe(colors.presetText)
     expect(colors.inline).toBe('')
@@ -619,9 +598,9 @@ test('the camera body is choosable, and choosing one actually moves the accent',
 
   // And it survives a reload, which is the whole point of storing it.
   await page.reload()
-  await setup(page).getByRole('button',{name:'Resume workspace',exact:true}).click()
+  await setup(page).getByRole('button',{name:'Skip to Workspace',exact:true}).click()
   await expect(setup(page)).toHaveCount(0)
-  await expect(page.getByRole('textbox',{name:'Mission command'})).toBeVisible()
+  await expect(page.getByRole('textbox',{name:'Task instructions'})).toBeVisible()
   await page.keyboard.press('Meta+Comma')
   await expect(page.getByRole('dialog',{name:'Settings'})).toBeVisible()
   await navItem(page.getByRole('dialog', {name:'Settings'}), 'Appearance').click()
@@ -631,7 +610,7 @@ test('the camera body is choosable, and choosing one actually moves the accent',
 })
 
 test('the rail filter narrows the swarm to what you are looking for', async () => {
-  if (await setup(page).isVisible()) await setup(page).getByRole('button', { name: 'Set up later' }).click()
+  if (await setup(page).isVisible()) await setup(page).getByRole('button', { name: 'Skip to Workspace' }).click()
   const rail = page.getByRole('navigation', { name: 'Agents' })
   const filter = rail.getByRole('textbox', { name: 'Filter agents' })
   await expect(filter).toBeVisible()
@@ -654,7 +633,7 @@ test('the rail filter narrows the swarm to what you are looking for', async () =
 })
 
 test('a swarm size builds the most square arrangement that fits it', async () => {
-  if (await setup(page).isVisible()) await setup(page).getByRole('button', { name: 'Set up later' }).click()
+  if (await setup(page).isVisible()) await setup(page).getByRole('button', { name: 'Skip to Workspace' }).click()
   await page.keyboard.press('Meta+Comma')
   const dialog = page.getByRole('dialog', { name: 'Settings' })
   await expect(dialog).toBeVisible()
@@ -662,16 +641,16 @@ test('a swarm size builds the most square arrangement that fits it', async () =>
 
   // 5 is the case the plain columns/rows builder cannot express: no rectangle of
   // four cells holds five, so the square grid plus one is the whole point.
-  await dialog.getByRole('spinbutton', { name: 'Swarm size' }).fill('5')
-  await dialog.getByRole('button', { name: 'Build swarm' }).click()
+  await dialog.getByRole('spinbutton', { name: 'Agent count' }).fill('5')
+  await dialog.getByRole('button', { name: 'Apply layout' }).click()
   await expect(dialog).toHaveCount(0)
   expect(await stableTerminals(page)).toBe(5)
 
   await page.keyboard.press('Meta+Comma')
   await expect(dialog).toBeVisible()
   await navItem(dialog, 'Layout Defaults').click()
-  await dialog.getByRole('spinbutton', { name: 'Swarm size' }).fill('3')
-  await dialog.getByRole('button', { name: 'Build swarm' }).click()
+  await dialog.getByRole('spinbutton', { name: 'Agent count' }).fill('3')
+  await dialog.getByRole('button', { name: 'Apply layout' }).click()
   await expect(dialog).toHaveCount(0)
   expect(await stableTerminals(page)).toBe(3)
 })

@@ -1,13 +1,15 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { SideNav, SideNavItem, SideNavSection, HStack, VStack, Text, StatusDot } from '@astryxdesign/core'
+import { SideNav, SideNavItem, SideNavSection, HStack, VStack, Text, StatusDot, TextInput } from '@astryxdesign/core'
 import IconButton from './ui/animated-icon-button'
 import { Icons } from '../lib/icons'
-const { Plus, FolderOpen, Terminal, AppWindow, Settings, Trash2, Square, Palette } = Icons
+const { Plus, FolderOpen, Terminal, AppWindow, Settings, Trash2, Square, Palette, AudioLines } = Icons
 import { agentStatus, runtimeLabel, sessions, useSessions, type AgentSession } from '../lib/sessions'
 import type { Project } from '../lib/projects'
 import { setPreferences, usePreferences, type Preferences } from '../lib/preferences'
 import { useWorkspace } from '../lib/workspace'
 import swarmIcon from '../assets/swarm-icon.png'
+import SidebarTools from './SidebarTools'
+import Visualizer from './Visualizer'
 import { useMirroredWindows, useRun } from '../lib/automation'
 
 export default function Sidebar({
@@ -34,6 +36,7 @@ export default function Sidebar({
   const agents = useSessions()
   const [selected, setSelected] = useState('')
   const [selectionMode, setSelectionMode] = useState(false)
+  const [filter, setFilter] = useState('')
   const [selectedAgentIds, setSelectedAgentIds] = useState<Set<string>>(() => new Set())
   const prefs = usePreferences()
   const { notify } = useWorkspace()
@@ -84,6 +87,10 @@ export default function Sidebar({
     setSelectedAgentIds(selectedAgentIds.size === agents.length ? new Set() : new Set(agents.map(agent => agent.id)))
   }
 
+  // Matches an agent's number ("01" or "1"), runtime or name.
+  const query = filter.trim().toLowerCase()
+  const shown = query ? agents.filter(agent => [String(agent.number).padStart(2, '0'), String(agent.number), runtimeLabel(agent.preset), agent.name].some(value => value.toLowerCase().includes(query))) : agents
+
   function reveal(agent: AgentSession): void {
     setSelected(agent.id)
     sessions.focus(agent.id)
@@ -100,7 +107,7 @@ export default function Sidebar({
   return (
     <VStack data-sidebar-surface>
     <SideNav
-      aria-label="Navigation"
+      aria-label="Agents"
       style={{
         width: collapsed ? 'var(--swarm-icon-rail)' : 'var(--swarm-project-rail)',
         height: '100%',
@@ -120,6 +127,18 @@ export default function Sidebar({
             <HStack gap={2} vAlign="center"><img src={swarmIcon} alt="" style={{width:'var(--size-spring-icon)',height:'var(--size-spring-icon)'}} /><Text data-spring-wordmark>sarin’s swarm.</Text></HStack>
           </VStack>}
         <VStack paddingInline={2}>{addMenu}</VStack>
+        {!collapsed && agents.length > 0 && <VStack data-agent-filter paddingInline={2} gap={1}>
+          <TextInput label="Filter agents" isLabelHidden size="sm" value={filter} placeholder="Filter agents…" hasClear onChange={setFilter} />
+          {query && <Text type="supporting" color="secondary" role="status">{shown.length} of {agents.length} shown</Text>}
+          {query && !shown.length && <Text type="supporting" color="secondary">No agents match “{filter.trim()}”.</Text>}
+        </VStack>}
+      </VStack>}
+      footer={collapsed ? undefined : <VStack data-sidebar-actions gap={1}>
+        <Text data-rail-summary type="supporting" color="secondary" role="status">{agents.filter(agent => agent.state === 'active' || agent.state === 'starting').length}/{agents.length} active · {mirrors.length} app{mirrors.length === 1 ? '' : 's'}</Text>
+        {/* Stays mounted while collapsed so audio keeps playing. */}
+        <VStack style={{ display: prefs.spectrumExpanded ? undefined : 'none' }}><Visualizer onCollapse={() => patch({ spectrumExpanded: false })} /></VStack>
+        {!prefs.spectrumExpanded && <HStack paddingInline={2}><IconButton label="Expand Spectrum" icon={<AudioLines />} variant="ghost" size="sm" onClick={() => patch({ spectrumExpanded: true })} /></HStack>}
+        <SidebarTools />
       </VStack>}
     >
       <SideNavSection title="Workspace" isHeaderHidden>
@@ -148,8 +167,8 @@ export default function Sidebar({
             </HStack>
           ) : undefined}
         >
-          {agents.length ? (
-            agents.map(agent => {
+          {shown.length ? (
+            shown.map(agent => {
               const status = agentStatus(agent, run)
               const StatusIcon = Icons[status.icon]
               return (

@@ -23,8 +23,12 @@ export default function AppLauncher({onClose,onAgent,onMirror,initialTab='Apps'}
   const [error,setError] = useState('')
   // Mirroring an app needs Screen Recording; say so up front instead of failing on the first window.
   const [screen,setScreen] = useState<string>('granted')
-  async function checkScreen(): Promise<void> { try { const permissions = await window.swarm?.native.permissions(); if (permissions) setScreen(permissions.screen) } catch { /* the window list will report it */ } }
+  // macOS only applies a new Screen Recording grant after a relaunch, so remember it was off.
+  const [wasOff,setWasOff] = useState(false)
+  async function checkScreen(): Promise<void> { try { const permissions = await window.swarm?.native.permissions(); if (permissions) { setScreen(permissions.screen); if (permissions.screen !== 'granted') setWasOff(true) } } catch { /* the window list will report it */ } }
   useEffect(() => { void checkScreen() },[])
+  // While it is off, watch for the grant so the relaunch offer appears on its own.
+  useEffect(() => { if (screen === 'granted') return; const timer = setInterval(() => void checkScreen(), 2000); return () => clearInterval(timer) },[screen])
   const operation = useRef(0)
   useEffect(() => () => { operation.current++ },[])
   const { notify } = useWorkspace()
@@ -70,6 +74,10 @@ export default function AppLauncher({onClose,onAgent,onMirror,initialTab='Apps'}
           <VStack gap={0.5} style={{flex:1,minWidth:200}}><Text weight="medium">Screen Recording is off for Sarin’s Swarm</Text><Text type="supporting" color="secondary">Apps can still open, but showing them in a pane needs it. Turn it on in Privacy &amp; Security → Screen &amp; System Audio Recording, then quit and reopen Sarin’s Swarm.</Text></VStack>
           <Button label="Open Screen Recording settings" size="sm" variant="secondary" onClick={() => void window.swarm?.native.settings('screen')} />
           <Button label="Check again" size="sm" variant="ghost" onClick={() => { void checkScreen(); void refresh() }} />
+        </HStack>}
+        {window.swarm?.platform === 'darwin' && screen === 'granted' && wasOff && <HStack data-permission-banner data-permission-ready role="status" gap={3} padding={3} vAlign="center" wrap="wrap">
+          <VStack gap={0.5} style={{flex:1,minWidth:200}}><Text weight="medium">Screen Recording is on</Text><Text type="supporting" color="secondary">Relaunch Sarin’s Swarm to start showing apps in panes.</Text></VStack>
+          <Button label="Relaunch now" size="sm" variant="primary" onClick={() => window.swarm?.app.relaunch()} />
         </HStack>}
         {error && <Text role="alert" style={{color:'var(--color-error)'}}>{error}</Text>}
         {tab === 'Apps' && <Grid className="launcher-list" columns={{minWidth:250,max:2}} gap={0}>{appList.map(app => <Button key={app.id} className="launcher-item" label={app.name} variant="ghost" isDisabled={busy} onClick={() => void open(app)} style={{height:'auto',minHeight:'var(--size-element-lg)',padding:'var(--spacing-2) var(--spacing-3)',borderRadius:0,borderBottom:'var(--border-width) solid var(--color-border)'}}><HStack width="100%" gap={3} vAlign="center">{app.icon ? <img alt="" src={app.icon} style={{width:22,height:22,objectFit:'contain'}} />:<AppWindow size={18} />}<StackItem size="fill"><VStack gap={0}><Text weight="medium" style={{whiteSpace:'normal',overflowWrap:'anywhere'}}>{app.name}</Text>{!app.installed && <Text type="supporting" color="secondary">Choose .app</Text>}</VStack></StackItem></HStack></Button>)}<Button className="launcher-item launcher-add" label="Add app" variant="ghost" onClick={() => void add()} style={{height:'auto',minHeight:'var(--size-element-lg)',padding:'var(--spacing-2) var(--spacing-3)',borderRadius:0}}><HStack gap={3} vAlign="center"><Plus size={18} /><Text>Add app</Text></HStack></Button></Grid>}

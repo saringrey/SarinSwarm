@@ -66,9 +66,13 @@ function luminance(hex: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 
-/** Picks black or near-white label ink for an arbitrary user accent. */
+/**
+ * Picks black or near-white label ink for an arbitrary user accent. The switch
+ * sits where both inks give equal WCAG contrast (luminance ≈ 0.18), so the
+ * chosen one always wins; a higher cut-off put light ink on mid-tone accents.
+ */
 export function readableInk(hex: string): string {
-  return luminance(hex) > 0.42 ? '#0a0d0f' : '#f2f5f6'
+  return luminance(hex) > 0.18 ? '#0a0d0f' : '#f2f5f6'
 }
 
 /** Reads a resolved custom property off <html>, for renderers outside the cascade. */

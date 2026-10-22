@@ -30,12 +30,21 @@ export default function SidebarTools() {
 function SpotifyWidget() {
   const prefs=usePreferences(),{notify}=useWorkspace()
   const [track,setTrack]=useState<SpotifyState|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false)
-  const pending=useRef(false),alive=useRef(true)
+  const pending=useRef(false),alive=useRef(true),failures=useRef(0)
   async function refresh(action:'status'|'toggle'|'previous'|'next'|'open'='status'):Promise<void> {
     if(pending.current || !window.swarm) return
     pending.current=true;setBusy(true)
-    try {const next=await window.swarm.spotify.control(action);if(alive.current) {setTrack(next);setError('')}}
-    catch(failure) {if(alive.current) {setError(String(failure).replace(/^Error: /,''));try {setPreferences({spotifyConnected:false})} catch(error) {notify(String(error),'error')}}}
+    try {const next=await window.swarm.spotify.control(action);failures.current=0;if(alive.current) {setTrack(next);setError('')}}
+    catch(failure) {
+      if(!alive.current) return
+      const message=String(failure).replace(/^Error: /,'')
+      // A busy Spotify can miss one poll; only a denied permission or a run of failures disconnects.
+      failures.current++
+      if(action!=='status' || /Allow|Install/.test(message) || failures.current>=3) {
+        setError(message);failures.current=0
+        try {setPreferences({spotifyConnected:false})} catch(error) {notify(String(error),'error')}
+      }
+    }
     finally {pending.current=false;if(alive.current) setBusy(false)}
   }
   useEffect(()=>{alive.current=true;if(!prefs.spotifyConnected) return()=>{alive.current=false};void refresh();const poll=setInterval(()=>{if(document.visibilityState==='visible') void refresh()},3000);return()=>{alive.current=false;clearInterval(poll)}},[prefs.spotifyConnected])

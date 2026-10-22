@@ -12,7 +12,7 @@ test('control scale, small text, and collapsible navigation persist independentl
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   try {
-    await page.getByRole('button', { name: 'Set up later', exact: true }).click()
+    await page.getByRole('button', { name: 'Skip to Workspace', exact: true }).click()
     const rail = page.getByRole('navigation', { name: 'Agents', exact: true })
     await rail.getByRole('button', { name: 'Collapse sidebar', exact: true }).click()
     const railWidth = await rail.evaluate(node => node.getBoundingClientRect().width)
@@ -22,11 +22,11 @@ test('control scale, small text, and collapsible navigation persist independentl
     await expect(page.getByRole('region', { name: 'Agent 1 terminal' })).toBeVisible()
     await rail.getByRole('button', { name: 'Expand sidebar', exact: true }).click()
     await expect.poll(() => rail.evaluate(node => node.getBoundingClientRect().width)).toBeGreaterThan(railWidth)
-    await expect(rail.getByRole('textbox', { name: 'Filter agents' })).toBeVisible()
+    await expect(rail.getByRole('button', { name: /^Agents/ })).toBeVisible()
 
     const openApp = page.getByRole('button', { name: 'Add agent', exact: true })
     const initialHeight = await openApp.evaluate(node => node.getBoundingClientRect().height)
-    const workspaceLabel = page.locator('#swarm-workspace').getByText('Workspace', { exact: true })
+    const workspaceLabel = page.locator('.mission-composer-kicker')
     const initialFont = await workspaceLabel.evaluate(node => getComputedStyle(node).fontSize)
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
     const settings = page.getByRole('dialog', { name: 'Settings', exact: true })
@@ -48,7 +48,7 @@ test('control scale, small text, and collapsible navigation persist independentl
     await settings.getByRole('button', { name: 'Close settings', exact: true }).click()
     await rail.getByRole('button', { name: 'Collapse sidebar', exact: true }).click()
     await page.reload()
-    await page.getByRole('button', { name: 'Set up later', exact: true }).click()
+    await page.getByRole('button', { name: 'Skip to Workspace', exact: true }).click()
     await expect(rail.getByRole('button', { name: 'Expand sidebar', exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
     await expect(settings.getByRole('slider', { name: 'Control scale', exact: true })).toHaveAttribute('aria-valuenow', '1.3')

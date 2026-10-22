@@ -24,7 +24,7 @@ import { runtimesFor, scan } from './lib/providers'
 import { readBody, readSetting, saveSetting } from './lib/storage'
 import { WorkspaceContext, type Tone } from './lib/workspace'
 import { readProjects, saveProject, type Project } from './lib/projects'
-import { usePreferences } from './lib/preferences'
+import { usePreferences, useSystemReducedMotion } from './lib/preferences'
 import { swarmTheme } from './swarm-theme'
 import { applyBody, emitThemeChange } from './lib/theme'
 
@@ -36,6 +36,10 @@ export default function App() {
   useEffect(connectRuns,[])
   const prefs = usePreferences()
   const theme = useMemo(() => swarmTheme(prefs), [prefs])
+  // One motion flag on the root, so any CSS effect can stop for either the app or the system setting.
+  const systemReduced = useSystemReducedMotion()
+  const still = prefs.reducedMotion || systemReduced || prefs.animationSpeed === 0
+  useEffect(() => { document.documentElement.dataset.motion = still ? 'still' : 'full' }, [still])
   const [projects, setProjects] = useState(readProjects)
   const [staged, setStaged] = useState<Project | null>(null)
   const [startPending,setStartPending] = useState(false)

@@ -4,6 +4,7 @@ import flowers from './assets/spring-flowers.png'
 import { ICON_STROKE } from './lib/icons'
 import { bodyFonts, type Preferences } from './lib/preferences'
 import { INTRO_MS } from './components/LaunchIntro'
+import { readableInk } from './lib/theme'
 
 export function swarmTheme(p: Preferences) {
   const windowSurface = `color-mix(in srgb, ${p.surfaceColor} 96%, #153226)`
@@ -35,9 +36,10 @@ export function swarmTheme(p: Preferences) {
       '--size-element-md': `${32 * controlScale}px`,
       '--size-element-lg': `${36 * controlScale}px`,
       '--color-accent': p.accentColor,
-      '--color-on-accent': '#eff9f1',
+      '--color-on-accent': readableInk(p.accentColor),
       '--color-accent-muted': `color-mix(in srgb, ${p.accentColor} 15%, transparent)`,
-      '--color-text-accent': p.accentColor,
+      // Accent-coloured text is lifted toward white so it stays readable on dark surfaces, as in the body themes.
+      '--color-text-accent': `color-mix(in srgb, ${p.accentColor} 45%, white)`,
       '--color-icon-accent': p.accentColor,
       '--color-background-body': p.backgroundColor,
       '--color-background-surface': p.surfaceColor,

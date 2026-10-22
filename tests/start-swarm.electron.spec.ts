@@ -2,14 +2,13 @@ import {test,expect,_electron as electron} from '@playwright/test'
 import {mkdtemp,rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 
-test('START SWARM launches composed panes once; customization and sidebar tools persist',async()=>{
+test('Start agents launches composed panes once; customization and sidebar tools persist',async()=>{
   const home=await mkdtemp(tmpdir()+'/swarm-start-')
   const env:Record<string,string>={...Object.fromEntries(Object.entries(process.env).filter((entry):entry is [string,string]=>entry[1]!==undefined)),SWARM_TEST_USER_DATA:home};delete env.ELECTRON_RUN_AS_NODE
   const app=await electron.launch(process.env.SWARM_PACKAGED_EXECUTABLE ? {executablePath:process.env.SWARM_PACKAGED_EXECUTABLE,args:[],env}:{args:['out/main/index.js'],env}),page=await app.firstWindow()
   const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message))
   try {
-    await page.getByRole('button',{name:'Set up later',exact:true}).click()
-    await expect(page.getByRole('button',{name:'START SWARM',exact:true})).toHaveCount(0)
+    await page.getByRole('button',{name:'Skip to Workspace',exact:true}).click()
     const configured=await page.evaluate(home=>{
       const project={name:'Launch check',path:home,updatedAt:1,agents:[1,2].map(n=>({preset:'custom',task:'',custom:`printf 'SWARM-START-${n}:%s\\n' $$`}))}
       localStorage.setItem('swarm.v1.projects',JSON.stringify({completed:true,current:project,recent:[project]}))
@@ -17,10 +16,9 @@ test('START SWARM launches composed panes once; customization and sidebar tools 
       return project
     },home)
     await page.reload()
-    const setup=page.getByRole('dialog',{name:"Sarin's Swarm setup",exact:true})
-    await setup.getByRole('button',{name:'Continue',exact:true}).click()
-    await setup.getByRole('button',{name:'Continue',exact:true}).click()
-    const start=setup.getByRole('button',{name:'START SWARM',exact:true})
+    const setup=page.getByRole('dialog',{name:'Launch Workspace',exact:true})
+    await setup.getByRole('button',{name:'Customize agents',exact:true}).click()
+    const start=setup.getByRole('button',{name:'Start agents',exact:true})
     await expect(start).toBeVisible()
     for(const number of [1,2])await expect(setup.getByRole('textbox',{name:`Agent ${number} command`,exact:true})).toHaveValue(configured.agents[number-1].custom)
     await page.evaluate(()=>{
@@ -29,7 +27,6 @@ test('START SWARM launches composed panes once; customization and sidebar tools 
     })
     await start.click()
     await expect(setup).toHaveCount(0)
-    await expect(page.getByRole('button',{name:'START SWARM',exact:true})).toHaveCount(0)
     await expect(page.getByRole('button',{name:/^Agent [12] restart$/})).toHaveCount(2)
     const launches=()=>page.evaluate(()=>((window as typeof window & {launchOutput:string}).launchOutput.match(/SWARM-START-[12]:\d+/g) ?? []))
     await expect.poll(launches).toHaveLength(2)
@@ -41,9 +38,12 @@ test('START SWARM launches composed panes once; customization and sidebar tools 
     await page.getByRole('menuitem',{name:'Agent customization',exact:true}).click()
     const custom=page.getByRole('dialog',{name:'Agent 1 customization',exact:true})
     await custom.getByRole('textbox',{name:'Pane name',exact:true}).fill('Build agent')
+    // Terminal details are folded away; text size is per-pane once it stops following the workspace.
+    await custom.getByRole('button',{name:'Terminal details',exact:true}).click()
+    await custom.getByRole('switch',{name:'Use workspace typography',exact:true}).uncheck()
     await custom.getByRole('spinbutton',{name:'Pane text size',exact:true}).fill('17')
     await custom.getByRole('switch',{name:'Collapse pane controls',exact:true}).check()
-    await custom.getByRole('button',{name:'Done',exact:true}).click()
+    await custom.getByRole('button',{name:'Save & apply',exact:true}).click()
     await expect(pane.getByRole('button',{name:'Agent 1 show controls',exact:true})).toBeVisible()
     await pane.getByRole('textbox',{name:'Terminal input',exact:true}).fill("printf 'CUSTOMIZATION-ALIVE\\n'")
     await pane.getByRole('textbox',{name:'Terminal input',exact:true}).press('Enter')
@@ -53,12 +53,12 @@ test('START SWARM launches composed panes once; customization and sidebar tools 
     await rail.getByRole('button',{name:/^Now playing/}).click()
     await expect(rail.getByRole('button',{name:'Connect Spotify',exact:true})).toBeVisible()
     await expect(page.getByRole('region',{name:'Media deck',exact:true})).toHaveCount(0)
-    await rail.getByRole('button',{name:'Account',exact:true}).click()
+    // The display name lives in Settings → Account.
+    await page.locator('[data-brand-actions]').getByRole('button',{name:'Settings',exact:true}).click()
     const account=page.getByRole('dialog',{name:'Settings',exact:true})
-    await expect(account.getByRole('textbox',{name:'Display name',exact:true})).toBeVisible()
+    await account.getByRole('button',{name:'Account',exact:true}).click()
     await account.getByRole('textbox',{name:'Display name',exact:true}).fill('Launch tester')
     await account.getByRole('button',{name:'Close settings',exact:true}).click()
-    await expect(rail.getByRole('button',{name:'Account',exact:true})).toContainText('Launch tester')
     const settingsButton=rail.getByRole('button',{name:'Settings',exact:true}),settingsBox=(await settingsButton.boundingBox())!
     // Settings lives in the brand header above the wordmark, not at the foot of the rail.
     expect(settingsBox.y).toBeLessThan((await page.evaluate(()=>innerHeight))*.25)
@@ -73,13 +73,14 @@ test('START SWARM launches composed panes once; customization and sidebar tools 
     await page.keyboard.press('Escape')
     await page.screenshot({path:'docs/start-swarm.png'})
     await page.reload()
-    await setup.getByRole('button',{name:'Resume workspace',exact:true}).click()
-    await expect(rail.getByRole('button',{name:'Account',exact:true})).toContainText('Launch tester')
+    await setup.getByRole('button',{name:'Skip to Workspace',exact:true}).click()
+    expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('swarm.v1.automation') ?? '{}').displayName)).toBe('Launch tester')
     await expect(rail.getByRole('textbox',{name:'Project notes',exact:true})).toHaveValue('Project scratchpad survives reload')
     await expect(pane.getByRole('button',{name:'Agent 1 show controls',exact:true})).toBeVisible()
     await pane.getByRole('button',{name:'Agent 1 pane options',exact:true}).click()
     await page.getByRole('menuitem',{name:'Agent customization',exact:true}).click()
     await expect(custom.getByRole('textbox',{name:'Pane name',exact:true})).toHaveValue('Build agent')
+    await custom.getByRole('button',{name:'Terminal details',exact:true}).click()
     await expect(custom.getByRole('spinbutton',{name:'Pane text size',exact:true})).toHaveValue('17')
     expect(errors).toEqual([])
   } finally {await app.close();await rm(home,{recursive:true,force:true})}

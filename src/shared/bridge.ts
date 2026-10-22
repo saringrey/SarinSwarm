@@ -73,7 +73,7 @@ export interface SwarmBridge {
     onData(callback: (event: PtyData) => void): () => void
     onExit(callback: (event: PtyExit) => void): () => void
   }
-  app: { info(): Promise<{ home: string; version: string }>; chooseDirectory(): Promise<string | null>; openProject(path: string): Promise<string>; createProject(request: { parent: string; name: string }): Promise<string> }
+  app: { info(): Promise<{ home: string; version: string }>; chooseDirectory(): Promise<string | null>; openProject(path: string): Promise<string>; createProject(request: { parent: string; name: string }): Promise<string>; relaunch(): void }
   apps: { list(): Promise<NativeAppRecord[]>; choose(replaceId?: string): Promise<NativeAppRecord | null>; open(id: string, background?: boolean): Promise<NativeAppRecord> }
   native: { windows(): Promise<NativeWindow[]>; prepare(id: string): Promise<void>; input(request: NativeInput): Promise<void>; resize(request: NativeSize): Promise<void>; menu(windowId: number): Promise<NativeMenuItem[]>; caret(windowId: number): Promise<NativeCaret>; permissions(): Promise<NativePermissions>; settings(kind: 'screen' | 'accessibility'): Promise<void> }
   skills: { list(cwd?: string): Promise<SkillRecord[]>; add(): Promise<SkillRecord | null> }
