@@ -1,12 +1,11 @@
 import {useState} from 'react'
 import {Dialog,Heading,HStack,NumberInput,Selector,StackItem,StatusDot,Text,VStack} from '@astryxdesign/core'
 import Button from './ui/code-button'
-import IconButton from './ui/animated-icon-button'
 import ConnectPanel from './ConnectPanel'
-import {Icons} from '../lib/icons'
 import {setAutomation,useAutomation} from '../lib/automation'
 import {useOrchestrator,type OrchestratorCatalog} from '../lib/orchestrator'
 import {COORDINATORS,coordinatorModels} from '../../shared/orchestrator-options'
+import DialogHeader from './ui/dialog-header'
 
 export function OrchestratorControl({catalog,onSetup,compact=false}:{catalog:OrchestratorCatalog;onSetup():void;compact?:boolean}) {
   return <HStack data-orchestrator-control gap={2} vAlign="center" wrap="wrap">
@@ -42,7 +41,7 @@ export default function OrchestratorSetup({catalog,onClose,onOpenHarness}:{catal
   }
   return <Dialog data-spring-dialog data-orchestrator-setup isOpen aria-label="Setup orchestrator" width={760} maxHeight="90dvh" padding={0} onOpenChange={open=>{if(!open)onClose()}}>
     <VStack style={{maxHeight:'90dvh'}}>
-      <HStack data-spring-photo="heading" padding={5} gap={3}><Heading level={2}>Setup orchestrator</Heading><StackItem size="fill"/><IconButton label="Close orchestrator setup" icon={<Icons.X/>} variant="ghost" onClick={onClose}/></HStack>
+      <DialogHeader title="Setup orchestrator" closeLabel="Close orchestrator setup" onClose={onClose} />
       <VStack paddingInline={5} gap={3}><HStack gap={3} wrap="wrap" aria-label="Setup progress">{stages.map((name,index)=><Text key={name} type="supporting" weight={step===index?'semibold':'normal'} color={step===index?'primary':'secondary'} aria-current={step===index?'step':undefined}>{index+1} · {name}</Text>)}</HStack></VStack>
       <StackItem size="fill" isScrollable><VStack padding={5} gap={4}>
         <Heading level={3}>{stages[step]}</Heading>

@@ -6,8 +6,7 @@ import type { SwarmBridge, SwarmRun, NativeWindow } from '../../shared/bridge'
 import { useAutomation } from '../lib/automation'
 import { connectedProviders } from '../lib/providers'
 import Button from './ui/code-button'
-import IconButton from './ui/animated-icon-button'
-import { Icons } from '../lib/icons'
+import DialogHeader from './ui/dialog-header'
 
 export type WorkspaceToolsSection = 'Resources' | 'Recovery' | 'Changes' | 'Connections'
 export interface WorkspaceToolsProps { initialSection: WorkspaceToolsSection; onClose(): void; onSettings(section: string): void }
@@ -170,7 +169,7 @@ export default function WorkspaceTools({ initialSection, onClose, onSettings }: 
   return <Dialog data-spring-dialog data-workspace-tools isOpen onOpenChange={open => { if (!open) onClose() }} width={1000} maxHeight="90dvh" padding={0} aria-label="Workspace tools">
     <HStack height="var(--swarm-settings-height)" vAlign="stretch">
       <SideNav aria-label="Workspace tools sections" style={{ width: 'var(--swarm-rail)', flexShrink: 0, background: 'var(--color-background-surface)', borderRight: 'var(--border-width) solid var(--color-border)' }} header={<VStack padding={4}><Text weight="semibold">Workspace tools</Text></VStack>}>{sections.map(name => <SideNavItem key={name} label={name} isSelected={section === name} onClick={() => setSection(name)} />)}</SideNav>
-      <VStack style={{ flex: 1, minWidth: 0 }}><HStack data-spring-photo="heading" padding={5} hAlign="between" gap={3}><Heading level={2}>{section}</Heading><IconButton label="Close workspace tools" variant="ghost" icon={<Icons.X />} onClick={onClose} /></HStack><StackItem size="fill" isScrollable><VStack paddingInline={5} paddingBlockEnd={5} gap={4}>
+      <VStack style={{ flex: 1, minWidth: 0 }}><DialogHeader title={section} closeLabel="Close workspace tools" onClose={onClose} /><StackItem size="fill" isScrollable><VStack paddingInline={5} paddingBlockEnd={5} gap={4}>
         {!api || !api.runtime || !api.changes ? <Text>Open the current desktop app to use workspace tools.</Text> : section === 'Resources' ? <Resources api={api} /> : section === 'Recovery' ? <Recovery api={api} /> : section === 'Changes' ? <Changes api={api} /> : <Connections api={api} onSettings={name => { onClose(); onSettings(name) }} />}
       </VStack></StackItem></VStack>
     </HStack>

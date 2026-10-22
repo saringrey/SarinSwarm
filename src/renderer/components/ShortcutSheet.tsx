@@ -1,6 +1,5 @@
-import { Dialog, HStack, VStack, Heading, Text, IconButton } from '@astryxdesign/core'
-import { Icons } from '../lib/icons'
-const {X} = Icons
+import { Dialog, HStack, VStack, Text } from '@astryxdesign/core'
+import DialogHeader from './ui/dialog-header'
 
 /**
  * Every shortcut the cockpit answers, in one table. `App` binds these and this
@@ -44,12 +43,9 @@ function Caps({ keys }: { keys: string[] }) {
 }
 
 export default function ShortcutSheet({ onClose }: { onClose: () => void }) {
-  return <Dialog data-spring-dialog isOpen onOpenChange={open => { if (!open) onClose() }} purpose="info" width={520} maxHeight="80dvh" aria-label="Keyboard shortcuts">
+  return <Dialog data-spring-dialog isOpen onOpenChange={open => { if (!open) onClose() }} purpose="info" width={520} maxHeight="80dvh" padding={0} aria-label="Keyboard shortcuts">
+    <DialogHeader title="Keyboard shortcuts" closeLabel="Close shortcuts" onClose={onClose} />
     <VStack padding={5} gap={4}>
-      <HStack hAlign="between">
-        <Heading level={2}>Keyboard shortcuts</Heading>
-        <IconButton label="Close shortcuts" icon={<X />} variant="ghost" onClick={onClose} />
-      </HStack>
       {shortcuts.map(section => <VStack key={section.group} gap={2}>
         <Text type="label" color="secondary">{section.group.toUpperCase()}</Text>
         {section.items.map(item => <HStack key={item.what} hAlign="between" gap={4} paddingBlock={2} style={{ borderTop: 'var(--border-width) solid var(--color-border)' }}>

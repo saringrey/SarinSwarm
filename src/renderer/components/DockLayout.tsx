@@ -8,6 +8,8 @@ import type { NativeWindow, SwarmRun } from '../../shared/bridge'
 import PaneTab, { type PaneTabParams, type PanelKind } from './PaneTab'
 import { VStack, HStack, Grid, Text } from '@astryxdesign/core'
 import Button from './ui/code-button'
+import { Icons } from '../lib/icons'
+const { FolderOpen, Terminal } = Icons
 import { validAgents, type AgentConfig, type Project } from '../lib/projects'
 import { getPreferences } from '../lib/preferences'
 import { normalizePane } from '../lib/pane-appearance'
@@ -44,6 +46,8 @@ export interface DockControls {
   focus(): void
   /** False when no such pane is open, so the rail can say so rather than doing nothing. */
   reveal(panelId: string): boolean
+  /** Moves a pane to sit just before another; false when either is missing or they share a group. */
+  moveBefore(panelId: string, targetId: string): boolean
   resume(): void
   /** Runtimes the machine actually has, applied to grids built from now on. */
   setRuntimes(runtimes: AgentPreset[]): void
@@ -160,7 +164,7 @@ function buildAgents(api: DockviewApi, agents: AgentConfig[], columns = Math.min
   api.getPanel('agent-1')?.api.setActive()
 }
 
-export default forwardRef<DockControls, { project: Project | null; onInitialized: (error?: Error) => void; onPanelCount?: (count: number) => void }>(function DockLayout({ project, onInitialized,onPanelCount }, ref) {
+export default forwardRef<DockControls, { project: Project | null; onInitialized: (error?: Error) => void; onPanelCount?: (count: number) => void; onOpenProject?: () => void; onAddAgent?: () => void }>(function DockLayout({ project, onInitialized,onPanelCount,onOpenProject,onAddAgent }, ref) {
   const dock = useRef<DockviewApi | null>(null)
   const subscription = useRef<{ dispose(): void } | undefined>(undefined)
   const focusSubscription = useRef<{ dispose(): void } | undefined>(undefined)
@@ -378,6 +382,13 @@ export default forwardRef<DockControls, { project: Project | null; onInitialized
       if (!api) return
       api.isMaximized() ? api.exitMaximized() : api.maximize()
     },
+    moveBefore(panelId, targetId) {
+      const api = dock.current, panel = api?.getPanel(panelId), target = api?.getPanel(targetId)
+      if (!api || !panel || !target || panel.group === target.group) return false
+      panel.group.api.moveTo({ group: target.group, position: 'left' })
+      panel.api.setActive()
+      return true
+    },
     reveal(panelId) {
       const panel = dock.current?.getPanel(panelId)
       if (!panel) return false
@@ -448,7 +459,7 @@ export default forwardRef<DockControls, { project: Project | null; onInitialized
     const panelId = header?.dataset.paneDrag ?? widget?.dataset.widgetPane
     if (panelId) drag.current = {id:panelId,x:event.clientX,y:event.clientY,active:false}
   }}><DockviewReact className="swarm-dock" theme={themeDark} components={components} tabComponents={tabComponents} onReady={ready} disableFloatingGroups={false} watermarkComponent={() => (
-    <VStack data-spring-photo="empty" height="100%" hAlign="center" vAlign="center"><Text data-empty-invite>Set up a project, or add an agent to begin.</Text></VStack>
+    <VStack data-spring-photo="empty" height="100%" hAlign="center" vAlign="center" gap={4}><Text data-empty-invite>Set up a project, or add an agent to begin.</Text><HStack data-empty-actions gap={2}>{onOpenProject && <Button label="Open project" icon={<FolderOpen />} variant="secondary" onClick={onOpenProject} />}{onAddAgent && <Button label="Add an agent" icon={<Terminal />} variant="ghost" onClick={onAddAgent} />}</HStack></VStack>
   )} />
   {dragging && <VStack role="dialog" aria-label="Rework layout" padding={3} gap={2} style={{position:'absolute',top:'var(--spacing-4)',left:'50%',transform:'translateX(-50%)',zIndex:50,background:'color-mix(in srgb, var(--color-background-popover) 84%, transparent)',backdropFilter:'blur(var(--spacing-4))',border:'var(--border-width) solid var(--color-border)',borderRadius:'var(--radius-container)',boxShadow:'var(--elevation-3)',width:'min(90%, calc(var(--spacing-10) * 16))'}}><Text type="supporting" color="secondary">Drop onto an arrangement · Esc to cancel</Text><HStack gap={2}>{[{id:'grid',label:'Grid',cells:4,columns:2},{id:'columns',label:'Columns',cells:3,columns:3},{id:'rows',label:'Rows',cells:3,columns:1},{id:'tabs',label:'Stack',cells:1,columns:1},{id:'focus',label:'Focus',cells:1,columns:1}].map(choice => <Button key={choice.id} data-snap={choice.id} label={choice.label} variant={hover === choice.id ? 'primary':'secondary'} onClick={() => {if(drag.current) rework(drag.current.id,choice.id);drag.current=null;setDragging(false)}} style={{flex:1,height:'auto',padding:'var(--spacing-3)'}}><VStack gap={2} width="100%"><Grid columns={choice.columns} gap={1} height="calc(var(--spacing-3) * 4)">{Array.from({length:choice.cells},(_,i) => <VStack key={i} style={{background:'var(--color-border)',borderRadius:'var(--radius-1)',minHeight:'var(--spacing-2)'}} />)}</Grid><Text type="supporting">{choice.label}</Text></VStack></Button>)}</HStack></VStack>}
   </VStack>

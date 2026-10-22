@@ -16,6 +16,7 @@ import { createFitScheduler } from '../lib/fit-scheduler'
 import IconButton from './ui/animated-icon-button'
 import PaneCustomization from './PaneCustomization'
 import {usePaneAppearance,paneAccent,paneBackground,paneGlow,normalizePane,type PaneAppearance} from '../lib/pane-appearance'
+import PaneStatusStrip from './PaneStatusStrip'
 
 /**
  * `task` is the brief this agent was composed with. It is not a launch flag: it
@@ -60,6 +61,7 @@ export default function AgentTerminal({ api, params }: IDockviewPanelProps<Termi
   const { preset = 'zsh', custom = '', task = '', model = '' } = params
   const [state, setState] = useState<SessionState>('ready')
   const [exitCode, setExitCode] = useState<number>()
+  const [startedAt, setStartedAt] = useState<number>()
   const run = useRun()
   const presentation = agentStatus({ id, state, exitCode }, run)
   const StatusIcon = Icons[presentation.icon]
@@ -216,6 +218,7 @@ export default function AgentTerminal({ api, params }: IDockviewPanelProps<Termi
       const processInfo = await window.swarm!.pty.spawn({ id, cwd, enabledProviderIds: connectedProviders(), ...viewport() })
       if (!alive.current) { await window.swarm!.pty.kill({ id }); return }
       const startedAt = Date.now()
+      setStartedAt(startedAt)
       running.current = true; lastOutput.current = startedAt; lastActivityAt.current = startedAt
       sessions.update(id, { pid: processInfo.pid, startedAt, endedAt: undefined, lastActivityAt: startedAt, lastOutputAt: undefined, outputChars: 0 })
       status('active')
@@ -278,7 +281,7 @@ export default function AgentTerminal({ api, params }: IDockviewPanelProps<Termi
     <StackItem size="fill" style={{ minHeight: 0, overflow: 'hidden', padding: `var(--spacing-${appearance.padding==='tight' ? '1':appearance.padding==='roomy' ? '4':'2'})` }}><VStack height="100%" ref={host} /></StackItem>
     <HStack paddingInline={3} paddingBlock={1} gap={2} style={{ flexShrink: 0 }}>
       {controlsCollapsed && <><Text type="code" color="secondary">{String(number).padStart(2,'0')}</Text><HStack data-agent-status={presentation.label} gap={1} vAlign="center"><StatusDot variant={presentation.variant} icon={<StatusIcon />} label={presentation.label} /><Text type="supporting" color="secondary">{presentation.label}</Text></HStack></>}
-      <StackItem size="fill" /><Text type="supporting" color="secondary">PTY</Text>
+      <StackItem size="fill" /><PaneStatusStrip startedAt={startedAt} running={state === 'active' || state === 'idle' || state === 'starting'} branch={params.branch} />
       {controlsCollapsed && options}
       <IconButton size="sm" variant="ghost" label={`${name} ${controlsCollapsed ? 'show' : 'hide'} controls`} tooltip={controlsCollapsed ? 'Show pane controls' : 'Hide pane controls'} aria-expanded={!controlsCollapsed} aria-controls={`${id}-controls`} icon={controlsCollapsed ? <ChevronUp /> : <ChevronDown />} onClick={() => patch({collapsed:!controlsCollapsed})} />
     </HStack>

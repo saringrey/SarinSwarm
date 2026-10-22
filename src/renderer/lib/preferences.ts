@@ -168,14 +168,25 @@ export function normalizePreferences(value: unknown): Preferences {
     splashDitherStrength: clamp(p.splashDitherStrength, d.splashDitherStrength, 0, 1)
   }
 }
-let snapshot = normalizePreferences(readSetting('preferences', null))
+let saved = normalizePreferences(readSetting('preferences', null))
+/** A hover preview laid over the saved preferences. Never written to storage. */
+let preview: Partial<Preferences> | null = null
+let snapshot = saved
 const listeners = new Set<() => void>()
 export function getPreferences(): Preferences { return snapshot }
 export function subscribePreferences(fn: () => void): () => void { listeners.add(fn); return () => { listeners.delete(fn) } }
 export function setPreferences(patch: Partial<Preferences>): void {
-  const next = normalizePreferences({ ...snapshot, ...patch })
-  saveSetting('preferences', next)
-  snapshot = next
+  saved = normalizePreferences({ ...saved, ...patch })
+  saveSetting('preferences', saved)
+  preview = null
+  snapshot = saved
+  listeners.forEach(fn => fn())
+}
+/** Shows `patch` without saving it; null restores the saved preferences. */
+export function previewPreferences(patch: Partial<Preferences> | null): void {
+  if (patch === preview) return
+  preview = patch
+  snapshot = patch ? normalizePreferences({ ...saved, ...patch }) : saved
   listeners.forEach(fn => fn())
 }
 export function usePreferences(): Preferences { return useSyncExternalStore(subscribePreferences, getPreferences) }

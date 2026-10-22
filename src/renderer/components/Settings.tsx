@@ -1,9 +1,8 @@
-import IconButton from './ui/animated-icon-button'
 import { useEffect, useState } from 'react'
 import { Dialog, HStack, VStack, StackItem, SideNav, SideNavItem, SideNavSection, Text, Heading, TextInput, NumberInput, Selector, Switch, Slider, Grid } from '@astryxdesign/core'
 import Button from './ui/code-button'
 import { Icons } from '../lib/icons'
-const {X, RotateCcw, LayoutGrid, Columns3, Rows3, Palette, User, Terminal, Plug, BookOpen, Workflow, Folder, Keyboard, Orbit, Monitor, Info, PanelLeft, SlidersHorizontal, Accessibility, Bookmark} = Icons
+const {RotateCcw, LayoutGrid, Columns3, Rows3, Palette, User, Terminal, Plug, BookOpen, Workflow, Folder, Keyboard, Orbit, Monitor, Info, PanelLeft, SlidersHorizontal, Accessibility, Bookmark} = Icons
 import { preferenceDefaults, setPreferences, usePreferences, type Preferences } from '../lib/preferences'
 import { useWorkspace } from '../lib/workspace'
 import { planSwarm, AGENT_LIMIT } from '../lib/layout'
@@ -15,6 +14,7 @@ import type { LayoutPreset } from './DockLayout'
 import SettingsServices from './SettingsServices'
 import SettingsAppearance from './SettingsAppearance'
 import { useAutomation, setAutomation } from '../lib/automation'
+import DialogHeader from './ui/dialog-header'
 const sections = [
   {name:'Interface',group:'Personalization',icon:SlidersHorizontal,description:'Size, density, notifications and the menu bar.',keywords:'scale zoom control size font text density toolbar labels icons notifications menu bar dock badge tray'},
   {name:'Appearance',group:'Personalization',icon:Palette,description:'Themes, surfaces, background, motion and effects.',keywords:'theme colors borders corners contrast brightness shader dithering noise palette accent font glass blur flower glow particles intro experimental panes'},
@@ -96,7 +96,7 @@ export default function Settings(p: SettingsProps) {
         {!matches.length && <VStack padding={4}><Text type="supporting" color="secondary">No matching settings.</Text></VStack>}
       </SideNav>
       <VStack style={{ flex: 1, minWidth: 0 }}>
-        <HStack data-spring-photo="heading" padding={5} hAlign="between"><Heading level={2} data-settings-heading>{section}</Heading><IconButton label="Close settings" icon={<X />} variant="ghost" onClick={p.onClose} /></HStack>
+        <DialogHeader title={section} closeLabel="Close settings" onClose={p.onClose} />
         <StackItem size="fill" isScrollable><VStack paddingInline={5} paddingBlockEnd={5} gap={5}>
           {section === 'Interface' && <>
             <HStack padding={4} gap={4} style={{background:'var(--color-background-muted)',borderRadius:'var(--radius-container)'}}>

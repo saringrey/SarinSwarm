@@ -5732,7 +5732,7 @@
     color: var(--fg-3);
   }
 
-  [data-settings-heading] {
+  [data-dialog-title] {
     letter-spacing: -.02em;
     line-height: 1.15;
     font-size: 24px !important;
@@ -10799,3 +10799,6 @@ button[aria-haspopup="dialog"]:hover:not(:disabled) {
   background: color-mix(in srgb, var(--color-success) 10%, var(--color-background-popover));
 }
 :root[data-motion="still"] [data-empty-invite] { animation: none; background-position: 50% 0; }
+[data-agent-drop-target="true"] { outline: 1px dashed color-mix(in srgb, var(--color-wordmark-ink) 55%, transparent); outline-offset: -1px; border-radius: var(--radius-spring-control); }
+/* Confirmations share the dialog surface: same corners, edge and shadow as the other dialogs. */
+.swarm-action-dialog { border-radius: var(--radius-splash-panel); border-color: var(--color-spring-control-edge); box-shadow: var(--shadow-splash-panel); }

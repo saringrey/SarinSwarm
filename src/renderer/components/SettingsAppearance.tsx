@@ -1,9 +1,9 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { HStack, Selector, Slider, Switch, Text, VStack } from '@astryxdesign/core'
 import Button from './ui/code-button'
 import Segments from './Segments'
 import { Icons } from '../lib/icons'
-import { preferenceDefaults, type Preferences } from '../lib/preferences'
+import { preferenceDefaults, previewPreferences, type Preferences } from '../lib/preferences'
 import { saveBody, readSetting, saveSetting, type ThemeId } from '../lib/storage'
 import { applyBody } from '../lib/theme'
 import { normalizePane, paneDefaults, paneLooks, type PaneAppearance } from '../lib/pane-appearance'
@@ -53,6 +53,8 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 
 export default function SettingsAppearance({ prefs, patch }: { prefs: Preferences; patch: (value: Partial<Preferences>) => void }) {
   const [tab, setTab] = useState<Tab>('Theme')
+  // Leaving Appearance never strands a hover preview.
+  useEffect(() => () => previewPreferences(null), [])
   const [pane, setPane] = useState<PaneAppearance>(() => normalizePane(readSetting('launchAppearance', paneDefaults)))
 
   function wearPalette(palette: (typeof palettes)[number]): void {
@@ -86,7 +88,7 @@ export default function SettingsAppearance({ prefs, patch }: { prefs: Preference
         <div className="appearance-presets">
           {palettes.map(palette => {
             const active = (Object.keys(palette.colors) as (keyof Palette)[]).every(key => prefs[key] === palette.colors[key])
-            return <Button key={palette.id} data-palette={palette.id} label={palette.name} variant={active ? 'secondary' : 'ghost'} aria-pressed={active} onClick={() => wearPalette(palette)}>
+            return <Button key={palette.id} data-palette={palette.id} label={palette.name} variant={active ? 'secondary' : 'ghost'} aria-pressed={active} onClick={() => wearPalette(palette)} onMouseEnter={() => previewPreferences(palette.colors)} onMouseLeave={() => previewPreferences(null)} onFocus={() => previewPreferences(palette.colors)} onBlur={() => previewPreferences(null)}>
               <span className="appearance-preset-swatches" aria-hidden="true">{[palette.colors.backgroundColor, palette.colors.surfaceColor, palette.colors.accentColor, palette.colors.inkColor].map((color, index) => <span key={index} style={{ background: color }} />)}</span>
               {palette.name}
             </Button>

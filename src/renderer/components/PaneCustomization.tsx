@@ -1,11 +1,9 @@
 import { useEffect, useId, useState } from 'react'
 import { Dialog, VStack, HStack, StackItem, Text, TextInput, Selector, NumberInput, Switch } from '@astryxdesign/core'
-import { Icons } from '../lib/icons'
-const { X } = Icons
 import type { PaneAppearance } from '../lib/pane-appearance'
 import { paneDefaults, paneLooks } from '../lib/pane-appearance'
 import Button from './ui/code-button'
-import IconButton from './ui/animated-icon-button'
+import DialogHeader from './ui/dialog-header'
 
 export default function PaneCustomization({ name, native, appearance, onChange, onSave, onClose }: { name: string; native?: boolean; appearance: PaneAppearance; onChange: (value: Partial<PaneAppearance>) => void; onSave: () => void; onClose: () => void }) {
   const id = useId().replace(/:/g, '')
@@ -32,16 +30,9 @@ export default function PaneCustomization({ name, native, appearance, onChange, 
     if (/^#[0-9a-f]{6}$/i.test(value)) onChange({ glowColor: value })
   }
 
-  return <Dialog isOpen onOpenChange={open => { if (!open) onClose() }} aria-label={`${name} customization`} width="min(620px, calc(100vw - 24px))" maxHeight="calc(100dvh - 16px)" padding={0}>
+  return <Dialog data-spring-dialog isOpen onOpenChange={open => { if (!open) onClose() }} aria-label={`${name} customization`} width="min(620px, calc(100vw - 24px))" maxHeight="calc(100dvh - 16px)" padding={0}>
     <VStack data-pane-customization height="min(680px, calc(100dvh - 16px))" gap={0} style={{ minHeight: 0, maxHeight: 'calc(100dvh - 16px)' }}>
-      <HStack padding={3} gap={3} style={{ minWidth: 0, flexShrink: 0, borderBottom: '1px solid var(--color-border)' }}>
-        <VStack gap={1}>
-          <Text weight="semibold">{native ? 'Window appearance' : 'Agent appearance'}</Text>
-          <Text type="supporting" color="secondary">{name} · Changes preview live</Text>
-        </VStack>
-        <StackItem size="fill" />
-        <IconButton label="Close customization" variant="ghost" icon={<X />} onClick={onClose} />
-      </HStack>
+      <DialogHeader title={native ? 'Window appearance' : 'Agent appearance'} subtitle={`${name} · Changes preview live`} closeLabel="Close customization" onClose={onClose} />
 
       <StackItem data-pane-customization-scroll size="fill" isScrollable style={{ minHeight: 0, overflowY: 'auto', overflowX: 'hidden' }}>
         <VStack padding={4} gap={4}>

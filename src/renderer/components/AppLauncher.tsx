@@ -1,14 +1,15 @@
 import IconButton from './ui/animated-icon-button'
 import { useEffect, useRef, useState } from 'react'
 import { Icons } from '../lib/icons'
-const {AppWindow, ArrowLeft, BrainCircuit, Plus, RefreshCw, Terminal, TriangleAlert, X} = Icons
-import { Dialog, Grid, Heading, HStack, SegmentedControl, SegmentedControlItem, StackItem, Text, TextInput, VStack } from '@astryxdesign/core'
+const {AppWindow, ArrowLeft, BrainCircuit, Plus, RefreshCw, Terminal, TriangleAlert} = Icons
+import { Dialog, Grid, HStack, SegmentedControl, SegmentedControlItem, StackItem, Text, TextInput, VStack } from '@astryxdesign/core'
 import Button from './ui/code-button'
 import type { ModelRecord, NativeAppRecord, NativeWindow } from '../../shared/bridge'
 import { useWorkspace } from '../lib/workspace'
 import { presets, type AgentPreset } from '../lib/sessions'
 import { useProviderScan,connectedProviders } from '../lib/providers'
 import { appWindows } from '../lib/automation'
+import DialogHeader from './ui/dialog-header'
 /** Electron prefixes every IPC failure; the user only needs the reason. */
 const reason = (failure: unknown) => String(failure).replace(/^Error: /, '').replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
 interface Props { initialTab?:string; onClose(): void; onAgent(preset: AgentPreset,model?: string): void; onMirror(window: NativeWindow): void }
@@ -64,7 +65,7 @@ export default function AppLauncher({onClose,onAgent,onMirror,initialTab='Apps'}
   const windowList = windows.filter(item => (!selected || item.appPath === selected.path) && matches(`${item.appName} ${item.title}`))
   return <Dialog data-spring-dialog isOpen onOpenChange={open => { if (!open) onClose() }} width={900} maxHeight="88dvh" padding={0} aria-label="Open macOS app">
     <VStack height="min(720px, 84dvh)">
-      <HStack data-spring-photo="heading" padding={5} gap={3}><Heading level={2}>Launchpad</Heading><StackItem size="fill" /><IconButton label="Refresh launchpad" tooltip="Refresh" icon={<RefreshCw />} variant="ghost" onClick={() => void refresh()} isDisabled={busy} /><IconButton label="Close app launcher" icon={<X />} variant="ghost" onClick={onClose} /></HStack>
+      <DialogHeader title="Launchpad" closeLabel="Close app launcher" onClose={onClose}><IconButton label="Refresh launchpad" tooltip="Refresh" icon={<RefreshCw />} variant="ghost" onClick={() => void refresh()} isDisabled={busy} /></DialogHeader>
       <HStack paddingInline={5} paddingBlockEnd={4} gap={4} wrap="wrap"><SegmentedControl label="Launcher category" value={tab} onChange={next => {operation.current++;setBusy(false);setTab(next);setSelected(null);setQuery('')}}>{['Apps','Agents','Models','Windows'].map(name => <SegmentedControlItem key={name} label={name === 'Apps' ? 'Mac Apps':name} value={name} />)}</SegmentedControl><StackItem size="fill" /><TextInput label="Find an app" isLabelHidden value={query} onChange={setQuery} hasClear hasAutoFocus placeholder={`Search ${tab.toLowerCase()}`} /></HStack>
       <StackItem size="fill" isScrollable><VStack paddingInline={5} paddingBlockEnd={5} gap={4}>
         {selected && <HStack gap={2}><IconButton label="All windows" icon={<ArrowLeft />} variant="ghost" onClick={() => setSelected(null)} /><Text weight="medium">Choose a {selected.name} window</Text><StackItem size="fill" /><Button label="Open separately" size="sm" variant="ghost" onClick={() => void open(selected,true)} /></HStack>}

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type DragEvent as ReactDragEvent, type ReactNode } from 'react'
 import { SideNav, SideNavItem, SideNavSection, HStack, VStack, Text, StatusDot, TextInput } from '@astryxdesign/core'
 import IconButton from './ui/animated-icon-button'
 import { Icons } from '../lib/icons'
@@ -21,6 +21,7 @@ export default function Sidebar({
   onSettings,
   onDeleteSelectedAgents,
   onReveal,
+  onMoveBefore,
   addMenu
 }: {
   project: Project | null
@@ -31,6 +32,7 @@ export default function Sidebar({
   onSettings: (section?: string) => void
   onDeleteSelectedAgents: (panelIds: string[]) => void
   onReveal: (id: string) => boolean
+  onMoveBefore: (panelId: string, targetId: string) => boolean
   addMenu: ReactNode
 }) {
   const agents = useSessions()
@@ -64,6 +66,11 @@ export default function Sidebar({
     })
   }, [agents])
 
+  function drop(target: AgentSession): void {
+    if (dragging && dragging !== target.panel && onMoveBefore(dragging, target.panel)) setTimeout(() => setLayoutTick(tick => tick + 1), 60)
+    setDragging(null)
+  }
+
   function toggleSelectionMode(): void {
     if (selectionMode) {
       setSelectionMode(false)
@@ -89,7 +96,17 @@ export default function Sidebar({
 
   // Matches an agent's number ("01" or "1"), runtime or name.
   const query = filter.trim().toLowerCase()
-  const shown = query ? agents.filter(agent => [String(agent.number).padStart(2, '0'), String(agent.number), runtimeLabel(agent.preset), agent.name].some(value => value.toLowerCase().includes(query))) : agents
+  // Listed in on-screen reading order, so dragging a row and moving its pane stay in step.
+  const [layoutTick, setLayoutTick] = useState(0)
+  const [dragging, setDragging] = useState<string | null>(null)
+  const position = (panel: string) => document.querySelector(`[data-agent-pane="${CSS.escape(panel)}"]`)?.getBoundingClientRect()
+  const ordered = [...agents].sort((a, b) => {
+    const pa = position(a.panel), pb = position(b.panel)
+    if (!pa || !pb) return a.number - b.number
+    return Math.abs(pa.top - pb.top) > 8 ? pa.top - pb.top : pa.left - pb.left
+  })
+  void layoutTick
+  const shown = query ? ordered.filter(agent => [String(agent.number).padStart(2, '0'), String(agent.number), runtimeLabel(agent.preset), agent.name].some(value => value.toLowerCase().includes(query))) : ordered
 
   function reveal(agent: AgentSession): void {
     setSelected(agent.id)
@@ -176,6 +193,12 @@ export default function Sidebar({
                 key={agent.id}
                 label={`${String(agent.number).padStart(2, '0')} ${runtimeLabel(agent.preset)}`}
                 data-agent-selection-row={agent.panel}
+                data-agent-drop-target={dragging && dragging !== agent.panel ? 'true' : undefined}
+                draggable={!selectionMode && !query}
+                onDragStart={(event: ReactDragEvent) => { event.dataTransfer.effectAllowed = 'move'; setDragging(agent.panel) }}
+                onDragOver={(event: ReactDragEvent) => { if (dragging) event.preventDefault() }}
+                onDrop={(event: ReactDragEvent) => { event.preventDefault(); drop(agent) }}
+                onDragEnd={() => setDragging(null)}
                 isSelected={selectionMode ? selectedAgentIds.has(agent.id) : agent.id === selected}
                 endContent={selectionMode
                   ? <Text type="supporting" color="secondary" aria-hidden="true">{selectedAgentIds.has(agent.id) ? '✓' : '○'}</Text>

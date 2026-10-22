@@ -393,7 +393,7 @@ export default function App() {
         <IconButton label="Workspace tools" tooltip="Resources & workspace tools" icon={<Gauge />} variant="ghost" onClick={() => setTools('Resources')} />
       </HStack>}
 
-      sideNav={<VStack height="100%" style={{display:rail && !focusMode ? 'flex':'none'}}><Sidebar project={project} projects={[...(project ? [project]:[]),...projects.recent.filter(item => item.path !== project?.path)]} opening={openingProject} onOpenProject={next => void openKnownProject(next)} onSetup={setup} onSettings={(section='Interface')=>{setSettingsSection(section);setSettings(true)}} onDeleteSelectedAgents={requestDeleteSelectedAgents} onReveal={id => dock.current?.reveal(id) ?? false} addMenu={<DropdownMenu menuWidth={256} hasChevron={prefs.navigation !== 'icons'} button={{label:'Add agent',isIconOnly:prefs.navigation === 'icons',size:'sm',variant:'ghost',icon:<Terminal/>}} items={[
+      sideNav={<VStack height="100%" style={{display:rail && !focusMode ? 'flex':'none'}}><Sidebar project={project} projects={[...(project ? [project]:[]),...projects.recent.filter(item => item.path !== project?.path)]} opening={openingProject} onOpenProject={next => void openKnownProject(next)} onSetup={setup} onSettings={(section='Interface')=>{setSettingsSection(section);setSettings(true)}} onDeleteSelectedAgents={requestDeleteSelectedAgents} onReveal={id => dock.current?.reveal(id) ?? false} onMoveBefore={(panelId, targetId) => dock.current?.moveBefore(panelId, targetId) ?? false} addMenu={<DropdownMenu menuWidth={256} hasChevron={prefs.navigation !== 'icons'} button={{label:'Add agent',isIconOnly:prefs.navigation === 'icons',size:'sm',variant:'ghost',icon:<Terminal/>}} items={[
         {type:'section',title:'Shells & agents',items:presets.map(item=>({label:item.label,onClick:()=>dock.current?.addAgent(item.id)}))},
         {type:'section',title:'Programs',items:[{label:'Mac Apps',icon:AppWindow,onClick:()=>launchpad()},{label:'Models',onClick:()=>{setProgramTarget(null);setLauncherTab('Models');setAppLauncher(true)}}]},
         {type:'section',title:'Workspace',items:[{label:'Remove workspace setup…',onClick:()=>setDeleteRequest({kind:'swarm'})}]}
@@ -402,7 +402,7 @@ export default function App() {
       <VStack as="section" aria-label="Workspace" id="swarm-workspace" tabIndex={-1} height="100%" style={{flex:1,minWidth:0,position:'relative',isolation:'isolate',overflow:'hidden',background:'var(--color-background-body)'}} data-swarm-workspace>
         {!splash && prefs.flowerEnabled && <AsciiFlower paused={panelCount > 0} />}
         {!focusMode && <VStack as="section" aria-label="Task composer" data-dispatch-dock><CommandDeck onAssignments={run => dock.current?.assignments(run)} onOpenHarness={command=>dock.current?.addAgent(command as AgentPreset)}/></VStack>}
-        <StackItem size="fill" style={{ minHeight: 0, overflow: 'hidden',position:'relative',zIndex:1 }}><DockLayout key={project ? `${project.path}:${project.updatedAt}` : 'scratch'} ref={dock} project={project} onInitialized={initialized} onPanelCount={setPanelCount} /></StackItem>
+        <StackItem size="fill" style={{ minHeight: 0, overflow: 'hidden',position:'relative',zIndex:1 }}><DockLayout key={project ? `${project.path}:${project.updatedAt}` : 'scratch'} ref={dock} project={project} onInitialized={initialized} onPanelCount={setPanelCount} onOpenProject={setup} onAddAgent={() => dock.current?.addAgent(prefs.defaultHarness)} /></StackItem>
       </VStack>
       </HStack>
     </AppShell>
