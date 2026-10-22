@@ -23,7 +23,7 @@ import {usePaneAppearance,paneAccent,paneBackground,paneGlow,normalizePane,type 
  * because every one of these agents is interactive and none of them share a
  * non-interactive flag.
  */
-export interface TerminalParams { preset?: AgentPreset; number?: number; custom?: string; task?: string; model?: string; appearance?: PaneAppearance; /** Run once on open (sign-in panes); cleared so a restored layout never re-runs it. */ autostart?: boolean }
+export interface TerminalParams { preset?: AgentPreset; number?: number; custom?: string; task?: string; model?: string; appearance?: PaneAppearance; /** Run once on open (sign-in panes); cleared so a restored layout never re-runs it. */ autostart?: boolean; /** Own git worktree and branch, created on first launch and reused after. */ isolated?: boolean; worktree?: string; branch?: string }
 
 /** xterm cannot read the cascade, so its palette is sampled from the live tokens. */
 function terminalTheme(appearance: PaneAppearance) {
@@ -206,7 +206,14 @@ export default function AgentTerminal({ api, params }: IDockviewPanelProps<Termi
       sessions.update(id, { pid: undefined, startedAt: undefined, endedAt: undefined, lastActivityAt: undefined, lastOutputAt: undefined, outputChars: 0 })
       terminal.current?.reset(); fit.current?.fit()
       const term = terminal.current!
-      const processInfo = await window.swarm!.pty.spawn({ id, cwd: directory || undefined, enabledProviderIds: connectedProviders(), ...viewport() })
+      let cwd = directory || undefined
+      if (params.isolated && directory) {
+        const tree = await window.swarm!.git.worktree({ cwd: directory, name: `agent-${number}`, existing: params.worktree })
+        if (tree.path !== params.worktree) api.updateParameters({ ...params, worktree: tree.path, branch: tree.branch })
+        cwd = tree.path
+      }
+      if (!alive.current) return
+      const processInfo = await window.swarm!.pty.spawn({ id, cwd, enabledProviderIds: connectedProviders(), ...viewport() })
       if (!alive.current) { await window.swarm!.pty.kill({ id }); return }
       const startedAt = Date.now()
       running.current = true; lastOutput.current = startedAt; lastActivityAt.current = startedAt

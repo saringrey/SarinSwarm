@@ -16,7 +16,7 @@ import SettingsServices from './SettingsServices'
 import SettingsAppearance from './SettingsAppearance'
 import { useAutomation, setAutomation } from '../lib/automation'
 const sections = [
-  {name:'Interface',group:'Personalization',icon:SlidersHorizontal,description:'Small type. More room to work.',keywords:'scale zoom control size font text density toolbar labels icons'},
+  {name:'Interface',group:'Personalization',icon:SlidersHorizontal,description:'Size, density, notifications and the menu bar.',keywords:'scale zoom control size font text density toolbar labels icons notifications menu bar dock badge tray'},
   {name:'Appearance',group:'Personalization',icon:Palette,description:'Themes, surfaces, background, motion and effects.',keywords:'theme colors borders corners contrast brightness shader dithering noise palette accent font glass blur flower glow particles intro experimental panes'},
   {name:'Sidebar & widgets',group:'Personalization',icon:PanelLeft,description:'Navigation and optional widgets.',keywords:'navigation rail icons expand collapse spectrum audio notes spotify tools'},
   {name:'Accessibility',group:'Personalization',icon:Accessibility,description:'Motion and readability, on your terms.',keywords:'reduced motion icon animation readability'},
@@ -107,6 +107,8 @@ export default function Settings(p: SettingsProps) {
             <NumberInput label="Interface text size" description="Independent of terminal text and control scale." value={prefs.interfaceFontSize} min={11} max={18} units="px" hasNumberSteppers onChange={interfaceFontSize => patch({interfaceFontSize})} />
             <Selector label="Interface density" value={prefs.density} options={[{value:'comfortable',label:'Comfortable'},{value:'compact',label:'Compact'}]} onChange={v => patch({density:v as Preferences['density']})} />
             <Switch label="Show toolbar labels" labelPosition="start" labelSpacing="spread" width="100%" description="Choose labeled workspace controls where available. Pane tools live in their options menu." value={prefs.toolbarLabels} onChange={toolbarLabels => patch({toolbarLabels})} />
+            <Switch label="Notify when agents finish or need you" labelPosition="start" labelSpacing="spread" width="100%" description="Only while Sarin’s Swarm is in the background. Click a notification to jump to the agent." value={prefs.notifications} onChange={notifications => patch({notifications})} />
+            <Switch label="Show in the menu bar" labelPosition="start" labelSpacing="spread" width="100%" description="Live agent statuses, plus pause and stop for the current run. The Dock badge counts agents waiting on you." value={prefs.menuBar} onChange={menuBar => patch({menuBar})} />
             <Button label="Reset interface" icon={<RotateCcw />} variant="ghost" onClick={() => patch({uiScale:preferenceDefaults.uiScale,interfaceFontSize:preferenceDefaults.interfaceFontSize,density:preferenceDefaults.density,toolbarLabels:preferenceDefaults.toolbarLabels})} />
           </>}
           {section === 'Sidebar & widgets' && <>

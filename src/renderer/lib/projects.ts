@@ -3,7 +3,8 @@ import { readSetting, saveSetting } from './storage'
 import type { NativeAppRecord } from '../../shared/bridge'
 import type { PaneAppearance } from './pane-appearance'
 export type AppProgram = Pick<NativeAppRecord, 'id' | 'name' | 'path'>
-export interface AgentConfig { preset: AgentPreset; task: string; custom: string; appearance?: PaneAppearance; app?: AppProgram }
+/** `isolated` runs the agent in its own git worktree and branch. */
+export interface AgentConfig { preset: AgentPreset; task: string; custom: string; appearance?: PaneAppearance; app?: AppProgram; isolated?: boolean }
 export type PaneArrangement = 'balanced' | 'columns' | 'rows'
 export interface Project { arrangement?: PaneArrangement; name: string; path: string; agents: AgentConfig[]; updatedAt: number }
 export interface ProjectState { completed: boolean; current: Project | null; recent: Project[] }
@@ -15,7 +16,7 @@ export function validApp(value: unknown): value is AppProgram {
   return validLine(app.id,512) && app.id.length > 0 && validLine(app.name,256) && app.name.length > 0 && validLine(app.path,4096) && app.path.startsWith('/') && app.path.endsWith('.app')
 }
 function validAgent(agent: unknown): agent is AgentConfig {
-  return Boolean(agent && typeof agent === 'object' && presets.some(p => p.id === (agent as AgentConfig).preset) && validLine((agent as AgentConfig).task,400) && validLine((agent as AgentConfig).custom,8192) && ((agent as AgentConfig).app === undefined ? (agent as AgentConfig).preset !== 'custom' || (agent as AgentConfig).custom.trim().length > 0 : validApp((agent as AgentConfig).app)))
+  return Boolean(agent && typeof agent === 'object' && ((agent as AgentConfig).isolated === undefined || typeof (agent as AgentConfig).isolated === 'boolean') && presets.some(p => p.id === (agent as AgentConfig).preset) && validLine((agent as AgentConfig).task,400) && validLine((agent as AgentConfig).custom,8192) && ((agent as AgentConfig).app === undefined ? (agent as AgentConfig).preset !== 'custom' || (agent as AgentConfig).custom.trim().length > 0 : validApp((agent as AgentConfig).app)))
 }
 export function validAgents(value: unknown): value is AgentConfig[] {
   return Array.isArray(value) && value.length >= 1 && value.length <= 24 && value.every(validAgent)

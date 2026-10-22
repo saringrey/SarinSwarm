@@ -10,7 +10,8 @@ import DockLayout, { type DockControls } from './components/DockLayout'
 import { CommandPalette } from '@astryxdesign/core/CommandPalette'
 import { createStaticSource } from '@astryxdesign/core/Typeahead'
 import type { WorkspaceToolsSection } from './components/WorkspaceTools'
-import {connectRuns} from './lib/automation'
+import {connectRuns, useRun} from './lib/automation'
+import { useStatusReport } from './lib/status-report'
 import CommandDeck from './components/CommandDeck'
 import SplashScreen from './components/SplashScreen'
 import LaunchIntro from './components/LaunchIntro'
@@ -88,6 +89,13 @@ export default function App() {
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const agents = useSessions()
   const live = agents.filter(isRunning)
+  const run = useRun()
+  useStatusReport(agents, run, prefs.notifications, prefs.menuBar)
+  // The menu bar and notifications act on the workspace through these commands.
+  useEffect(() => window.swarm?.app.onTrayCommand(command => {
+    if (command.kind === 'reveal') { dismissSplash(); dock.current?.reveal(command.panel) }
+    else void window.swarm?.runs[command.action](command.id).catch(error => notify(String(error), 'error'))
+  }), [])
   const project = staged ?? projects.current
   // A CLI's own sign-in runs in a visible pane, so close whatever covers the workspace.
   useEffect(() => {

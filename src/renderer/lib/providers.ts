@@ -122,14 +122,19 @@ export function runtimesFor(agents: AgentCli[], fallback: AgentPreset[]): AgentP
  * Accounts a user can connect by signing in rather than pasting a key. The app
  * never sees the login: it opens a terminal pane running the CLI's own sign-in,
  * which opens the browser and stores credentials where that CLI expects them.
- * The next scan then finds them. Only commands confirmed in each CLI's docs.
+ * The next scan then finds them. Only commands confirmed in each CLI's docs;
+ * Gemini CLI has no sign-out command, so it offers none.
  */
-export const SIGN_INS: { cli: string; provider: string; account: string; run: string; note?: string }[] = [
-  { cli: 'claude', provider: 'anthropic', account: 'Claude', run: 'claude auth login' },
-  { cli: 'codex', provider: 'codex', account: 'ChatGPT', run: 'codex login' },
-  { cli: 'gemini', provider: 'google', account: 'Google', run: 'gemini', note: 'Choose “Login with Google” when Gemini CLI asks.' }
+export const SIGN_INS: { cli: string; provider: string; account: string; run: string; signOut?: string; note?: string }[] = [
+  { cli: 'claude', provider: 'anthropic', account: 'Claude', run: 'claude auth login', signOut: 'claude auth logout' },
+  { cli: 'codex', provider: 'codex', account: 'ChatGPT', run: 'codex login', signOut: 'codex logout' },
+  { cli: 'gemini', provider: 'google', account: 'Google', run: 'gemini', note: 'Choose “Login with Google” when Gemini CLI asks.' },
+  { cli: 'opencode', provider: 'opencode', account: 'OpenCode', run: 'opencode auth login', signOut: 'opencode auth logout' },
+  { cli: 'cursor-agent', provider: 'cursor', account: 'Cursor', run: 'cursor-agent login', signOut: 'cursor-agent logout' }
 ]
 
-export function signIn(entry: (typeof SIGN_INS)[number]): void {
-  window.dispatchEvent(new CustomEvent('swarm:sign-in', { detail: { command: entry.run, title: `Sign in · ${entry.account}` } }))
+function runInPane(command: string, title: string): void {
+  window.dispatchEvent(new CustomEvent('swarm:sign-in', { detail: { command, title } }))
 }
+export function signIn(entry: (typeof SIGN_INS)[number]): void { runInPane(entry.run, `Sign in · ${entry.account}`) }
+export function signOut(entry: (typeof SIGN_INS)[number]): void { if (entry.signOut) runInPane(entry.signOut, `Sign out · ${entry.account}`) }

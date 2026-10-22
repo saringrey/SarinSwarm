@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Icons } from '../lib/icons'
-const {Plus, RefreshCw, Trash2, LogIn, Check} = Icons
+const {Plus, RefreshCw, Trash2, LogIn, LogOut, Check} = Icons
 import { VStack, HStack, StackItem, Text, Button, IconButton, Switch, TextInput, Selector } from '@astryxdesign/core'
-import { connectedProviders, isConnected, setConnectedProviders, signIn, SIGN_INS, useProviderScan, type ProviderRecord } from '../lib/providers'
+import { connectedProviders, isConnected, setConnectedProviders, signIn, signOut, SIGN_INS, useProviderScan, type ProviderRecord } from '../lib/providers'
 import { useWorkspace } from '../lib/workspace'
 
 /**
@@ -100,7 +100,10 @@ export default function ConnectPanel(_props: { compact?: boolean }) {
         {SIGN_INS.map(entry => {
           const installed = scan?.agents.some(cli => cli.command === entry.cli) ?? false
           const signedIn = providers.some(item => item.id === entry.provider)
-          return <Button key={entry.cli} data-sign-in-account={entry.cli} label={signedIn ? `${entry.account} connected` : `Sign in with ${entry.account}`} icon={signedIn ? <Check /> : <LogIn />} variant={signedIn ? 'ghost' : 'secondary'} isDisabled={!installed} onClick={() => signIn(entry)} />
+          return <HStack key={entry.cli} gap={1}>
+            <Button data-sign-in-account={entry.cli} label={signedIn ? `${entry.account} connected` : `Sign in with ${entry.account}`} icon={signedIn ? <Check /> : <LogIn />} variant={signedIn ? 'ghost' : 'secondary'} isDisabled={!installed} onClick={() => signIn(entry)} />
+            {signedIn && installed && entry.signOut && <IconButton label={`Sign out of ${entry.account}`} icon={<LogOut />} variant="ghost" onClick={() => { if (window.confirm(`Sign out of ${entry.account}? Agents using it will need you to sign in again.`)) signOut(entry) }} />}
+          </HStack>
         })}
       </HStack>
       <Text type="supporting" color="secondary">Opens the CLI’s own browser sign-in in a workspace pane. No keys to type.{SIGN_INS.find(entry => entry.note)?.note ? ` ${SIGN_INS.find(entry => entry.note)!.note}` : ''}</Text>

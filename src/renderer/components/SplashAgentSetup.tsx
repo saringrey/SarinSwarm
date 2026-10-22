@@ -8,7 +8,7 @@ import type { AgentPreset } from '../lib/sessions'
  * Per-agent tuning, one dense row per agent. Pane colours and glow live in
  * Settings → Appearance; here you only pick a look and say what each agent does.
  */
-export default function SplashAgentSetup({ id, agents, count, harness, command, choices, appearance, onAgent, onCommand, onLook }: {
+export default function SplashAgentSetup({ id, agents, count, harness, command, choices, appearance, onAgent, onCommand, onLook, onIsolated }: {
   id: string
   agents: AgentConfig[]
   count: number
@@ -19,6 +19,7 @@ export default function SplashAgentSetup({ id, agents, count, harness, command, 
   onAgent: (index: number, patch: Partial<AgentConfig>) => void
   onCommand: (command: string) => void
   onLook: (look: Partial<PaneAppearance>) => void
+  onIsolated: (isolated: boolean) => void
 }) {
   const prefs = usePreferences()
   return (
@@ -57,6 +58,7 @@ export default function SplashAgentSetup({ id, agents, count, harness, command, 
           </VStack>
         ))}
       </VStack>
+      <Switch label="Separate git branch per agent" size="sm" description="Each agent works in its own worktree, so changes stay apart and reviewable." value={agents.slice(0, count).every(agent => agent.isolated)} onChange={onIsolated} />
       <Switch label="Show this launcher when the app opens" size="sm" value={prefs.startup === 'setup'} onChange={value => setPreferences({ startup: value ? 'setup' : 'project' })} />
     </VStack>
   )

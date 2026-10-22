@@ -23,6 +23,8 @@ import SplashWordmark from './SplashWordmark'
 import Segments from './Segments'
 import SplashDetected from './SplashDetected'
 import SplashAgentSetup from './SplashAgentSetup'
+import SplashTemplates from './SplashTemplates'
+import { deleteTemplate, readTemplates, saveTemplate, type SwarmTemplate } from '../lib/templates'
 import DitherField from './ui/dither-field'
 import { BorderBeam } from '@/components/ui/border-beam'
 import swarmIcon from '../assets/swarm-icon.png'
@@ -62,6 +64,7 @@ export default function SplashScreen({
     return { ...base, appearance: normalizePane(base.appearance ?? appearance) }
   }))
   const [problem, setProblem] = useState('')
+  const [templates, setTemplates] = useState(readTemplates)
   const [busy, setBusy] = useState(false)
   const [showAdvanced, setShowAdvanced] = useState(false)
   const picked = useRef(false)
@@ -93,6 +96,19 @@ export default function SplashScreen({
     setAppearance(next)
     setAgents(previous => previous.map(agent => ({ ...agent, appearance: next })))
     try { saveSetting('launchAppearance', next) } catch (error) { setProblem(String(error)) }
+  }
+
+  function applyTemplate(template: SwarmTemplate): void {
+    setCount(template.agents.length)
+    setArrangement(template.arrangement)
+    setAppearance(template.appearance)
+    setAgents(previous => [...template.agents, ...previous.slice(template.agents.length)].slice(0, 24))
+    setProblem('')
+  }
+
+  function saveCurrentTemplate(templateName: string): void {
+    try { setTemplates(saveTemplate({ name: templateName, agents: agents.slice(0, count), arrangement, appearance })) }
+    catch (error) { setProblem(String(error).replace(/^Error: /, '')) }
   }
 
   async function browseFolder(): Promise<void> {
@@ -312,10 +328,13 @@ export default function SplashScreen({
                       setAgents(prev => prev.map(a => (a.preset === 'custom' ? { ...a, custom: val } : a)))
                     }}
                     onLook={updateAppearance}
+                  onIsolated={isolated => setAgents(prev => prev.map(agent => ({ ...agent, isolated })))}
                   />
                 )}
 
-                <SplashDetected state={providerScan} busy={providerScan.busy} rescan={providerScan.rescan} runtime={harness} onRuntime={chooseHarness} />
+                <SplashTemplates templates={templates} onApply={applyTemplate} onDelete={templateName => setTemplates(deleteTemplate(templateName))} onSave={saveCurrentTemplate} />
+
+              <SplashDetected state={providerScan} busy={providerScan.busy} rescan={providerScan.rescan} runtime={harness} onRuntime={chooseHarness} />
 
                 {problem && <Text role="alert" data-splash-problem>{problem}</Text>}
 

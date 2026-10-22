@@ -22,6 +22,9 @@ import { sampleResources } from './resource-sample'
 import type { RuntimeResourceSample } from './runtime-controls'
 import type { RunRequest, SwarmRun } from '../shared/bridge'
 import { adoptShellPath } from './shell-path'
+import { createWorktree } from './git-worktree'
+import { StatusSurface } from './status-surface'
+import { validStatusReport } from '../shared/status'
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'swarm-media', privileges: { standard: true, secure: true, supportFetchAPI: true } }])
 const rendererFile = join(import.meta.dirname, '../renderer/index.html')
@@ -34,6 +37,7 @@ let media: MediaStore
 let nativeApps: NativeApps
 let skills: Skills
 const native = new NativeControl()
+const statusSurface = new StatusSurface(() => window, command => { if (window && !window.webContents.isDestroyed()) window.webContents.send('tray:command', command) })
 let orchestrator: Orchestrator
 let changeReview: ChangeReview
 let resourceSample: RuntimeResourceSample | null = null
@@ -85,6 +89,13 @@ function installIPC(): void {
   })
   // Goes through the normal quit flow, so running agents still get the keep/remove choice.
   ipcMain.on('app:relaunch', event => { trusted(event); app.relaunch(); app.quit() })
+  ipcMain.on('app:status', (event, report) => { trusted(event); if (validStatusReport(report)) statusSurface.update(report) })
+  ipcMain.handle('git:worktree', (event, request) => {
+    trusted(event)
+    const input = record(request)
+    if (typeof input.cwd !== 'string' || typeof input.name !== 'string' || (input.existing !== undefined && typeof input.existing !== 'string')) throw new Error('Invalid worktree request.')
+    return createWorktree(input.cwd, input.name, input.existing as string | undefined)
+  })
   ipcMain.handle('app:project-open', (event, path) => { trusted(event); return openProject(path) })
   ipcMain.handle('app:project-create', (event, request) => { trusted(event); return createProject(request) })
   ipcMain.handle('apps:list', async event => { trusted(event); return Promise.all((await nativeApps.list()).map(async item => ({ ...item,icon:item.installed ? await icon(item.path) : undefined }))) })
@@ -309,4 +320,5 @@ app.on('before-quit', event => {
   quitting=true;manager.cleanup()
   void Promise.resolve(orchestrator?.dispose()).catch(error=>dialog.showErrorBox('Swarm shutdown failed',String(error))).finally(()=>{native.dispose();drained=true;app.quit()})
 })
+app.on('will-quit', () => statusSurface.dispose())
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })
