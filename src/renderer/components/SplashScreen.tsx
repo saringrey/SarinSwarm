@@ -10,7 +10,7 @@ import {
 } from '@astryxdesign/core'
 import Button from './ui/code-button'
 import { Icons } from '../lib/icons'
-const { X, ArrowRight, FolderOpen, RotateCcw, TerminalSquare, SlidersHorizontal, Pause, Play } = Icons
+const { X, ArrowRight, FolderOpen, RotateCcw, TerminalSquare, SlidersHorizontal } = Icons
 import IconButton from './ui/animated-icon-button'
 import { runtimesFor, useProviderScan } from '../lib/providers'
 import { usePreferences, setPreferences } from '../lib/preferences'
@@ -24,6 +24,7 @@ import Segments from './Segments'
 import SplashDetected from './SplashDetected'
 import SplashAgentSetup from './SplashAgentSetup'
 import DitherField from './ui/dither-field'
+import { BorderBeam } from '@/components/ui/border-beam'
 import swarmIcon from '../assets/swarm-icon.png'
 
 export const harnessOptions = presets.map(p => ({ value: p.id, label: p.label }))
@@ -63,7 +64,6 @@ export default function SplashScreen({
   const [problem, setProblem] = useState('')
   const [busy, setBusy] = useState(false)
   const [showAdvanced, setShowAdvanced] = useState(false)
-  const [landscapePaused, setLandscapePaused] = useState(false)
   const picked = useRef(false)
 
   const harnessChoices = presets.map(preset => ({
@@ -180,151 +180,151 @@ export default function SplashScreen({
         zIndex: 120
       }}
     >
-      <SplashLandscape paused={landscapePaused} />
+      <SplashLandscape />
       <VStack data-splash-frame height="100%" width="100%" style={{ minWidth: 0, minHeight: 0, position: 'relative', zIndex: 1 }}>
         <HStack data-window-drag data-splash-header height="var(--size-splash-header)" hAlign="between" vAlign="center" style={{ flexShrink: 0 }}>
           <HStack gap={2} vAlign="center">
             <img src={swarmIcon} alt="" style={{ width: 'var(--size-spring-icon)', height: 'var(--size-spring-icon)' }} />
           </HStack>
           <HStack gap={2}>
-            <IconButton label={landscapePaused ? 'Resume landscape' : 'Pause landscape'} icon={landscapePaused ? <Play /> : <Pause />} variant="ghost" aria-pressed={landscapePaused} onClick={() => setLandscapePaused(value => !value)} />
             <IconButton label="Quit Sarin’s Swarm" icon={<X />} variant="ghost" isDisabled={busy} onClick={() => window.swarm?.window.quit()} />
           </HStack>
         </HStack>
 
         <StackItem data-splash-main size="fill">
-          <SplashWordmark paused={landscapePaused} />
+          <SplashWordmark />
           <div data-splash-stage>
-            {prefs.splashDither && <DitherField className="splash-dither" paused={landscapePaused || prefs.reducedMotion || prefs.animationSpeed === 0} cell={2} rings={0.6} vignette={0} />}
-            <VStack
-              data-setup-surface
-              data-splash-motion={prefs.reducedMotion || prefs.animationSpeed === 0 ? 'still' : 'full'}
-              data-splash-rim={prefs.splashRim ? 'on' : 'off'}
-              width="100%"
-              gap={2}
-              style={{
-                minWidth: 0,
-                minHeight: 0,
-                maxHeight: '100%',
-                overflowY: 'auto',
-                backgroundColor: 'var(--color-splash-panel)',
-                backgroundImage: 'var(--gradient-splash-panel)',
-                border: 'var(--border-width) solid var(--color-splash-border)',
-                borderRadius: 'var(--radius-splash-panel)',
-                boxShadow: 'var(--shadow-splash-glass)'
-              }}
-            >
-              {recent && !path && mode === 'open' && (
-                <HStack data-splash-recent gap={2} vAlign="center">
-                  <RotateCcw aria-hidden="true" />
-                  <Text weight="medium" maxLines={1} style={{ flex: 1, minWidth: 0 }}>{recent.name} <Text as="span" type="supporting" color="secondary">· {recent.agents.length} agent{recent.agents.length === 1 ? '' : 's'}</Text></Text>
-                  <Button
-                    label="Resume"
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => {
-                      setPath(recent.path)
-                      setCount(recent.agents.length)
-                      setArrangement(recent.arrangement ?? prefs.paneArrangement)
-                    }}
+            {prefs.splashDither && <DitherField className="splash-dither" paused={prefs.reducedMotion || prefs.animationSpeed === 0} cell={2} rings={0.6} vignette={0} />}
+            <BorderBeam className="splash-beam" size="md" colorVariant="forest" theme="dark" active={prefs.splashRim && !prefs.reducedMotion && prefs.animationSpeed > 0} strength={prefs.splashRim ? 1 : 0} brightness={1.6} duration={2.6 / Math.max(prefs.animationSpeed, 0.1)} borderRadius={prefs.panelRadius}>
+              <VStack
+                data-setup-surface
+                data-splash-motion={prefs.reducedMotion || prefs.animationSpeed === 0 ? 'still' : 'full'}
+                  width="100%"
+                gap={2}
+                style={{
+                  minWidth: 0,
+                  minHeight: 0,
+                  maxHeight: '100%',
+                  overflowY: 'auto',
+                  backgroundColor: 'var(--color-splash-panel)',
+                  backgroundImage: 'var(--gradient-splash-panel)',
+                  border: 'var(--border-width) solid var(--color-splash-border)',
+                  borderRadius: 'var(--radius-splash-panel)',
+                  boxShadow: 'var(--shadow-splash-glass)'
+                }}
+              >
+                {recent && !path && mode === 'open' && (
+                  <HStack data-splash-recent gap={2} vAlign="center">
+                    <RotateCcw aria-hidden="true" />
+                    <Text weight="medium" maxLines={1} style={{ flex: 1, minWidth: 0 }}>{recent.name} <Text as="span" type="supporting" color="secondary">· {recent.agents.length} agent{recent.agents.length === 1 ? '' : 's'}</Text></Text>
+                    <Button
+                      label="Resume"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setPath(recent.path)
+                        setCount(recent.agents.length)
+                        setArrangement(recent.arrangement ?? prefs.paneArrangement)
+                      }}
+                    />
+                  </HStack>
+                )}
+
+                <Segments
+                  label="Project source"
+                  options={[{ value: 'open', label: 'Open Existing' }, { value: 'create', label: 'Create New' }]}
+                  value={mode}
+                  onChange={next => {
+                    setMode(next)
+                    if (next === 'create') setPath('')
+                  }}
+                />
+
+                <HStack data-splash-row gap={1.5} vAlign="center">
+                  <TextInput
+                    label="Project directory"
+                    isLabelHidden
+                    value={path}
+                    onChange={setPath}
+                    placeholder={mode === 'create' ? 'Parent folder…' : 'Project folder…'}
+                    width="100%"
+                  />
+                  <IconButton label="Browse" icon={<FolderOpen />} variant="ghost" onClick={() => void browseFolder()} />
+                </HStack>
+
+                {mode === 'create' && (
+                  <TextInput
+                    label="New project name"
+                    isLabelHidden
+                    value={name}
+                    onChange={setName}
+                    placeholder="New project name"
+                  />
+                )}
+
+                <HStack data-splash-row gap={2} vAlign="center">
+                  <Text data-splash-label>AGENTS</Text>
+                  <Segments
+                    label="Agent count"
+                    options={SWARM_PRESETS.map(preset => ({ value: preset.count, label: String(preset.count), name: preset.label }))}
+                    value={count}
+                    onChange={setCount}
                   />
                 </HStack>
-              )}
 
-              <Segments
-                label="Project source"
-                options={[{ value: 'open', label: 'Open Existing' }, { value: 'create', label: 'Create New' }]}
-                value={mode}
-                onChange={next => {
-                  setMode(next)
-                  if (next === 'create') setPath('')
-                }}
-              />
-
-              <HStack data-splash-row gap={1.5} vAlign="center">
-                <TextInput
-                  label="Project directory"
-                  isLabelHidden
-                  value={path}
-                  onChange={setPath}
-                  placeholder={mode === 'create' ? 'Parent folder…' : 'Project folder…'}
-                  width="100%"
-                />
-                <IconButton label="Browse" icon={<FolderOpen />} variant="ghost" onClick={() => void browseFolder()} />
-              </HStack>
-
-              {mode === 'create' && (
-                <TextInput
-                  label="New project name"
-                  isLabelHidden
-                  value={name}
-                  onChange={setName}
-                  placeholder="New project name"
-                />
-              )}
-
-              <HStack data-splash-row gap={2} vAlign="center">
-                <Text data-splash-label>AGENTS</Text>
-                <Segments
-                  label="Agent count"
-                  options={SWARM_PRESETS.map(preset => ({ value: preset.count, label: String(preset.count), name: preset.label }))}
-                  value={count}
-                  onChange={setCount}
-                />
-              </HStack>
-
-              <HStack data-splash-row gap={2} vAlign="center">
-                <Text data-splash-label>RUNTIME</Text>
-                <VStack style={{ flex: 1, minWidth: 0 }}>
-                  <Selector
-                    label="Primary Agent Runtime"
-                    isLabelHidden
-                    startIcon={<TerminalSquare />}
-                    value={harness}
-                    options={harnessChoices}
-                    onChange={val => chooseHarness(val as AgentPreset)}
+                <HStack data-splash-row gap={2} vAlign="center">
+                  <Text data-splash-label>RUNTIME</Text>
+                  <VStack style={{ flex: 1, minWidth: 0 }}>
+                    <Selector
+                      label="Primary Agent Runtime"
+                      isLabelHidden
+                      startIcon={<TerminalSquare />}
+                      value={harness}
+                      options={harnessChoices}
+                      onChange={val => chooseHarness(val as AgentPreset)}
+                    />
+                  </VStack>
+                  <IconButton
+                    data-splash-customize
+                    label="Customize agents"
+                    icon={<SlidersHorizontal />}
+                    variant="ghost"
+                    aria-expanded={showAdvanced}
+                    aria-controls="splash-agent-setup"
+                    aria-pressed={showAdvanced}
+                    onClick={() => setShowAdvanced(value => !value)}
                   />
-                </VStack>
-                <IconButton
-                  data-splash-customize
-                  label="Customize agents"
-                  icon={<SlidersHorizontal />}
-                  variant="ghost"
-                  aria-expanded={showAdvanced}
-                  aria-controls="splash-agent-setup"
-                  aria-pressed={showAdvanced}
-                  onClick={() => setShowAdvanced(value => !value)}
-                />
-              </HStack>
+                </HStack>
 
-              {showAdvanced && (
-                <SplashAgentSetup
-                  id="splash-agent-setup"
-                  agents={agents}
-                  count={count}
-                  harness={harness}
-                  command={command}
-                  choices={harnessChoices}
-                  appearance={appearance}
-                  onAgent={updateAgent}
-                  onCommand={val => {
-                    setCommand(val)
-                    setPreferences({ defaultCommand: val })
-                    setAgents(prev => prev.map(a => (a.preset === 'custom' ? { ...a, custom: val } : a)))
-                  }}
-                  onLook={updateAppearance}
-                />
-              )}
+                {showAdvanced && (
+                  <SplashAgentSetup
+                    id="splash-agent-setup"
+                    agents={agents}
+                    count={count}
+                    harness={harness}
+                    command={command}
+                    choices={harnessChoices}
+                    appearance={appearance}
+                    onAgent={updateAgent}
+                    onCommand={val => {
+                      setCommand(val)
+                      setPreferences({ defaultCommand: val })
+                      setAgents(prev => prev.map(a => (a.preset === 'custom' ? { ...a, custom: val } : a)))
+                    }}
+                    onLook={updateAppearance}
+                  />
+                )}
 
-              <SplashDetected state={providerScan} busy={providerScan.busy} rescan={providerScan.rescan} runtime={harness} onRuntime={chooseHarness} />
+                <SplashDetected state={providerScan} busy={providerScan.busy} rescan={providerScan.rescan} runtime={harness} onRuntime={chooseHarness} />
 
-              {problem && <Text role="alert" data-splash-problem>{problem}</Text>}
+                {problem && <Text role="alert" data-splash-problem>{problem}</Text>}
 
-              <HStack data-splash-footer hAlign="between" vAlign="center">
-                <Button label="Skip to Workspace" variant="ghost" size="sm" isDisabled={busy} onClick={onSkip} />
-                <Button label="Start agents" variant="primary" icon={<ArrowRight />} isLoading={busy} onClick={() => void launch()} />
-              </HStack>
-            </VStack>
+                <HStack data-splash-footer hAlign="between" vAlign="center">
+                  <Button label="Skip to Workspace" variant="ghost" size="sm" isDisabled={busy} onClick={onSkip} />
+                  <Button label="Start agents" variant="primary" icon={<ArrowRight />} isLoading={busy} onClick={() => void launch()} />
+                </HStack>
+              </VStack>
+            </BorderBeam>
           </div>
         </StackItem>
       </VStack>

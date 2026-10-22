@@ -22,6 +22,7 @@
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/addon-webgl": "^0.19.0",
     "@xterm/xterm": "^6.0.0",
+    "border-beam": "1.4.1",
     "clsx": "^2.1.1",
     "dockview-react": "^8.4.0",
     "lucide-react": "^0.468.0",
@@ -73,12 +74,15 @@
     "mac": {
       "category": "public.app-category.developer-tools",
       "icon": "build/icon.icns",
-      "identity": "-",
+      "identity": "FF417077624D167A35EC929C9AEC9CEE453A0318",
+      "hardenedRuntime": true,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
       "binaries": [
         "Contents/Resources/native/swarm-control"
       ],
       "extendInfo": {
-        "NSAppleEventsUsageDescription": "Sarin\u2019s Swarm reads now playing details and controls Spotify when you connect the sidebar widget.",
+        "NSAppleEventsUsageDescription": "Sarin’s Swarm reads now playing details and controls Spotify when you connect the sidebar widget.",
         "NSMicrophoneUsageDescription": "Sarin's Swarm uses microphone audio only for your local spectrum visualizer.",
         "NSAudioCaptureUsageDescription": "Sarin's Swarm captures desktop audio only when you choose the desktop visualizer source."
       }
@@ -91,7 +95,7 @@
       "category": "Development"
     },
     "dmg": {
-      "title": "Sarin\u2019s Swarm \u00b7 Spring",
+      "title": "Sarin’s Swarm · Spring",
       "background": "build/dmg-background.png",
       "iconSize": 96,
       "window": {

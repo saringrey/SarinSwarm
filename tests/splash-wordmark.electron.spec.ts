@@ -44,8 +44,9 @@ test('splash scrolls bright serif lettering seamlessly from bottom to top with v
     expect(extent!.y+extent!.height).toBeCloseTo(screen,0)
     await mkdir('docs/splash-clarity-2026-10-21',{recursive:true})
     await page.screenshot({path:'docs/splash-clarity-2026-10-21/splash.png'})
-    await setup.getByRole('button',{name:'Pause landscape',exact:true}).click()
-    await expect(wordmark).toHaveAttribute('data-wordmark-motion','still')
+    // There is no pause button any more; hold the lettering still directly to inspect the seam.
+    await expect(setup.getByRole('button',{name:'Pause landscape',exact:true})).toHaveCount(0)
+    await wordmark.evaluate(node=>node.querySelectorAll('[data-wordmark-orbit],[data-wordmark-scroll]').forEach(item=>item.getAnimations().forEach(animation=>animation.pause())))
     const paused=await transform()
     const scrollPaused=await scrollY()
     await page.waitForTimeout(180)
@@ -58,9 +59,9 @@ test('splash scrolls bright serif lettering seamlessly from bottom to top with v
       return wordmark.screenshot()
     }
     // Isolate the lettering during the seam comparison.
-    await setup.locator('[data-splash-landscape]').evaluate(node=>(node as HTMLElement).style.visibility='hidden')
+    await setup.locator('[data-splash-landscape]').evaluate(node=>(node as HTMLElement).style.display='none')
     const start=await phase(0),middle=await phase(.5),wrapped=await phase(1)
-    await setup.locator('[data-splash-landscape]').evaluate(node=>(node as HTMLElement).style.removeProperty('visibility'))
+    await setup.locator('[data-splash-landscape]').evaluate(node=>(node as HTMLElement).style.removeProperty('display'))
     await writeFile('docs/splash-clarity-2026-10-21/scroll-start.png',start)
     await writeFile('docs/splash-clarity-2026-10-21/scroll-middle.png',middle)
     await writeFile('docs/splash-clarity-2026-10-21/scroll-wrapped.png',wrapped)
@@ -78,7 +79,7 @@ test('splash scrolls bright serif lettering seamlessly from bottom to top with v
     expect(await scrollY()).toBeCloseTo(0,1)
     await phase(.5)
     expect(await scrollY()).toBeLessThan(-25)
-    await setup.getByRole('button',{name:'Resume landscape',exact:true}).click()
+    await wordmark.evaluate(node=>node.querySelectorAll('[data-wordmark-orbit],[data-wordmark-scroll]').forEach(item=>item.getAnimations().forEach(animation=>animation.play())))
     await expect.poll(transform).not.toBe(paused)
     await page.emulateMedia({reducedMotion:'reduce'})
     await expect(wordmark).toHaveAttribute('data-wordmark-motion','still')

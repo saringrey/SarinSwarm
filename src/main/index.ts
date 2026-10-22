@@ -21,6 +21,7 @@ import { diagnosticSelection, connectionEnvironment } from './diagnostic-selecti
 import { sampleResources } from './resource-sample'
 import type { RuntimeResourceSample } from './runtime-controls'
 import type { RunRequest, SwarmRun } from '../shared/bridge'
+import { adoptShellPath } from './shell-path'
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'swarm-media', privileges: { standard: true, secure: true, supportFetchAPI: true } }])
 const rendererFile = join(import.meta.dirname, '../renderer/index.html')
@@ -139,6 +140,7 @@ function installIPC(): void {
   ipcMain.handle('runs:retry', (event,id,taskId) => { trusted(event); return workspaceMutations.run(() => orchestrator.retry(id,taskId)) })
   ipcMain.handle('runs:reassign', (event,id,taskId,targetId) => { trusted(event); return workspaceMutations.run(() => orchestrator.reassign(id,taskId,targetId)) })
   const diagnosticScan = async () => {
+    await adoptShellPath()
     const [discovered,models] = await Promise.all([scanProviders(),listModels().catch(() => [])])
     return {scan:{providers:[...listSavedProviders(),...discovered],agents:scanAgents(),scannedAt:Date.now()},models}
   }
@@ -147,6 +149,7 @@ function installIPC(): void {
   ipcMain.handle('providers:models', (event,providerIds) => { trusted(event); return listModels(providerIds) })
   ipcMain.handle('providers:scan', async event => {
     trusted(event)
+    await adoptShellPath()
     const [providers, agents] = await Promise.all([scanProviders(), Promise.resolve(scanAgents())])
     return { providers: [...listSavedProviders(), ...providers], agents, scannedAt: Date.now() }
   })
@@ -252,6 +255,7 @@ function createWindow(): void {
 app.setName("Sarin's Swarm")
 if (process.env.SWARM_TEST_USER_DATA) app.setPath('userData', process.env.SWARM_TEST_USER_DATA)
 app.whenReady().then(async () => {
+  void adoptShellPath()
   media = new MediaStore(join(app.getPath('userData'), 'media-cache'))
   nativeApps = new NativeApps({ userData: app.getPath('userData') })
   skills = new Skills(app.getPath('userData'))

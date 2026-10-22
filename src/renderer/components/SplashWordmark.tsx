@@ -3,13 +3,13 @@ import { Heading, VStack } from '@astryxdesign/core'
 import { usePreferences, useSystemReducedMotion } from '../lib/preferences'
 import { INTRO_MS, launchedAt } from './LaunchIntro'
 
-export default function SplashWordmark({ paused }: { paused: boolean }) {
+export default function SplashWordmark() {
   const id = useId().replace(/:/g, '')
   const prefs = usePreferences()
   const systemReduced = useSystemReducedMotion()
   const svg = useRef<SVGSVGElement>(null)
   const [height, setHeight] = useState(680)
-  const still = paused || prefs.reducedMotion || systemReduced || !prefs.setupAnimation || prefs.animationSpeed === 0
+  const still = prefs.reducedMotion || systemReduced || !prefs.setupAnimation || prefs.animationSpeed === 0
   // On a cold launch the lettering waits for the intro curtain to start lifting.
   const [reveal] = useState(() => still ? null : `${Math.max(0, launchedAt + INTRO_MS * prefs.animationSpeed * .7 - performance.now())}ms`)
   useEffect(() => {

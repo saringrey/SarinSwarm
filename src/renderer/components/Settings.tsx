@@ -96,7 +96,7 @@ export default function Settings(p: SettingsProps) {
         {!matches.length && <VStack padding={4}><Text type="supporting" color="secondary">No matching settings.</Text></VStack>}
       </SideNav>
       <VStack style={{ flex: 1, minWidth: 0 }}>
-        <HStack data-spring-photo="heading" data-window-drag padding={5} hAlign="between"><Heading level={2} data-settings-heading>{section}</Heading><IconButton label="Close settings" icon={<X />} variant="ghost" onClick={p.onClose} /></HStack>
+        <HStack data-spring-photo="heading" padding={5} hAlign="between"><Heading level={2} data-settings-heading>{section}</Heading><IconButton label="Close settings" icon={<X />} variant="ghost" onClick={p.onClose} /></HStack>
         <StackItem size="fill" isScrollable><VStack paddingInline={5} paddingBlockEnd={5} gap={5}>
           {section === 'Interface' && <>
             <HStack padding={4} gap={4} style={{background:'var(--color-background-muted)',borderRadius:'var(--radius-container)'}}>

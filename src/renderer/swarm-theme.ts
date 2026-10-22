@@ -107,7 +107,6 @@ export function swarmTheme(p: Preferences) {
       '--animation-splash-row': p.reducedMotion || p.animationSpeed === 0 ? 'none' : `splash-row ${520 * p.animationSpeed}ms cubic-bezier(.16, 1, .3, 1) backwards`,
       '--duration-splash-row-base': `${420 * p.animationSpeed}ms`,
       '--duration-splash-row-step': `${55 * p.animationSpeed}ms`,
-      '--duration-splash-rim': `${9 * Math.max(p.animationSpeed, .1)}s`,
       '--duration-launch-intro': `${INTRO_MS * p.animationSpeed}ms`,
       '--shadow-splash-glass': 'inset 0 1px 0 rgba(187, 237, 203, .24), 0 18px 54px rgba(6, 24, 13, .16), 0 0 28px rgba(79, 149, 103, .1)',
       '--color-splash-border': 'color-mix(in srgb, var(--color-wordmark-ink) 38%, transparent)',

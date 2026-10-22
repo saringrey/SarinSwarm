@@ -151,7 +151,7 @@ export default function SettingsAppearance({ prefs, patch }: { prefs: Preference
       </Group>
       <Group title="EFFECTS">
         {toggle('Click particles', 'buttonParticles', 'A small burst from buttons you press.')}
-        {toggle('Launcher rim light', 'splashRim', 'A light travelling around the launcher glass.')}
+        {toggle('Launcher border beam', 'splashRim', 'A glowing beam travelling around the launcher.')}
       </Group>
       <Text type="supporting" color="secondary">Reduced motion in Accessibility overrides everything here.</Text>
     </>}

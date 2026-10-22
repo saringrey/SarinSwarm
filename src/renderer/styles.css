@@ -9084,6 +9084,13 @@
   -webkit-app-region: no-drag;
 }
 
+/* Modals never drag the window. Electron lays drag regions over the page as
+   native views, sized while a dialog is still animating in, so a draggable
+   heading can end up covering the controls beneath it and swallow clicks. */
+[role="dialog"], [role="alertdialog"], [data-spring-dialog] {
+  -webkit-app-region: no-drag;
+}
+
 [data-window-controls] [data-swarm-glyph] {
   opacity: 1;
 }
@@ -12946,7 +12953,6 @@ button[aria-haspopup="dialog"]:hover:not(:disabled) {
 }
 
 /* Rows settle into the glass one after another; a slow sage light rides the rim. */
-@property --splash-rim-angle { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
 [data-setup-surface] > * { animation: var(--animation-splash-row); animation-delay: var(--duration-splash-row-base); }
 [data-setup-surface] > :nth-child(2) { animation-delay: calc(var(--duration-splash-row-base) + var(--duration-splash-row-step) * 1); }
 [data-setup-surface] > :nth-child(3) { animation-delay: calc(var(--duration-splash-row-base) + var(--duration-splash-row-step) * 2); }
@@ -12957,23 +12963,8 @@ button[aria-haspopup="dialog"]:hover:not(:disabled) {
   from { opacity: 0; transform: translateY(var(--spacing-2)); filter: blur(4px); }
   to { opacity: 1; transform: none; filter: none; }
 }
-[data-setup-surface]::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  padding: var(--border-width);
-  border-radius: inherit;
-  background: conic-gradient(from var(--splash-rim-angle), transparent 0deg, color-mix(in srgb, var(--color-wordmark-ink) 70%, transparent) 40deg, transparent 90deg, transparent 180deg, color-mix(in srgb, var(--color-spring-mint) 55%, transparent) 220deg, transparent 270deg);
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  opacity: .8;
-}
-[data-setup-surface][data-splash-motion="full"]::after { animation: splash-rim var(--duration-splash-rim) linear infinite; }
-[data-setup-surface][data-splash-rim="off"]::after { display: none; }
-@keyframes splash-rim { to { --splash-rim-angle: 360deg; } }
 @media (prefers-reduced-motion: reduce) {
-  [data-setup-surface] > *, [data-setup-surface]::after { animation: none !important; }
+  [data-setup-surface] > * { animation: none !important; }
 }
 [data-launch-screen] [data-setup-surface][data-splash-motion="still"] :is(.astryx-button, .astryx-collapsible-trigger),
 [data-launch-screen] [data-setup-surface][data-splash-motion="still"] :is(.astryx-button, .astryx-collapsible-trigger)::after { transform: none !important; transition: none !important; }
@@ -13376,3 +13367,21 @@ button[aria-haspopup="dialog"]:hover:not(:disabled) {
 .mission-composer-head { flex-wrap: nowrap !important; min-width: 0; }
 .mission-composer-head .mission-intent-list { flex-wrap: nowrap !important; flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .mission-composer-head .mission-intent-list > * { flex-shrink: 0; }
+
+[data-permission-banner] {
+  border: var(--border-width) solid color-mix(in srgb, var(--color-warning) 45%, transparent);
+  border-radius: var(--radius-spring-control);
+  background: color-mix(in srgb, var(--color-warning) 10%, var(--color-background-popover));
+}
+[data-permission-banner] > svg { flex-shrink: 0; color: var(--color-warning); }
+
+/* The launcher's border beam wrapper takes the panel's place in the stage. */
+[data-splash-stage] > .splash-beam {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  max-height: 100%;
+}

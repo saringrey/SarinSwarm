@@ -1,7 +1,7 @@
 import IconButton from './ui/animated-icon-button'
 import { useEffect, useRef, useState } from 'react'
 import { Icons } from '../lib/icons'
-const {AppWindow, ArrowLeft, BrainCircuit, Plus, RefreshCw, Terminal, X} = Icons
+const {AppWindow, ArrowLeft, BrainCircuit, Plus, RefreshCw, Terminal, TriangleAlert, X} = Icons
 import { Dialog, Grid, Heading, HStack, SegmentedControl, SegmentedControlItem, StackItem, Text, TextInput, VStack } from '@astryxdesign/core'
 import Button from './ui/code-button'
 import type { ModelRecord, NativeAppRecord, NativeWindow } from '../../shared/bridge'
@@ -9,6 +9,8 @@ import { useWorkspace } from '../lib/workspace'
 import { presets, type AgentPreset } from '../lib/sessions'
 import { useProviderScan,connectedProviders } from '../lib/providers'
 import { appWindows } from '../lib/automation'
+/** Electron prefixes every IPC failure; the user only needs the reason. */
+const reason = (failure: unknown) => String(failure).replace(/^Error: /, '').replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
 interface Props { initialTab?:string; onClose(): void; onAgent(preset: AgentPreset,model?: string): void; onMirror(window: NativeWindow): void }
 export default function AppLauncher({onClose,onAgent,onMirror,initialTab='Apps'}: Props) {
   const [apps,setApps] = useState<NativeAppRecord[]>([])
@@ -19,6 +21,10 @@ export default function AppLauncher({onClose,onAgent,onMirror,initialTab='Apps'}
   const [selected,setSelected] = useState<NativeAppRecord | null>(null)
   const [busy,setBusy] = useState(false)
   const [error,setError] = useState('')
+  // Mirroring an app needs Screen Recording; say so up front instead of failing on the first window.
+  const [screen,setScreen] = useState<string>('granted')
+  async function checkScreen(): Promise<void> { try { const permissions = await window.swarm?.native.permissions(); if (permissions) setScreen(permissions.screen) } catch { /* the window list will report it */ } }
+  useEffect(() => { void checkScreen() },[])
   const operation = useRef(0)
   useEffect(() => () => { operation.current++ },[])
   const { notify } = useWorkspace()
@@ -26,10 +32,10 @@ export default function AppLauncher({onClose,onAgent,onMirror,initialTab='Apps'}
   async function refresh(): Promise<void> {
     setBusy(true); setError('')
     try { if (window.swarm) { setApps(await window.swarm.apps.list()); if (tab === 'Windows') setWindows(await window.swarm.native.windows()) } }
-    catch (failure) { setError(String(failure)) } finally { setBusy(false) }
+    catch (failure) { setError(reason(failure)) } finally { setBusy(false) }
   }
   useEffect(() => { void refresh() },[])
-  useEffect(() => { if (tab === 'Windows' && window.swarm) void window.swarm.native.windows().then(setWindows).catch(failure => setError(String(failure))); if (tab === 'Models') { setBusy(true); void window.swarm?.providers.models(connectedProviders()).then(setModels).catch(failure => setError(String(failure))).finally(() => setBusy(false)) } },[tab,scan.scan?.scannedAt])
+  useEffect(() => { if (tab === 'Windows' && window.swarm) void window.swarm.native.windows().then(setWindows).catch(failure => setError(reason(failure))); if (tab === 'Models') { setBusy(true); void window.swarm?.providers.models(connectedProviders()).then(setModels).catch(failure => setError(reason(failure))).finally(() => setBusy(false)) } },[tab,scan.scan?.scannedAt])
   async function open(app: NativeAppRecord,external = false): Promise<void> {
     if (!window.swarm) return
     const current = ++operation.current
@@ -44,10 +50,10 @@ export default function AppLauncher({onClose,onAgent,onMirror,initialTab='Apps'}
       if (current !== operation.current) return
       setWindows(matches)
       if (matches.length === 1) { onMirror(matches[0]); onClose() }
-    } catch (failure) { if (current === operation.current) setError(String(failure)) }
+    } catch (failure) { if (current === operation.current) setError(reason(failure)) }
     finally { if (current === operation.current) setBusy(false) }
   }
-  async function add(): Promise<void> { try { if (await window.swarm?.apps.choose()) await refresh() } catch (failure) { setError(String(failure)) } }
+  async function add(): Promise<void> { try { if (await window.swarm?.apps.choose()) await refresh() } catch (failure) { setError(reason(failure)) } }
   const search = query.toLowerCase().trim()
   const matches = (text: string) => text.toLowerCase().includes(search)
   const appList = apps.filter(item => matches(item.name))
@@ -59,6 +65,12 @@ export default function AppLauncher({onClose,onAgent,onMirror,initialTab='Apps'}
       <StackItem size="fill" isScrollable><VStack paddingInline={5} paddingBlockEnd={5} gap={4}>
         {selected && <HStack gap={2}><IconButton label="All windows" icon={<ArrowLeft />} variant="ghost" onClick={() => setSelected(null)} /><Text weight="medium">Choose a {selected.name} window</Text><StackItem size="fill" /><Button label="Open separately" size="sm" variant="ghost" onClick={() => void open(selected,true)} /></HStack>}
         {busy && <Text role="status" color="secondary">{selected ? `Opening ${selected.name} in a pane…`:'Loading…'}</Text>}
+        {window.swarm?.platform === 'darwin' && screen !== 'granted' && <HStack data-permission-banner role="alert" gap={3} padding={3} vAlign="center" wrap="wrap">
+          <TriangleAlert aria-hidden="true" />
+          <VStack gap={0.5} style={{flex:1,minWidth:200}}><Text weight="medium">Screen Recording is off for Sarin’s Swarm</Text><Text type="supporting" color="secondary">Apps can still open, but showing them in a pane needs it. Turn it on in Privacy &amp; Security → Screen &amp; System Audio Recording, then quit and reopen Sarin’s Swarm.</Text></VStack>
+          <Button label="Open Screen Recording settings" size="sm" variant="secondary" onClick={() => void window.swarm?.native.settings('screen')} />
+          <Button label="Check again" size="sm" variant="ghost" onClick={() => { void checkScreen(); void refresh() }} />
+        </HStack>}
         {error && <Text role="alert" style={{color:'var(--color-error)'}}>{error}</Text>}
         {tab === 'Apps' && <Grid className="launcher-list" columns={{minWidth:250,max:2}} gap={0}>{appList.map(app => <Button key={app.id} className="launcher-item" label={app.name} variant="ghost" isDisabled={busy} onClick={() => void open(app)} style={{height:'auto',minHeight:'var(--size-element-lg)',padding:'var(--spacing-2) var(--spacing-3)',borderRadius:0,borderBottom:'var(--border-width) solid var(--color-border)'}}><HStack width="100%" gap={3} vAlign="center">{app.icon ? <img alt="" src={app.icon} style={{width:22,height:22,objectFit:'contain'}} />:<AppWindow size={18} />}<StackItem size="fill"><VStack gap={0}><Text weight="medium" style={{whiteSpace:'normal',overflowWrap:'anywhere'}}>{app.name}</Text>{!app.installed && <Text type="supporting" color="secondary">Choose .app</Text>}</VStack></StackItem></HStack></Button>)}<Button className="launcher-item launcher-add" label="Add app" variant="ghost" onClick={() => void add()} style={{height:'auto',minHeight:'var(--size-element-lg)',padding:'var(--spacing-2) var(--spacing-3)',borderRadius:0}}><HStack gap={3} vAlign="center"><Plus size={18} /><Text>Add app</Text></HStack></Button></Grid>}
         {tab === 'Agents' && <Grid className="launcher-list" columns={{minWidth:250,max:2}} gap={0}>{presets.filter(item => matches(item.label)).map(item => <Button key={item.id} className="launcher-item" label={`Add ${item.label}`} variant="ghost" onClick={() => {onAgent(item.id);onClose()}} style={{height:'auto',minHeight:'var(--size-element-lg)',padding:'var(--spacing-2) var(--spacing-3)',borderRadius:0,borderBottom:'var(--border-width) solid var(--color-border)'}}><HStack width="100%" gap={3} vAlign="center"><Terminal size={18} /><StackItem size="fill"><VStack gap={0}><Text weight="medium">{item.label}</Text><Text type="supporting" color="secondary">{item.id === 'zsh' || item.id === 'custom' ? 'Local':scan.scan?.agents.some(agent => agent.command === item.command) ? 'Installed':'Install first'}</Text></VStack></StackItem></HStack></Button>)}</Grid>}

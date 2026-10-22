@@ -80,10 +80,18 @@ export class NativeControl {
     const key = JSON.stringify(options)
     const cached = this.sourceCache.get(key)
     if (cached && Date.now() - cached.at < NativeControl.enumerationTtlMs) return cached.value
-    const value = await desktopCapturer.getSources(options)
+    let value: Awaited<ReturnType<typeof desktopCapturer.getSources>>
+    try { value = await desktopCapturer.getSources(options) }
+    catch (error) {
+      // macOS refuses window capture outright when Screen Recording is off,
+      // and Electron reports it only as "Failed to get sources".
+      if (process.platform === 'darwin' && systemPreferences.getMediaAccessStatus('screen') !== 'granted') throw new Error(NativeControl.screenRecordingMessage)
+      throw error
+    }
     this.sourceCache.set(key, { at: Date.now(), value })
     return value
   }
+  static readonly screenRecordingMessage = "Screen Recording is off for Sarin's Swarm. Turn it on in System Settings → Privacy & Security → Screen & System Audio Recording, then quit and reopen the app."
   async permissions(): Promise<NativePermissions> {
     if (process.platform !== 'darwin') return { screen: 'unavailable', accessibility: false }
     const result = await this.request<{ accessibility: boolean }>({ mode: 'permissions' })

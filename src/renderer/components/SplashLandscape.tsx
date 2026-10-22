@@ -88,13 +88,13 @@ void main() {
   gl_FragColor = vec4(color, 1.);
 }`
 
-export default function SplashLandscape({ paused }: { paused: boolean }) {
+export default function SplashLandscape() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const { reducedMotion, setupAnimation, setupSpeed } = usePreferences()
   const [systemReduced, setSystemReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [status, setStatus] = useState('loading')
   const [generation, setGeneration] = useState(0)
-  const still = paused || reducedMotion || systemReduced || !setupAnimation || setupSpeed === 0
+  const still = reducedMotion || systemReduced || !setupAnimation || setupSpeed === 0
 
   useEffect(() => {
     const scene = canvasRef.current?.parentElement

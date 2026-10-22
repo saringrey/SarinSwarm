@@ -53,11 +53,8 @@ test('valley animation pauses, respects motion preferences, and survives graphic
     expect(changes.foreground).toBeGreaterThan(100)
     expect(changes.sunlight).toBeGreaterThan(100)
     await page.screenshot({ path: 'docs/valley-splash.png' })
-    await setup.getByRole('button', { name: 'Pause landscape', exact: true }).click()
-    await expect(scene).toHaveAttribute('data-scene-state', 'still')
-    await expect(canvas).toBeHidden()
-    await setup.getByRole('button', { name: 'Resume landscape', exact: true }).click()
-    await expect(scene).toHaveAttribute('data-scene-state', 'animated')
+    // There is no pause button; motion is governed by preferences and reduced motion.
+    await expect(setup.getByRole('button', { name: 'Pause landscape', exact: true })).toHaveCount(0)
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await expect(scene).toHaveAttribute('data-scene-state', 'still')
     await expect(canvas).toBeHidden()
