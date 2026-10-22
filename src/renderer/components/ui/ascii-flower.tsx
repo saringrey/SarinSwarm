@@ -1,6 +1,6 @@
 import {useEffect,useRef} from 'react'
 import {usePreferences,useSystemReducedMotion} from '../../lib/preferences'
-import branch from '../../assets/botanical-branch.png'
+import branch from '../../assets/botanical-branch.webp'
 
 const bayer=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5]
 const characters=' .:+*#@'
@@ -8,10 +8,11 @@ const MAX_PIXELS=1_400_000
 
 /** Rasterize the original botanical art into glyphs once per resize, then sway
  * cached strips at 24 fps. No per-frame image readback or character allocation. */
-export default function AsciiFlower() {
+/** `paused` holds the last frame while panes cover the flower, so it costs nothing unseen. */
+export default function AsciiFlower({paused=false}:{paused?:boolean}) {
   const ref=useRef<HTMLCanvasElement>(null)
   const {reducedMotion,animationSpeed,accentColor,backgroundColor,flowerGlow,flowerPointer}=usePreferences(),systemReduced=useSystemReducedMotion()
-  const still=reducedMotion||systemReduced||animationSpeed===0
+  const still=reducedMotion||systemReduced||animationSpeed===0||paused
   useEffect(()=>{
     const canvas=ref.current!,ctx=canvas.getContext('2d',{alpha:false})
     if(!ctx)return

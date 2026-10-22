@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { StackItem } from '@astryxdesign/core'
-import valley from '../assets/forest-valley.png'
+import valley from '../assets/forest-valley.webp'
 import { usePreferences } from '../lib/preferences'
 
 export function splashGlassOpacity(luminance: number): number {

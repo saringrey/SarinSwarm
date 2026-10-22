@@ -1,6 +1,6 @@
 import { defineTheme } from '@astryxdesign/core/theme'
-import valley from './assets/forest-valley.png'
-import flowers from './assets/spring-flowers.png'
+import valley from './assets/forest-valley.webp'
+import flowers from './assets/spring-flowers.webp'
 import { ICON_STROKE } from './lib/icons'
 import { bodyFonts, type Preferences } from './lib/preferences'
 import { INTRO_MS } from './components/LaunchIntro'

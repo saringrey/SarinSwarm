@@ -14,6 +14,7 @@ export default defineConfig({
     resolve: { alias: rendererAlias },
     plugins: [react(), tailwindcss()],
     server: { host: '127.0.0.1', port: 5178, strictPort: true },
-    build: { rollupOptions: { input: 'src/renderer/index.html' } }
+    // electron-vite leaves minification off; the renderer is parsed on every launch, so shrink it.
+    build: { minify: 'esbuild', rollupOptions: { input: 'src/renderer/index.html' } }
   }
 })

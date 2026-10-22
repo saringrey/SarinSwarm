@@ -98,7 +98,7 @@ export class NativeControl {
     return { screen: systemPreferences.getMediaAccessStatus('screen'), accessibility: result.accessibility }
   }
   async windows(): Promise<NativeWindow[]> {
-    const [metadata, sources] = await Promise.all([this.windowMetadata(), this.windowSources({ types: ['window'], fetchWindowIcons: true, thumbnailSize: { width: 480, height: 300 } })])
+    const [metadata, sources] = await Promise.all([this.windowMetadata(), this.windowSources({ types: ['window'], fetchWindowIcons: true, thumbnailSize: { width: 156, height: 96 } })])
     const windows = sources.flatMap(source => {
       const windowId = Number(source.id.split(':')[1])
       const info = metadata.find(item => item.windowId === windowId)

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppShell, Theme, HStack, VStack, StackItem, Text, DropdownMenu } from '@astryxdesign/core'
 import { Icons } from './lib/icons'
 const { Minus, Expand, X, FolderOpen, AppWindow, Terminal, PanelLeft, Search, Gauge } = Icons
@@ -9,15 +9,12 @@ import { ButtonParticles } from './components/ui/particle-button'
 import DockLayout, { type DockControls } from './components/DockLayout'
 import { CommandPalette } from '@astryxdesign/core/CommandPalette'
 import { createStaticSource } from '@astryxdesign/core/Typeahead'
-import WorkspaceTools, { type WorkspaceToolsSection } from './components/WorkspaceTools'
+import type { WorkspaceToolsSection } from './components/WorkspaceTools'
 import {connectRuns} from './lib/automation'
 import CommandDeck from './components/CommandDeck'
 import SplashScreen from './components/SplashScreen'
 import LaunchIntro from './components/LaunchIntro'
 import Sidebar from './components/Sidebar'
-import Settings from './components/Settings'
-import AppLauncher from './components/AppLauncher'
-import ShortcutSheet from './components/ShortcutSheet'
 import SwarmActionDialog from './components/SwarmActionDialog'
 import { useSessions, isRunning, runtimeRotation, presets, type AgentPreset } from './lib/sessions'
 import { runtimesFor, scan } from './lib/providers'
@@ -27,6 +24,11 @@ import { readProjects, saveProject, type Project } from './lib/projects'
 import { usePreferences, useSystemReducedMotion } from './lib/preferences'
 import { swarmTheme } from './swarm-theme'
 import { applyBody, emitThemeChange } from './lib/theme'
+// Dialogs that only open on demand load on demand, keeping them out of the startup bundle.
+const WorkspaceTools = lazy(() => import('./components/WorkspaceTools'))
+const Settings = lazy(() => import('./components/Settings'))
+const AppLauncher = lazy(() => import('./components/AppLauncher'))
+const ShortcutSheet = lazy(() => import('./components/ShortcutSheet'))
 
 /** Long enough to read a sentence; the toast also pauses while it is hovered. */
 const TOAST_MS = 6000
@@ -73,6 +75,7 @@ export default function App() {
   const [palette, setPalette] = useState(false)
   const [tools, setTools] = useState<WorkspaceToolsSection | null>(null)
   const [recoveryCount, setRecoveryCount] = useState(0)
+  const [panelCount, setPanelCount] = useState(0)
   useEffect(() => {
     if (splash) return
     let active = true
@@ -389,9 +392,9 @@ export default function App() {
       ]}/>} /></VStack>}>
       <HStack height="100%" width="100%" style={{position:'relative',minWidth:0}} vAlign="stretch">
       <VStack as="section" aria-label="Workspace" id="swarm-workspace" tabIndex={-1} height="100%" style={{flex:1,minWidth:0,position:'relative',isolation:'isolate',overflow:'hidden',background:'var(--color-background-body)'}} data-swarm-workspace>
-        {!splash && prefs.flowerEnabled && <AsciiFlower />}
+        {!splash && prefs.flowerEnabled && <AsciiFlower paused={panelCount > 0} />}
         {!focusMode && <VStack as="section" aria-label="Task composer" data-dispatch-dock><CommandDeck onAssignments={run => dock.current?.assignments(run)} onOpenHarness={command=>dock.current?.addAgent(command as AgentPreset)}/></VStack>}
-        <StackItem size="fill" style={{ minHeight: 0, overflow: 'hidden',position:'relative',zIndex:1 }}><DockLayout key={project ? `${project.path}:${project.updatedAt}` : 'scratch'} ref={dock} project={project} onInitialized={initialized} /></StackItem>
+        <StackItem size="fill" style={{ minHeight: 0, overflow: 'hidden',position:'relative',zIndex:1 }}><DockLayout key={project ? `${project.path}:${project.updatedAt}` : 'scratch'} ref={dock} project={project} onInitialized={initialized} onPanelCount={setPanelCount} /></StackItem>
       </VStack>
       </HStack>
     </AppShell>
@@ -403,10 +406,12 @@ export default function App() {
       <IconButton label="Dismiss notification" icon={<X />} variant="ghost" onClick={() => setToast(null)} />
     </HStack>}
     {palette && !splash && <CommandPalette data-spring-dialog isOpen label="Workspace commands" onOpenChange={setPalette} searchSource={commandSource} onValueChange={id => {setPalette(false);commands.find(command => command.id === id)?.run()}} />}
+    <Suspense fallback={null}>
     {tools && !splash && <WorkspaceTools initialSection={tools} onClose={() => setTools(null)} onSettings={section => {setTools(null);setSettingsSection(section);setSettings(true)}} />}
     {settings && <Settings initialSection={settingsSection} savedNames={savedNames} draftName={draftName} nameProblem={nameProblem} grid={grid} swarmSize={swarmSize} onClose={() => setSettings(false)} onSetup={setup} project={project} onDraftName={value => { setDraftName(value); setNameProblem('') }} onGrid={setGrid} onSwarmSize={setSwarmSize} onPreset={id => guarded(() => { dock.current?.preset(id); setSettings(false) })} onGridApply={() => guarded(() => { dock.current?.grid(grid.columns,grid.rows); setSettings(false) })} onSwarmApply={() => guarded(() => { dock.current?.swarm(swarmSize); setSettings(false) })} onSplit={side => { dock.current?.add('terminal',side); setSettings(false) }} onAddTab={() => { dock.current?.add('terminal','within'); setSettings(false) }} onFocus={() => { dock.current?.focus(); setSettings(false) }} onSave={saveLayout} onLoad={name => guarded(() => { dock.current?.load(name); setSettings(false) })} onResume={() => guarded(() => { dock.current?.resume(); setSettings(false) })} onRemove={removeLayout} onRename={renameLayout} />}
     {appLauncher && <AppLauncher initialTab={launcherTab} onAgent={(preset,model) => { if (programTarget) { if (live.some(agent => agent.panel === programTarget) && !window.confirm('Changing this program stops its running session. Continue?')) return; dock.current?.replaceProgram(programTarget,{preset,model,task:'',custom:prefs.defaultCommand}) } else dock.current?.addAgent(preset,model) }} onMirror={native => { if (programTarget) { if (live.some(agent => agent.panel === programTarget) && !window.confirm('Changing this program stops its running session. Continue?')) return; dock.current?.replaceProgram(programTarget,native) } else dock.current?.addNative(native) }} onClose={() => setAppLauncher(false)} />}
     {shortcuts && <ShortcutSheet onClose={() => setShortcuts(false)} />}
+    </Suspense>
     {splash && <SplashScreen projects={projects} onApply={async next => { await applyProject(next); setStartPending(true) }} onSkip={dismissSplash} />}
     {deleteRequest?.kind === 'swarm' && <SwarmActionDialog title="Remove agents from this workspace?" description={`Remove ${agents.length} agent${agents.length === 1 ? '' : 's'} and their panes?`} note="Project files stay untouched. The saved agent setup and recent-project entry will be removed." actions={[{label:'Remove agents',destructive:true,onSelect:()=>{void deleteSwarm().catch(error=>notify(String(error),'error'))}}]} onCancel={()=>setDeleteRequest(null)} />}
     {deleteRequest?.kind === 'agent' && <SwarmActionDialog title={`Remove agent ${String(deleteRequest.number).padStart(2,'0')}?`} description="Stop this agent and remove its pane. Other agents keep running." note="Project files are not changed." actions={[{label:'Remove agent',destructive:true,onSelect:()=>{deleteAgent(deleteRequest.panelId);setDeleteRequest(null)}}]} onCancel={()=>setDeleteRequest(null)} />}
