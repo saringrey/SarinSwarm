@@ -1,0 +1,116 @@
+{
+  "name": "sarins-swarm",
+  "version": "0.1.0",
+  "description": "A focused macOS workspace for parallel coding agents",
+  "private": true,
+  "type": "module",
+  "main": "out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "dev:web": "vite --config vite.web.config.ts --host 127.0.0.1",
+    "build": "node scripts/build-native.mjs && npm run typecheck && electron-vite build",
+    "start": "electron out/main/index.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:electron": "npm run build && playwright test",
+    "rebuild": "electron-rebuild -f -w node-pty",
+    "postinstall": "npm run rebuild",
+    "package": "npm run build && electron-builder --dir"
+  },
+  "dependencies": {
+    "@astryxdesign/core": "^0.6.5",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/addon-webgl": "^0.19.0",
+    "@xterm/xterm": "^6.0.0",
+    "clsx": "^2.1.1",
+    "dockview-react": "^8.4.0",
+    "lucide-react": "^0.468.0",
+    "motion": "^14.0.0",
+    "node-pty": "^1.1.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "tailwind-merge": "^3.7.0"
+  },
+  "devDependencies": {
+    "@electron/rebuild": "^4.2.0",
+    "@playwright/test": "^1.63.0",
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "electron": "^44.5.1",
+    "electron-builder": "^26.0.0",
+    "electron-vite": "^5.0.0",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^5.9.3",
+    "vite": "^7.0.0",
+    "vitest": "^4.0.0"
+  },
+  "build": {
+    "appId": "dev.sarin.swarm",
+    "productName": "Sarin's Swarm",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "out/**/*",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "node_modules/node-pty/**/*"
+    ],
+    "npmRebuild": true,
+    "extraResources": [
+      {
+        "from": "build/native",
+        "to": "native",
+        "filter": [
+          "swarm-control"
+        ]
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.developer-tools",
+      "icon": "build/icon.icns",
+      "identity": "-",
+      "binaries": [
+        "Contents/Resources/native/swarm-control"
+      ],
+      "extendInfo": {
+        "NSAppleEventsUsageDescription": "Sarin\u2019s Swarm reads now playing details and controls Spotify when you connect the sidebar widget.",
+        "NSMicrophoneUsageDescription": "Sarin's Swarm uses microphone audio only for your local spectrum visualizer.",
+        "NSAudioCaptureUsageDescription": "Sarin's Swarm captures desktop audio only when you choose the desktop visualizer source."
+      }
+    },
+    "win": {
+      "target": "nsis"
+    },
+    "linux": {
+      "target": "AppImage",
+      "category": "Development"
+    },
+    "dmg": {
+      "title": "Sarin\u2019s Swarm \u00b7 Spring",
+      "background": "build/dmg-background.png",
+      "iconSize": 96,
+      "window": {
+        "width": 746,
+        "height": 420
+      },
+      "contents": [
+        {
+          "x": 210,
+          "y": 220,
+          "type": "file"
+        },
+        {
+          "x": 536,
+          "y": 220,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
+    }
+  }
+}

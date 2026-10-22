@@ -1,0 +1,77 @@
+import { useSyncExternalStore } from 'react'
+import { readSetting, saveSetting } from './storage'
+import type { NativeAppRecord, NativeWindow, SwarmRun } from '../../shared/bridge'
+import { mergeRunHistory } from './run-history'
+export interface AutomationPreferences { coordinator: string; model: string; concurrency: number; retries: number; timeoutMinutes: number; skillIds: string[]; customArgs: string; displayName: string }
+const defaults: AutomationPreferences = { coordinator:'codex',model:'',concurrency:4,retries:1,timeoutMinutes:20,skillIds:[],customArgs:'',displayName:'' }
+function normalize(raw: Partial<AutomationPreferences>): AutomationPreferences {
+  const integer = (value: unknown,fallback: number,min: number,max: number) => typeof value === 'number' && Number.isFinite(value) ? Math.min(max,Math.max(min,Math.round(value))):fallback
+  return {coordinator:['codex','claude','gemini','qwen','opencode'].includes(raw.coordinator ?? '') ? raw.coordinator!:defaults.coordinator,model:typeof raw.model === 'string' ? raw.model.slice(0,200):'',concurrency:integer(raw.concurrency,4,1,8),retries:integer(raw.retries,1,0,2),timeoutMinutes:integer(raw.timeoutMinutes,20,1,120),skillIds:Array.isArray(raw.skillIds) ? [...new Set(raw.skillIds.filter(id => typeof id === 'string'))].slice(0,8):[],customArgs:typeof raw.customArgs === 'string' ? raw.customArgs.slice(0,8192):'',displayName:typeof raw.displayName === 'string' ? raw.displayName.slice(0,100):''}
+}
+let preferences = normalize(readSetting<Partial<AutomationPreferences>>('automation',{}) ?? {})
+const preferenceListeners = new Set<() => void>()
+export function getAutomation(): AutomationPreferences { return preferences }
+export function setAutomation(patch: Partial<AutomationPreferences>): void { const next = normalize({ ...preferences,...patch }); saveSetting('automation',next); preferences = next; preferenceListeners.forEach(fn => fn()) }
+export function useAutomation(): AutomationPreferences { return useSyncExternalStore(fn => { preferenceListeners.add(fn); return () => { preferenceListeners.delete(fn) } },getAutomation) }
+let run: SwarmRun | null = null
+let history: SwarmRun[] = []
+let historyError = ''
+let selection: {runId: string;taskId?: string} | null = null
+const listeners = new Set<() => void>()
+let connection: (() => void) | undefined
+export function connectRuns(): () => void {
+  connection?.()
+  let active = true, observed = false
+  const notify = () => listeners.forEach(fn => fn())
+  const publish = (next: SwarmRun | null) => { if (!active) return; run = next; if (next) history = mergeRunHistory(history,[next]); notify() }
+  const unsubscribe = window.swarm?.runs.onChange(next => { observed = true; publish(next) })
+  const stop = () => { active = false; unsubscribe?.() }
+  connection = stop
+  void window.swarm?.runs.current().then(next => { if (!observed) publish(next) }).catch(error => {if (active) {historyError = `Could not load the current run: ${String(error)}`;notify()}})
+  void window.swarm?.runs.history().then(saved => { if (active) {history = mergeRunHistory(saved,history);historyError = '';notify()} }).catch(error => {if (active) {historyError = `Could not load run history: ${String(error)}`;notify()}})
+  return () => { stop(); if (connection === stop) connection = undefined }
+}
+export function useRun(): SwarmRun | null { return useSyncExternalStore(fn => { listeners.add(fn); return () => { listeners.delete(fn) } },() => run) }
+export function getRun(id: string): SwarmRun | undefined { return history.find(item => item.id === id) }
+export function useRunHistory(): SwarmRun[] { return useSyncExternalStore(fn => {listeners.add(fn);return () => {listeners.delete(fn)}},() => history) }
+export function useHistoryError(): string { return useSyncExternalStore(fn => {listeners.add(fn);return () => {listeners.delete(fn)}},() => historyError) }
+export function selectRunTask(runId: string, taskId?: string): void { selection = {runId,taskId};listeners.forEach(fn => fn()) }
+export function clearRunSelection(): void { if (selection) {selection = null;listeners.forEach(fn => fn())} }
+export function useRunSelection(): typeof selection { return useSyncExternalStore(fn => {listeners.add(fn);return () => {listeners.delete(fn)}},() => selection) }
+let windows: NativeWindow[] = []
+const windowListeners = new Set<() => void>()
+export const mirroredWindows = {
+  add(window: NativeWindow): void { windows = [...windows.filter(item => item.windowId !== window.windowId),window]; windowListeners.forEach(fn => fn()) },
+  remove(id: number): void { windows = windows.filter(item => item.windowId !== id); windowListeners.forEach(fn => fn()) }
+}
+export function useMirroredWindows(): NativeWindow[] { return useSyncExternalStore(fn => { windowListeners.add(fn); return () => { windowListeners.delete(fn) } },() => windows) }
+/** Chromium's display request handler consumes one selected source; serialize selection and acquisition. */
+let captureQueue: Promise<unknown> = Promise.resolve()
+/** Mirrors watch at 30 fps and rise to 60 while input control is active; capture never exceeds the pane's pixels. */
+const captureCaps = { width: 2560, height: 1600, watchingFps: 30, interactingFps: 60 }
+/** Aspect-preserving fit inside the capture budget — capping one axis alone would squash the mirror. */
+function fitWithin(width: number, height: number, maxWidth: number, maxHeight: number): { width: number; height: number } {
+  const scale = Math.min(1,maxWidth / width,maxHeight / height)
+  return { width: Math.max(2,Math.round(width * scale)), height: Math.max(2,Math.round(height * scale)) }
+}
+export interface CaptureOptions { width?: number; height?: number; frameRate?: number }
+export function captureWindow(id: string, options: CaptureOptions = {}): Promise<MediaStream> {
+  const width = Math.round(options.width ?? 0), height = Math.round(options.height ?? 0)
+  const size = width >= 128 && height >= 128 ? fitWithin(width,height,captureCaps.width,captureCaps.height) : undefined
+  const frameRate = options.frameRate === captureCaps.interactingFps ? captureCaps.interactingFps : captureCaps.watchingFps
+  const result = captureQueue.catch(() => undefined).then(async () => { await window.swarm!.native.prepare(id); return navigator.mediaDevices.getDisplayMedia({ video:{ ...(size ? { width:{ideal:size.width},height:{ideal:size.height} } : {}),frameRate:{ideal:frameRate,max:frameRate},cursor:false } as MediaTrackConstraints,audio:false }) })
+  captureQueue = result
+  return result
+}
+
+/** Shared launch polling; each pane keeps its own app/window choice. */
+export async function appWindows(app: Pick<NativeAppRecord,'path'>, active: () => boolean): Promise<NativeWindow[]> {
+  for (let attempt=0;attempt<20 && active();attempt++) {
+    const list = await window.swarm!.native.windows()
+    if (!active()) return []
+    const matches = list.filter(item => item.appPath === app.path)
+    if (matches.length) return matches
+    await new Promise(resolve => setTimeout(resolve,500))
+  }
+  return []
+}

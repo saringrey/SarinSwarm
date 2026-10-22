@@ -1,0 +1,136 @@
+{
+  "schemaVersion": 2,
+  "workspaces": [
+    {
+      "meta": {
+        "id": "ws-0ae7eff4-eb2a-4bb9-95c5-18536e60a824",
+        "projectDir": "/Users/grey/Documents/sarinswarm",
+        "name": "sarinswarm",
+        "color": "#6366f1",
+        "projectName": "sarinswarm",
+        "projectHasGit": true,
+        "createdAt": 1791951238861,
+        "lastActiveAt": 1791951238861
+      },
+      "mode": "solo",
+      "agents": [
+        {
+          "id": "agent-1",
+          "label": "coderz",
+          "role": "solo",
+          "state": "suspended",
+          "sessionId": null,
+          "lastActivity": "2026-10-14T04:14:19.302Z",
+          "model": "default",
+          "effort": "medium",
+          "cwd": "/Users/grey/Documents/sarinswarm",
+          "directoryMode": "project-root",
+          "groupId": "b74def20-4353-4f03-b0d6-c1a94986b462",
+          "provider": "opencode"
+        },
+        {
+          "id": "agent-2",
+          "label": "meowzz #1",
+          "role": "solo",
+          "state": "suspended",
+          "sessionId": null,
+          "lastActivity": "2026-10-14T04:14:46.122Z",
+          "model": "default",
+          "effort": "medium",
+          "cwd": "/Users/grey/Documents/sarinswarm",
+          "directoryMode": "project-root",
+          "provider": "opencode"
+        },
+        {
+          "id": "agent-3",
+          "label": "meowzz #2",
+          "role": "solo",
+          "state": "suspended",
+          "sessionId": null,
+          "lastActivity": "2026-10-14T04:14:46.126Z",
+          "model": "default",
+          "effort": "medium",
+          "cwd": "/Users/grey/Documents/sarinswarm",
+          "directoryMode": "project-root",
+          "provider": "opencode"
+        },
+        {
+          "id": "agent-4",
+          "label": "meowzz #3",
+          "role": "solo",
+          "state": "suspended",
+          "sessionId": null,
+          "lastActivity": "2026-10-14T04:14:46.129Z",
+          "model": "default",
+          "effort": "medium",
+          "cwd": "/Users/grey/Documents/sarinswarm",
+          "directoryMode": "project-root",
+          "provider": "opencode"
+        },
+        {
+          "id": "agent-5",
+          "label": "meowzz #4",
+          "role": "solo",
+          "state": "suspended",
+          "sessionId": null,
+          "lastActivity": "2026-10-14T04:14:46.136Z",
+          "model": "default",
+          "effort": "medium",
+          "cwd": "/Users/grey/Documents/sarinswarm",
+          "directoryMode": "project-root",
+          "provider": "opencode"
+        }
+      ],
+      "nextAgentNum": 6,
+      "showAddAgent": false,
+      "activeAgentId": "agent-1",
+      "maximizedAgentId": null,
+      "showResumeDialog": false,
+      "space": "agentic",
+      "splitView": false,
+      "splitRatio": 0.5,
+      "cssRemHints": false,
+      "maximizedGroupId": null,
+      "editor": {
+        "panes": [
+          {
+            "openTabs": [],
+            "activeTabId": null
+          }
+        ],
+        "expandedTreePaths": [],
+        "treeWidth": 240,
+        "searchOptions": {
+          "matchCase": false,
+          "wholeWord": false
+        },
+        "dirtyTabIds": [],
+        "previewTabIds": [],
+        "search": null,
+        "showGoToFile": false,
+        "deletedTabIds": [],
+        "dirRefreshTicks": {},
+        "sidebarMode": "files",
+        "sidebarCollapsed": false,
+        "git": {
+          "repos": {},
+          "activeRepoId": ".",
+          "descriptors": []
+        },
+        "pendingReveal": null,
+        "treeSelection": null,
+        "revealTarget": null,
+        "watcherInitializing": false
+      },
+      "savedAt": "2026-10-14T04:14:46.437Z",
+      "groups": [
+        {
+          "id": "b74def20-4353-4f03-b0d6-c1a94986b462",
+          "name": "OpeNCODE",
+          "color": "#8b5cf6",
+          "minimized": false
+        }
+      ]
+    }
+  ]
+}

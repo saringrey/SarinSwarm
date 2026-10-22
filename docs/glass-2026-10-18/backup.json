@@ -1,0 +1,20 @@
+{
+  "folder": "/Users/grey/Documents/sarinswarm/release/backups/liquid-glass-20261018-114237",
+  "apps": [
+    {
+      "path": "/Applications/Sarin's Swarm.app",
+      "asar": "92a9d7912d698eee9624b60b453c43aaa761ced7b2cd13518e79e3efbda279da",
+      "backup": "/Users/grey/Documents/sarinswarm/release/backups/liquid-glass-20261018-114237/previous-app-1.zip"
+    },
+    {
+      "path": "/Users/grey/Applications/Sarin's Swarm.app",
+      "asar": "92a9d7912d698eee9624b60b453c43aaa761ced7b2cd13518e79e3efbda279da",
+      "backup": "/Users/grey/Documents/sarinswarm/release/backups/liquid-glass-20261018-114237/previous-app-1.zip"
+    },
+    {
+      "path": "/Users/grey/Documents/sarinswarm/release/mac-arm64/Sarin's Swarm.app",
+      "asar": "92a9d7912d698eee9624b60b453c43aaa761ced7b2cd13518e79e3efbda279da",
+      "backup": "/Users/grey/Documents/sarinswarm/release/backups/liquid-glass-20261018-114237/previous-app-1.zip"
+    }
+  ]
+}

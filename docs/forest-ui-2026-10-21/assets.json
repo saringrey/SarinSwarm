@@ -1,0 +1,23 @@
+{
+  "generator": "built-in image_gen",
+  "assets": [
+    {
+      "file": "src/renderer/assets/forest-valley.png",
+      "prompt": "Photorealistic high-end Blender Cycles alpine valley, narrow winding silver-green river, asymmetrical limestone walls, layered evergreen forest and mist, spring meadow with tiny ivory flowers and ferns, cinematic early morning light, dark evergreen/sage palette, wide 16:9, no lake/island/twin peaks, buildings, people, text or logos. Highest visual quality.",
+      "usedFor": "scenic setup, brand and dialog surfaces"
+    },
+    {
+      "file": "src/renderer/assets/botanical-branch.png",
+      "prompt": "Photorealistic original botanical source: three open ivory spring blossoms with broad rounded petals, pale gold-green stamens and deep green leaves on an arching branch rising diagonally lower-left to upper-right; larger upper-right flower, medium lower-left, small lower-right; black background, wide 16:9 with left negative space; crisp fine petal veins and low-key sculptural lighting; no text, UI or pre-rendered ASCII.",
+      "usedFor": "live Canvas2D dither/ASCII workspace background"
+    }
+  ],
+  "references": {
+    "primary": "https://21st.dev/community/ascii/ascii-flower-7e81d96d-0512-43e2-b311-ec057243029b",
+    "secondary": [
+      "https://21st.dev/community/ascii/thread-paint-0996d3f6-3cb5-4f4e-8828-398c5d47c98e",
+      "https://framerate.tv/watch/pPuzZGV1"
+    ]
+  },
+  "attachment": "/Users/grey/.codex/attachments/c3d4fc0d-9ba8-44e6-8f98-d5b537fd9cb1/Pasted text.txt"
+}

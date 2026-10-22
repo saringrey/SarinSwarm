@@ -1,0 +1,252 @@
+import { useEffect, useRef, useState } from 'react'
+import { StackItem } from '@astryxdesign/core'
+import valley from '../assets/forest-valley.png'
+import { usePreferences } from '../lib/preferences'
+
+export function splashGlassOpacity(luminance: number): number {
+  return .16 + Math.min(1, Math.max(0, Number.isFinite(luminance) ? luminance : .5)) * .26
+}
+
+const vertexSource = `
+attribute vec2 position;
+varying vec2 uv;
+void main() {
+  uv = vec2(position.x, -position.y) * .5 + .5;
+  gl_Position = vec4(position, 0., 1.);
+}`
+
+// shortcut: this is a living matte painting; use a 3D scene if the camera needs to travel through the valley.
+const fragmentSource = `
+precision highp float;
+varying vec2 uv;
+uniform sampler2D landscape;
+uniform vec2 cover;
+uniform float time;
+uniform vec2 pixel;
+float random(float seed) { return fract(sin(seed * 127.1) * 43758.5453); }
+vec3 grass(vec3 color, vec2 point, float density, float height, float seed) {
+  float cell = floor(point.x * density);
+  for (int i = -1; i <= 1; i++) {
+    float id = cell + float(i);
+    float variation = random(id + seed);
+    float root = (id + .2 + variation * .6) / density;
+    float base = 1.01 + random(id + seed + 31.) * .035;
+    float bladeHeight = height * (.45 + variation * .55);
+    float along = (base - point.y) / bladeHeight;
+    float tip = clamp(along, 0., 1.);
+    float gust = sin(time * .7 - root * 7.) * .35 + sin(time * 1.8 + root * 14.) * .65;
+    float bend = (.25 * sin(id * 2.3) + .55 * gust) / density * tip * tip;
+    float width = (.0005 + variation * .001) * (1. - tip);
+    float distance = abs(point.x - root - bend);
+    float blade = (1. - smoothstep(width, width + pixel.x, distance)) * step(0., along) * (1. - step(1., along));
+    vec3 leaf = mix(vec3(.075, .13, .025), vec3(.30, .40, .10), tip);
+    leaf += vec3(.14, .12, .035) * variation * tip;
+    color = mix(color, leaf, blade * .9);
+  }
+  return color;
+}
+void main() {
+  float breath = .5 - .5 * cos(time * .12);
+  vec2 p = (uv - .5) * cover * (.985 - breath * .012) + .5;
+  p.x += sin(time * .09) * .0025;
+  vec3 original = texture2D(landscape, p).rgb;
+  float sky = 1. - smoothstep(.24, .34, p.y);
+  p.x += sin(time * .08) * .006 * sky;
+  float water = smoothstep(.51, .55, p.y) * (1. - smoothstep(.73, .79, p.y));
+  water *= smoothstep(.025, .11, original.b - original.r);
+  water *= smoothstep(.005, .07, original.b - original.g);
+  float wave = sin(p.y * 490. + time * 1.5 + sin(p.x * 46. - time * .6));
+  p.x += water * .0009 * sin(p.y * 320. + time * 1.2);
+  p.y += water * .00065 * wave;
+  float meadow = smoothstep(.74, 1., p.y);
+  meadow *= smoothstep(.005, .06, original.g - original.r);
+  float wind = sin(p.x * 27. - time * 1.15) * .65 + sin(p.x * 59. + p.y * 31. - time * 1.8) * .35;
+  p.x += meadow * .0045 * wind;
+  p.y += meadow * .0012 * sin(p.x * 42. + time * 1.15);
+  vec3 color = texture2D(landscape, p).rgb;
+  vec3 neighbours = (texture2D(landscape, p + vec2(pixel.x, 0.)).rgb
+    + texture2D(landscape, p - vec2(pixel.x, 0.)).rgb
+    + texture2D(landscape, p + vec2(0., pixel.y)).rgb
+    + texture2D(landscape, p - vec2(0., pixel.y)).rgb) * .25;
+  color = clamp(color + (color - neighbours) * .35, 0., 1.);
+  color = mix(vec3(dot(color, vec3(.2126, .7152, .0722))), color, 1.06);
+  color = (color - .5) * 1.035 + .5;
+  float glimmer = pow(max(0., sin(p.x * 610. + sin(p.y * 380.) * 3. + time)), 24.);
+  color += water * glimmer * (.026 + .022 * wave) * vec3(1., .94, .72);
+  float sunlight = exp(-length((uv - vec2(.16, .12)) * vec2(1., 1.3)) * 5.);
+  color += sunlight * vec3(.09, .065, .025) * (.85 + .15 * sin(time * .22));
+  if (uv.y > .87) {
+    color = grass(color, uv, 145., .07, 13.);
+    color = grass(color, uv, 85., .12, 59.);
+  }
+  vec2 fromSun = uv - vec2(-.12, -.18);
+  float angle = atan(fromSun.x, fromSun.y);
+  float opening = pow(max(0., sin(time * .22 - .5)), 4.);
+  float shafts = pow(max(0., sin(angle * 46. + sin(time * .12) * .6)), 18.);
+  float rays = shafts * opening * smoothstep(.02, .3, uv.y) * exp(-length(fromSun) * .8);
+  color += vec3(1., .87, .58) * rays * .18;
+  gl_FragColor = vec4(color, 1.);
+}`
+
+export default function SplashLandscape({ paused }: { paused: boolean }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const { reducedMotion, setupAnimation, setupSpeed } = usePreferences()
+  const [systemReduced, setSystemReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const [status, setStatus] = useState('loading')
+  const [generation, setGeneration] = useState(0)
+  const still = paused || reducedMotion || systemReduced || !setupAnimation || setupSpeed === 0
+
+  useEffect(() => {
+    const scene = canvasRef.current?.parentElement
+    const launch = scene?.closest<HTMLElement>('[data-launch-screen]')
+    if (!scene || !launch) return
+    const image = new Image()
+    const sample = document.createElement('canvas')
+    sample.width = sample.height = 24
+    const context = sample.getContext('2d', { willReadFrequently: true })
+    const measure = () => {
+      const panel = launch.querySelector<HTMLElement>('[data-setup-surface]')
+      if (!context || !panel || !image.naturalWidth) return
+      const frame = scene.getBoundingClientRect(), glass = panel.getBoundingClientRect()
+      if (!frame.width || !frame.height) return
+      const scale = Math.max(frame.width / image.naturalWidth, frame.height / image.naturalHeight)
+      const x = (glass.left - frame.left + (image.naturalWidth * scale - frame.width) / 2) / scale
+      const y = (glass.top - frame.top + (image.naturalHeight * scale - frame.height) / 2) / scale
+      context.drawImage(image, x, y, glass.width / scale, glass.height / scale, 0, 0, 24, 24)
+      const pixels = context.getImageData(0, 0, 24, 24).data
+      let luminance = 0
+      for (let index = 0; index < pixels.length; index += 4) luminance += (pixels[index] * .2126 + pixels[index + 1] * .7152 + pixels[index + 2] * .0722) / 255
+      // Resolve the sampled tint where it is consumed, below the theme token scope.
+      launch.style.setProperty('--color-splash-panel', `color-mix(in srgb, var(--color-background-surface) ${splashGlassOpacity(luminance / (24 * 24)) * 100}%, transparent)`)
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(scene)
+    image.onload = measure
+    image.src = valley
+    return () => { observer.disconnect(); image.onload = null; launch.style.removeProperty('--color-splash-panel') }
+  }, [])
+
+  useEffect(() => {
+    const query = matchMedia('(prefers-reduced-motion: reduce)')
+    const update = () => setSystemReduced(query.matches)
+    query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
+  }, [])
+
+  useEffect(() => {
+    if (still) return
+    const canvas = canvasRef.current
+    if (!canvas) return
+    setStatus('loading')
+    const gl = canvas.getContext('webgl', { alpha: false, depth: false, antialias: false, powerPreference: 'low-power' })
+    if (!gl) { setStatus('fallback'); return }
+    const vertex = gl.createShader(gl.VERTEX_SHADER)
+    const fragment = gl.createShader(gl.FRAGMENT_SHADER)
+    const program = gl.createProgram()
+    const buffer = gl.createBuffer()
+    const texture = gl.createTexture()
+    const release = () => {
+      gl.deleteShader(vertex)
+      gl.deleteShader(fragment)
+      gl.deleteProgram(program)
+      gl.deleteBuffer(buffer)
+      gl.deleteTexture(texture)
+    }
+    if (!vertex || !fragment || !program || !buffer || !texture) {
+      release(); setStatus('fallback'); return
+    }
+    for (const [shader, source] of [[vertex, vertexSource], [fragment, fragmentSource]] as const) {
+      gl.shaderSource(shader, source)
+      gl.compileShader(shader)
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        release(); setStatus('fallback'); return
+      }
+      gl.attachShader(program, shader)
+    }
+    gl.linkProgram(program)
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      release(); setStatus('fallback'); return
+    }
+    gl.useProgram(program)
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW)
+    const position = gl.getAttribLocation(program, 'position')
+    gl.enableVertexAttribArray(position)
+    gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0)
+    gl.bindTexture(gl.TEXTURE_2D, texture)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+    gl.uniform1i(gl.getUniformLocation(program, 'landscape'), 0)
+    const cover = gl.getUniformLocation(program, 'cover')
+    const time = gl.getUniformLocation(program, 'time')
+    const pixel = gl.getUniformLocation(program, 'pixel')
+    let frame = 0
+    let elapsed = 0
+    let previous = 0
+    let disposed = false
+    let ready = false
+    const image = new Image()
+    const draw = (now: number) => {
+      if (disposed || !ready || document.hidden || gl.isContextLost()) return
+      const editing = document.activeElement?.matches('input, textarea, [contenteditable="true"]')
+      elapsed += previous ? Math.min(now - previous, 50) * .001 * setupSpeed * (editing ? .15 : 1) : 0
+      previous = now
+      const ratio = Math.min(devicePixelRatio || 1, 2)
+      const width = Math.max(1, Math.round(canvas.clientWidth * ratio))
+      const height = Math.max(1, Math.round(canvas.clientHeight * ratio))
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width; canvas.height = height
+        gl.viewport(0, 0, width, height)
+      }
+      const aspect = (width / height) / (image.naturalWidth / image.naturalHeight)
+      gl.uniform2f(cover, Math.min(aspect, 1), Math.min(1 / aspect, 1))
+      gl.uniform2f(pixel, 1 / width, 1 / height)
+      gl.uniform1f(time, elapsed)
+      gl.drawArrays(gl.TRIANGLES, 0, 6)
+      canvas.dataset.sceneFrame = String(Number(canvas.dataset.sceneFrame || 0) + 1)
+      frame = requestAnimationFrame(draw)
+    }
+    const restart = () => {
+      cancelAnimationFrame(frame)
+      previous = 0
+      if (!document.hidden) frame = requestAnimationFrame(draw)
+    }
+    image.onload = () => {
+      if (disposed || gl.isContextLost()) return
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, image)
+      ready = true
+      setStatus('animated')
+      restart()
+    }
+    image.onerror = () => { if (!disposed) setStatus('fallback') }
+    const lost = (event: Event) => {
+      event.preventDefault()
+      cancelAnimationFrame(frame)
+      setStatus('fallback')
+    }
+    const restored = () => setGeneration(value => value + 1)
+    canvas.addEventListener('webglcontextlost', lost)
+    canvas.addEventListener('webglcontextrestored', restored)
+    document.addEventListener('visibilitychange', restart)
+    image.src = valley
+    return () => {
+      disposed = true
+      cancelAnimationFrame(frame)
+      image.onload = null
+      image.onerror = null
+      canvas.removeEventListener('webglcontextlost', lost)
+      canvas.removeEventListener('webglcontextrestored', restored)
+      document.removeEventListener('visibilitychange', restart)
+      release()
+    }
+  }, [still, setupSpeed, generation])
+
+  return (
+    <StackItem data-splash-landscape data-scene-state={still ? 'still' : status} aria-hidden="true">
+      <img src={valley} alt="" fetchPriority="high" draggable={false} />
+      <canvas ref={canvasRef} data-scene-frame="0" />
+    </StackItem>
+  )
+}

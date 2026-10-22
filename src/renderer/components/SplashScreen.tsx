@@ -1,0 +1,333 @@
+import { useEffect, useRef, useState } from 'react'
+import {
+  AppShell,
+  StackItem,
+  Selector,
+  Text,
+  HStack,
+  VStack,
+  TextInput
+} from '@astryxdesign/core'
+import Button from './ui/code-button'
+import { Icons } from '../lib/icons'
+const { X, ArrowRight, FolderOpen, RotateCcw, TerminalSquare, SlidersHorizontal, Pause, Play } = Icons
+import IconButton from './ui/animated-icon-button'
+import { runtimesFor, useProviderScan } from '../lib/providers'
+import { usePreferences, setPreferences } from '../lib/preferences'
+import { presets, runtimeRotation, type AgentPreset } from '../lib/sessions'
+import { projectName, validAgents, type AgentConfig, type Project, type ProjectState, type PaneArrangement } from '../lib/projects'
+import { readSetting, saveSetting } from '../lib/storage'
+import { normalizePane, paneDefaults, type PaneAppearance } from '../lib/pane-appearance'
+import SplashLandscape from './SplashLandscape'
+import SplashWordmark from './SplashWordmark'
+import Segments from './Segments'
+import SplashDetected from './SplashDetected'
+import SplashAgentSetup from './SplashAgentSetup'
+import DitherField from './ui/dither-field'
+import swarmIcon from '../assets/swarm-icon.png'
+
+export const harnessOptions = presets.map(p => ({ value: p.id, label: p.label }))
+
+const SWARM_PRESETS = [
+  { count: 1, label: '1 agent' },
+  { count: 2, label: '2 agents' },
+  { count: 4, label: '4 agents' },
+  { count: 8, label: '8 agents' }
+]
+
+export default function SplashScreen({
+  projects,
+  onApply,
+  onSkip
+}: {
+  projects: ProjectState
+  onApply: (project: Project) => Promise<void>
+  onSkip: () => void
+}) {
+  const prefs = usePreferences()
+  const providerScan = useProviderScan()
+  const { scan } = providerScan
+  const [path, setPath] = useState(projects.current?.path ?? '')
+  const [mode, setMode] = useState<'open' | 'create'>('open')
+  const [name, setName] = useState('')
+  const [count, setCount] = useState(Math.max(1, projects.current?.agents.length ?? prefs.defaultCount))
+  const [arrangement, setArrangement] = useState<PaneArrangement>(projects.current?.arrangement ?? prefs.paneArrangement)
+  const [harness, setHarness] = useState<AgentPreset>(projects.current?.agents[0]?.preset ?? prefs.defaultHarness)
+  const [command, setCommand] = useState(prefs.defaultCommand)
+  const [appearance, setAppearance] = useState<PaneAppearance>(() => normalizePane(readSetting('launchAppearance', projects.current?.agents[0]?.appearance ?? paneDefaults)))
+  const [agents, setAgents] = useState<AgentConfig[]>(() => Array.from({ length: 24 }, (_, i) => {
+    const existing = projects.current?.agents[i]
+    const base = existing ?? { preset: prefs.defaultHarness, custom: prefs.defaultCommand, task: '' }
+    return { ...base, appearance: normalizePane(base.appearance ?? appearance) }
+  }))
+  const [problem, setProblem] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [showAdvanced, setShowAdvanced] = useState(false)
+  const [landscapePaused, setLandscapePaused] = useState(false)
+  const picked = useRef(false)
+
+  const harnessChoices = presets.map(preset => ({
+    value: preset.id,
+    label: preset.label
+  }))
+
+  useEffect(() => {
+    if (!scan || picked.current || projects.current) return
+    const first = runtimesFor(scan.agents, runtimeRotation)[0]
+    setHarness(first)
+    setAgents(prev => prev.map(agent => ({ ...agent, preset: first })))
+  }, [scan, projects.current])
+
+  function chooseHarness(value: AgentPreset) {
+    picked.current = true
+    setHarness(value)
+    setAgents(prev => prev.map(agent => ({ ...agent, app: undefined, preset: value, custom: value === 'custom' ? command : agent.custom })))
+  }
+
+  function updateAgent(index: number, patch: Partial<AgentConfig>): void {
+    setAgents(previous => previous.map((agent, i) => i === index ? { ...agent, ...patch } : agent))
+  }
+
+  function updateAppearance(patch: Partial<PaneAppearance>): void {
+    const next = normalizePane({ ...appearance, ...patch })
+    setAppearance(next)
+    setAgents(previous => previous.map(agent => ({ ...agent, appearance: next })))
+    try { saveSetting('launchAppearance', next) } catch (error) { setProblem(String(error)) }
+  }
+
+  async function browseFolder(): Promise<void> {
+    if (!window.swarm) {
+      setProblem('Open in the desktop app to select folders.')
+      return
+    }
+    try {
+      const selected = await window.swarm.app.chooseDirectory()
+      if (selected) {
+        setPath(selected)
+        setProblem('')
+      }
+    } catch (error) {
+      setProblem(String(error))
+    }
+  }
+
+  async function launch(): Promise<void> {
+    setProblem('')
+    const selectedAgents = agents.slice(0, count).map(agent => ({ ...agent, appearance: normalizePane(agent.appearance ?? appearance) }))
+    if (!validAgents(selectedAgents)) {
+      setProblem('Please provide valid agent configurations.')
+      return
+    }
+    if (!path.trim()) {
+      setProblem('Select a project directory to launch.')
+      return
+    }
+    if (mode === 'create' && !name.trim()) {
+      setProblem('Enter a name for the new project folder.')
+      return
+    }
+    if (!window.swarm) {
+      setProblem('Desktop bridge required.')
+      return
+    }
+
+    setBusy(true)
+    try {
+      const resolved = mode === 'create'
+        ? await window.swarm.app.createProject({ parent: path, name })
+        : await window.swarm.app.openProject(path)
+      setPath(resolved)
+      await onApply({
+        name: projectName(resolved),
+        path: resolved,
+        agents: selectedAgents,
+        arrangement,
+        updatedAt: Date.now()
+      })
+    } catch (error) {
+      setProblem(String(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const recent = projects.recent[0]
+
+  return (
+    <AppShell
+      data-launch-screen
+      role="dialog"
+      aria-modal="true"
+      aria-label="Launch Workspace"
+      tabIndex={-1}
+      height="fill"
+      contentPadding={0}
+      mobileNav={{ breakpoint: 'none' }}
+      variant="surface"
+      style={{
+        position: 'fixed',
+        inset: 0,
+        width: '100vw',
+        height: '100dvh',
+        maxWidth: 'none',
+        margin: 0,
+        padding: 0,
+        overflow: 'hidden',
+        background: 'var(--color-background-body)',
+        display: 'flex',
+        alignItems: 'stretch',
+        justifyContent: 'stretch',
+        zIndex: 120
+      }}
+    >
+      <SplashLandscape paused={landscapePaused} />
+      <VStack data-splash-frame height="100%" width="100%" style={{ minWidth: 0, minHeight: 0, position: 'relative', zIndex: 1 }}>
+        <HStack data-window-drag data-splash-header height="var(--size-splash-header)" hAlign="between" vAlign="center" style={{ flexShrink: 0 }}>
+          <HStack gap={2} vAlign="center">
+            <img src={swarmIcon} alt="" style={{ width: 'var(--size-spring-icon)', height: 'var(--size-spring-icon)' }} />
+          </HStack>
+          <HStack gap={2}>
+            <IconButton label={landscapePaused ? 'Resume landscape' : 'Pause landscape'} icon={landscapePaused ? <Play /> : <Pause />} variant="ghost" aria-pressed={landscapePaused} onClick={() => setLandscapePaused(value => !value)} />
+            <IconButton label="Quit Sarin’s Swarm" icon={<X />} variant="ghost" isDisabled={busy} onClick={() => window.swarm?.window.quit()} />
+          </HStack>
+        </HStack>
+
+        <StackItem data-splash-main size="fill">
+          <SplashWordmark paused={landscapePaused} />
+          <div data-splash-stage>
+            {prefs.splashDither && <DitherField className="splash-dither" paused={landscapePaused || prefs.reducedMotion || prefs.animationSpeed === 0} cell={2} rings={0.6} vignette={0} />}
+            <VStack
+              data-setup-surface
+              data-splash-motion={prefs.reducedMotion || prefs.animationSpeed === 0 ? 'still' : 'full'}
+              data-splash-rim={prefs.splashRim ? 'on' : 'off'}
+              width="100%"
+              gap={2}
+              style={{
+                minWidth: 0,
+                minHeight: 0,
+                maxHeight: '100%',
+                overflowY: 'auto',
+                backgroundColor: 'var(--color-splash-panel)',
+                backgroundImage: 'var(--gradient-splash-panel)',
+                border: 'var(--border-width) solid var(--color-splash-border)',
+                borderRadius: 'var(--radius-splash-panel)',
+                boxShadow: 'var(--shadow-splash-glass)'
+              }}
+            >
+              {recent && !path && mode === 'open' && (
+                <HStack data-splash-recent gap={2} vAlign="center">
+                  <RotateCcw aria-hidden="true" />
+                  <Text weight="medium" maxLines={1} style={{ flex: 1, minWidth: 0 }}>{recent.name} <Text as="span" type="supporting" color="secondary">· {recent.agents.length} agent{recent.agents.length === 1 ? '' : 's'}</Text></Text>
+                  <Button
+                    label="Resume"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setPath(recent.path)
+                      setCount(recent.agents.length)
+                      setArrangement(recent.arrangement ?? prefs.paneArrangement)
+                    }}
+                  />
+                </HStack>
+              )}
+
+              <Segments
+                label="Project source"
+                options={[{ value: 'open', label: 'Open Existing' }, { value: 'create', label: 'Create New' }]}
+                value={mode}
+                onChange={next => {
+                  setMode(next)
+                  if (next === 'create') setPath('')
+                }}
+              />
+
+              <HStack data-splash-row gap={1.5} vAlign="center">
+                <TextInput
+                  label="Project directory"
+                  isLabelHidden
+                  value={path}
+                  onChange={setPath}
+                  placeholder={mode === 'create' ? 'Parent folder…' : 'Project folder…'}
+                  width="100%"
+                />
+                <IconButton label="Browse" icon={<FolderOpen />} variant="ghost" onClick={() => void browseFolder()} />
+              </HStack>
+
+              {mode === 'create' && (
+                <TextInput
+                  label="New project name"
+                  isLabelHidden
+                  value={name}
+                  onChange={setName}
+                  placeholder="New project name"
+                />
+              )}
+
+              <HStack data-splash-row gap={2} vAlign="center">
+                <Text data-splash-label>AGENTS</Text>
+                <Segments
+                  label="Agent count"
+                  options={SWARM_PRESETS.map(preset => ({ value: preset.count, label: String(preset.count), name: preset.label }))}
+                  value={count}
+                  onChange={setCount}
+                />
+              </HStack>
+
+              <HStack data-splash-row gap={2} vAlign="center">
+                <Text data-splash-label>RUNTIME</Text>
+                <VStack style={{ flex: 1, minWidth: 0 }}>
+                  <Selector
+                    label="Primary Agent Runtime"
+                    isLabelHidden
+                    startIcon={<TerminalSquare />}
+                    value={harness}
+                    options={harnessChoices}
+                    onChange={val => chooseHarness(val as AgentPreset)}
+                  />
+                </VStack>
+                <IconButton
+                  data-splash-customize
+                  label="Customize agents"
+                  icon={<SlidersHorizontal />}
+                  variant="ghost"
+                  aria-expanded={showAdvanced}
+                  aria-controls="splash-agent-setup"
+                  aria-pressed={showAdvanced}
+                  onClick={() => setShowAdvanced(value => !value)}
+                />
+              </HStack>
+
+              {showAdvanced && (
+                <SplashAgentSetup
+                  id="splash-agent-setup"
+                  agents={agents}
+                  count={count}
+                  harness={harness}
+                  command={command}
+                  choices={harnessChoices}
+                  appearance={appearance}
+                  onAgent={updateAgent}
+                  onCommand={val => {
+                    setCommand(val)
+                    setPreferences({ defaultCommand: val })
+                    setAgents(prev => prev.map(a => (a.preset === 'custom' ? { ...a, custom: val } : a)))
+                  }}
+                  onLook={updateAppearance}
+                />
+              )}
+
+              <SplashDetected state={providerScan} busy={providerScan.busy} rescan={providerScan.rescan} runtime={harness} onRuntime={chooseHarness} />
+
+              {problem && <Text role="alert" data-splash-problem>{problem}</Text>}
+
+              <HStack data-splash-footer hAlign="between" vAlign="center">
+                <Button label="Skip to Workspace" variant="ghost" size="sm" isDisabled={busy} onClick={onSkip} />
+                <Button label="Start agents" variant="primary" icon={<ArrowRight />} isLoading={busy} onClick={() => void launch()} />
+              </HStack>
+            </VStack>
+          </div>
+        </StackItem>
+      </VStack>
+    </AppShell>
+  )
+}

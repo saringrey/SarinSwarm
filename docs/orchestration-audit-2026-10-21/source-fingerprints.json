@@ -1,0 +1,10 @@
+{
+  "src/main/orchestrator.ts": "9202115a815e07dcabb90a9fca5bc7d1987af4f45db4aa44fd59a9bb390f7ae6",
+  "src/main/orchestrator/types.ts": "402687f8de78e2be1f3f3a9351714a19fce29a78a726c8dfeee12ada20b64b69",
+  "src/main/orchestrator/task-graph/index.ts": "6e7ced084f9048b4766a5f5c179f4fe68afa5ff0b5643244a9b451ef2f9b3707",
+  "src/shared/orchestrator-options.ts": "0a5551be8b89a1e06a187978fe8e94ae125f3954dbad0a2921b94579fd53669c",
+  "src/renderer/lib/mission-command.ts": "0e1b0b39907273fda1f7247c8876fadb9b91b7f674b3167d84de49232cd31ee2",
+  "src/renderer/components/CommandDeck.tsx": "24b132f4bdd2366f0eb63df0d480db85fa76d56f85de53eafebffd9b36970756",
+  "tests/orchestration-audit.test.ts": "dadf1c7a4297df5bc3d5e700d4a04074c15eb850ee0e05142f3ddec387d596a0",
+  "tests/tasking-delegation.electron.spec.ts": "d92e3c269bf2fed77ecdae26dc360d789d37cf093f7ffba1b1be6bd41f93adb0"
+}

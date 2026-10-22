@@ -1,0 +1,11 @@
+{"event": "started", "date": "2026-10-17", "objective": "all ten approved improvements", "baselineTests": 40}
+{"event": "unit-pass", "files": 32, "tests": 223, "baselineException": "agent-status.test.ts was newly created concurrently with initial inventory capture; original manifest preserved", "lockedOriginalFilesUnchanged": 39}
+{"at": "2026-10-17T11:39:15.968510", "check": "unit", "tests": 223, "files": 32, "result": "pass"}
+{"at": "2026-10-17T11:39:15.968530", "check": "native-current-electron", "result": "pass", "scope": "two actual AppKit receivers, clicks/text/wheel/drag/isolation, live capture and audio time, stall/reconnect and stale target rejection"}
+{"at": "2026-10-17T11:39:15.968539", "check": "workspace-tools-current-electron", "result": "pass", "scope": "palette and real persisted runtime limit; IPC fixtures for recovery/review/diagnostics"}
+{"at": "2026-10-17T11:39:22.883279", "check": "mixed-historical-desktop", "passed": 6, "failed": 4, "failures": ["interface-settings: obsolete Set up later label", "spring-theme: obsolete fixed opacity 0.28 expectation", "workspace-upgrade launcher: obsolete setup dialog and button", "workspace-upgrade native: obsolete setup button"], "originalTestsModified": false}
+{"at": "2026-10-17T11:40:41.356436", "check": "unit-during-package-build", "passed": 222, "failed": 1, "failure": "unchanged orchestrator real worker startup failed 1-second wait during native rebuild/signing load; rerun serialized after packaging", "assertionsModified": false}
+{"at": "2026-10-17T11:43:07.854478", "check": "final-unit", "result": "pass", "tests": 223, "files": 32}
+{"at": "2026-10-17T11:43:07.854506", "check": "packaged-current-electron", "result": "pass", "tests": 4}
+{"at": "2026-10-17T11:43:07.854511", "check": "package-source", "result": "pass", "compiledFiles": 9}
+{"at": "2026-10-17T11:43:07.854514", "check": "release-integrity-and-install", "result": "pass", "installedCopies": 3, "originalTestsUnchanged": 39}

@@ -1,0 +1,79 @@
+import { existsSync, statSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import * as pty from 'node-pty'
+import type { PtyData, PtyExit, SessionInfo } from '../shared/bridge'
+import { dimensions, record, sessionId, validateSpawn } from './validation'
+
+export function defaultShell(platform = process.platform, env = process.env): string {
+  if (platform === 'win32') {
+    const powershell = join(env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+    return existsSync(powershell) ? powershell : env.ComSpec || 'cmd.exe'
+  }
+  return env.SHELL || (existsSync('/bin/zsh') ? '/bin/zsh' : '/bin/sh')
+}
+type Entry = { process: pty.IPty; owner: number; pending: string; timer?: ReturnType<typeof setTimeout>; subscriptions: pty.IDisposable[] }
+export class PtyManager {
+  private sessions = new Map<string, Entry>()
+  constructor(private emit: (owner: number, channel: 'pty:data' | 'pty:exit', payload: PtyData | PtyExit) => void) {}
+  spawn(owner: number, raw: unknown): SessionInfo {
+    const req = validateSpawn(raw)
+    if (this.sessions.has(req.id)) throw new Error('Session already exists')
+    if (this.sessions.size >= 24) throw new Error('Session limit reached (24)')
+    const cwd = req.cwd || homedir()
+    if (!statSync(cwd).isDirectory()) throw new Error('Working directory is not a directory')
+    const shell = req.shell || defaultShell()
+    const env: Record<string, string> = {}
+    for (const [key, value] of Object.entries(process.env)) if (value !== undefined) env[key] = value
+    Object.assign(env, req.env, { TERM: 'xterm-256color', COLORTERM: 'truecolor' })
+    const child = pty.spawn(shell, req.args || (process.platform === 'win32' ? [] : ['-l']), { name: 'xterm-256color', cwd, env, cols: req.cols || 80, rows: req.rows || 24 })
+    const entry: Entry = { process: child, owner, pending: '', subscriptions: [] }
+    this.sessions.set(req.id, entry)
+    const flush = () => {
+      if (entry.timer) clearTimeout(entry.timer)
+      entry.timer = undefined
+      if (entry.pending) { this.emit(owner, 'pty:data', { id: req.id, data: entry.pending }); entry.pending = '' }
+    }
+    entry.subscriptions.push(child.onData(data => {
+      entry.pending += data
+      if (entry.pending.length >= 65536) flush()
+      else if (!entry.timer) entry.timer = setTimeout(flush, 12)
+    }))
+    entry.subscriptions.push(child.onExit(event => {
+      flush()
+      if (this.sessions.get(req.id) === entry) this.sessions.delete(req.id)
+      this.emit(owner, 'pty:exit', { id: req.id, ...event })
+      entry.subscriptions.forEach(subscription => subscription.dispose())
+    }))
+    return { id: req.id, pid: child.pid, shell, cwd }
+  }
+  private owned(owner: number, raw: unknown): { input: Record<string, unknown>; entry: Entry } {
+    const input = record(raw), id = sessionId(input.id), entry = this.sessions.get(id)
+    if (!entry || entry.owner !== owner) throw new Error('Session is unavailable')
+    return { input, entry }
+  }
+  write(owner: number, raw: unknown): void {
+    const { input, entry } = this.owned(owner, raw)
+    if (typeof input.data !== 'string') throw new Error('Invalid terminal input')
+    // node-pty drops writes above 64 KiB; slice instead of rejecting the paste.
+    for (let offset = 0; offset < input.data.length; offset += 65536) entry.process.write(input.data.slice(offset, offset + 65536))
+  }
+  resize(owner: number, raw: unknown): void {
+    const { input, entry } = this.owned(owner, raw)
+    const { cols, rows } = dimensions(input.cols, input.rows)
+    entry.process.resize(cols, rows)
+  }
+  kill(owner: number, raw: unknown): void {
+    const input = record(raw), id = sessionId(input.id), entry = this.sessions.get(id)
+    if (!entry) return
+    if (entry.owner !== owner) throw new Error('Session is unavailable')
+    this.sessions.delete(id)
+    if (entry.timer) clearTimeout(entry.timer)
+    entry.subscriptions.forEach(subscription => subscription.dispose())
+    entry.process.kill()
+    this.emit(owner, 'pty:exit', { id, exitCode: -1 })
+  }
+  cleanup(owner?: number): void {
+    for (const [id, entry] of this.sessions) if (owner === undefined || entry.owner === owner) this.kill(entry.owner, { id })
+  }
+}

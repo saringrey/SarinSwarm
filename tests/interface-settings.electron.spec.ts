@@ -1,0 +1,66 @@
+import { test, expect, _electron as electron } from '@playwright/test'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+
+test('control scale, small text, and collapsible navigation persist independently', async () => {
+  const userData = await mkdtemp(tmpdir() + '/swarm-interface-')
+  const env = Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined))
+  env.SWARM_TEST_USER_DATA = userData
+  delete env.ELECTRON_RUN_AS_NODE
+  const app = await electron.launch({ args: ['out/main/index.js'], env })
+  const page = await app.firstWindow()
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  try {
+    await page.getByRole('button', { name: 'Set up later', exact: true }).click()
+    const rail = page.getByRole('navigation', { name: 'Agents', exact: true })
+    await rail.getByRole('button', { name: 'Collapse sidebar', exact: true }).click()
+    const railWidth = await rail.evaluate(node => node.getBoundingClientRect().width)
+    await expect(page.getByRole('complementary', { name: 'Agent info' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Add agent', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Local shell', exact: true }).click()
+    await expect(page.getByRole('region', { name: 'Agent 1 terminal' })).toBeVisible()
+    await rail.getByRole('button', { name: 'Expand sidebar', exact: true }).click()
+    await expect.poll(() => rail.evaluate(node => node.getBoundingClientRect().width)).toBeGreaterThan(railWidth)
+    await expect(rail.getByRole('textbox', { name: 'Filter agents' })).toBeVisible()
+
+    const openApp = page.getByRole('button', { name: 'Add agent', exact: true })
+    const initialHeight = await openApp.evaluate(node => node.getBoundingClientRect().height)
+    const workspaceLabel = page.locator('#swarm-workspace').getByText('Workspace', { exact: true })
+    const initialFont = await workspaceLabel.evaluate(node => getComputedStyle(node).fontSize)
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    const settings = page.getByRole('dialog', { name: 'Settings', exact: true })
+    await settings.getByRole('slider', { name: 'Control scale', exact: true }).press('End')
+    await expect.poll(() => openApp.evaluate(node => node.getBoundingClientRect().height)).toBeGreaterThan(initialHeight)
+    expect(await workspaceLabel.evaluate(node => getComputedStyle(node).fontSize)).toBe(initialFont)
+    await settings.getByRole('spinbutton', { name: 'Interface text size', exact: true }).fill('13')
+    await settings.getByRole('switch', { name: 'Show toolbar labels', exact: true }).check()
+    await settings.getByRole('button', { name: 'Close settings', exact: true }).click()
+    await expect(page.getByRole('button', {name:'Workspace options',exact:true})).toHaveCount(0)
+    await expect(page.getByRole('button', {name:'Open app',exact:true})).toHaveCount(0)
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    await settings.getByRole('textbox', { name: 'Find a setting', exact: true }).fill('icon rail')
+    await settings.getByRole('textbox', { name: 'Find a setting', exact: true }).press('Enter')
+    await expect(settings.getByRole('heading', { name: 'Sidebar & widgets', exact: true })).toBeVisible()
+    await settings.getByRole('textbox', { name: 'Find a setting', exact: true }).fill('')
+    await settings.getByRole('button', { name: 'Saved layouts', exact: true }).click()
+    await expect(settings.getByRole('textbox', { name: 'Layout preset name', exact: true })).toBeVisible()
+    await settings.getByRole('button', { name: 'Close settings', exact: true }).click()
+    await rail.getByRole('button', { name: 'Collapse sidebar', exact: true }).click()
+    await page.reload()
+    await page.getByRole('button', { name: 'Set up later', exact: true }).click()
+    await expect(rail.getByRole('button', { name: 'Expand sidebar', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    await expect(settings.getByRole('slider', { name: 'Control scale', exact: true })).toHaveAttribute('aria-valuenow', '1.3')
+    await expect(settings.getByRole('spinbutton', { name: 'Interface text size', exact: true })).toHaveValue('13')
+    await expect(settings.getByRole('switch', { name: 'Show toolbar labels', exact: true })).toBeChecked()
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('swarm.v1.preferences')!))
+    expect(stored.fontSize).toBe(13)
+    expect(stored.navigation).toBe('icons')
+    await page.screenshot({ path: 'docs/interface-settings.png' })
+    expect(errors).toEqual([])
+  } finally {
+    await app.close()
+    await rm(userData, { recursive: true, force: true })
+  }
+})
