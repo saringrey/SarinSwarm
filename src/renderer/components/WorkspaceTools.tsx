@@ -7,10 +7,11 @@ import { useAutomation } from '../lib/automation'
 import { connectedProviders } from '../lib/providers'
 import Button from './ui/code-button'
 import DialogHeader from './ui/dialog-header'
+import SwarmStats from './SwarmStats'
 
-export type WorkspaceToolsSection = 'Resources' | 'Recovery' | 'Changes' | 'Connections'
+export type WorkspaceToolsSection = 'Resources' | 'Recovery' | 'Changes' | 'Connections' | 'Stats'
 export interface WorkspaceToolsProps { initialSection: WorkspaceToolsSection; onClose(): void; onSettings(section: string): void }
-const sections: WorkspaceToolsSection[] = ['Resources', 'Recovery', 'Changes', 'Connections']
+const sections: WorkspaceToolsSection[] = ['Resources', 'Stats', 'Recovery', 'Changes', 'Connections']
 const rowBorder = { borderBlockEnd: 'var(--border-width) solid var(--color-border)' }
 const money = (value: number | null): string => value === null ? 'Not reported' : new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: 4 }).format(value)
 const timestamp = (value: number): string => new Date(value).toLocaleString()
@@ -170,7 +171,7 @@ export default function WorkspaceTools({ initialSection, onClose, onSettings }: 
     <HStack height="var(--swarm-settings-height)" vAlign="stretch">
       <SideNav aria-label="Workspace tools sections" style={{ width: 'var(--swarm-rail)', flexShrink: 0, background: 'var(--color-background-surface)', borderRight: 'var(--border-width) solid var(--color-border)' }} header={<VStack padding={4}><Text weight="semibold">Workspace tools</Text></VStack>}>{sections.map(name => <SideNavItem key={name} label={name} isSelected={section === name} onClick={() => setSection(name)} />)}</SideNav>
       <VStack style={{ flex: 1, minWidth: 0 }}><DialogHeader title={section} closeLabel="Close workspace tools" onClose={onClose} /><StackItem size="fill" isScrollable><VStack paddingInline={5} paddingBlockEnd={5} gap={4}>
-        {!api || !api.runtime || !api.changes ? <Text>Open the current desktop app to use workspace tools.</Text> : section === 'Resources' ? <Resources api={api} /> : section === 'Recovery' ? <Recovery api={api} /> : section === 'Changes' ? <Changes api={api} /> : <Connections api={api} onSettings={name => { onClose(); onSettings(name) }} />}
+        {!api || !api.runtime || !api.changes ? <Text>Open the current desktop app to use workspace tools.</Text> : section === 'Resources' ? <Resources api={api} /> : section === 'Stats' ? <SwarmStats api={api} /> : section === 'Recovery' ? <Recovery api={api} /> : section === 'Changes' ? <Changes api={api} /> : <Connections api={api} onSettings={name => { onClose(); onSettings(name) }} />}
       </VStack></StackItem></VStack>
     </HStack>
   </Dialog>

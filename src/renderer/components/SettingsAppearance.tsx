@@ -37,8 +37,8 @@ type Tab = (typeof tabs)[number]
 const tabKeys: Record<Tab, (keyof Preferences)[]> = {
   Theme: ['backgroundColor', 'surfaceColor', 'accentColor', 'shaderColor', 'textColor', 'inkColor', 'bodyFont'],
   Surfaces: ['borderContrast', 'radius', 'panelRadius', 'glassBlur', 'controlOpacity', 'terminalBrightness'],
-  Background: ['flowerEnabled', 'flowerOpacity', 'flowerGlow', 'flowerPointer', 'shaderEnabled', 'shaderStyle', 'shaderIntensity', 'shaderSpeed', 'shaderPointer'],
-  'Motion': ['animationSpeed', 'launchIntro', 'setupAnimation', 'buttonParticles', 'splashRim'],
+  Background: ['flowerEnabled', 'flowerOpacity', 'flowerGlow', 'flowerPointer', 'nowPlayingGlow', 'shaderEnabled', 'shaderStyle', 'shaderIntensity', 'shaderSpeed', 'shaderPointer'],
+  'Motion': ['animationSpeed', 'launchIntro', 'setupAnimation', 'buttonParticles', 'splashRim', 'soundCues', 'screensaverMinutes'],
   Experimental: ['splashDither', 'splashDitherStrength', 'dithering', 'ditherStrength']
 }
 
@@ -135,6 +135,7 @@ export default function SettingsAppearance({ prefs, patch }: { prefs: Preference
         {slider('Flower visibility', 'flowerOpacity', 0, 1, 0.02, percent)}
         {slider('Flower glow', 'flowerGlow', 0, 1, 0.05, percent)}
         {toggle('Glow follows the pointer', 'flowerPointer')}
+        {toggle('Glow takes on album art colours', 'nowPlayingGlow', 'While the Spotify widget is connected.')}
       </Group>
       <Group title="SHADER">
         {toggle('Shader on chrome and launcher', 'shaderEnabled', 'Never paints over agent terminals.')}
@@ -154,6 +155,8 @@ export default function SettingsAppearance({ prefs, patch }: { prefs: Preference
       <Group title="EFFECTS">
         {toggle('Click particles', 'buttonParticles', 'A small burst from buttons you press.')}
         {toggle('Launcher border beam', 'splashRim', 'A glowing beam travelling around the launcher.')}
+        {toggle('Sound cues', 'soundCues', 'A soft chime when an agent finishes, needs you, or fails. Off mutes them.')}
+        <Selector label="Screensaver" value={String(prefs.screensaverMinutes)} options={[{ value: '0', label: 'Off' }, { value: '2', label: 'After 2 minutes' }, { value: '5', label: 'After 5 minutes' }, { value: '10', label: 'After 10 minutes' }, { value: '30', label: 'After 30 minutes' }]} onChange={value => patch({ screensaverMinutes: Number(value) })} />
       </Group>
       <Text type="supporting" color="secondary">Reduced motion in Accessibility overrides everything here.</Text>
     </>}

@@ -6,8 +6,9 @@ import { delimiter } from 'node:path'
  * An app opened from Finder or the Dock inherits launchd's PATH
  * (/usr/bin:/bin:/usr/sbin:/sbin), not the one your shell builds, so CLIs
  * installed by Homebrew, npm or a version manager are invisible to the
- * scanner. Ask the user's login shell once and merge its PATH in front.
- * Terminals already start login shells; this brings the main process in line.
+ * scanner. Ask the user's login shell once and add the directories it knows
+ * about. The existing PATH keeps priority, so an explicit PATH (a test fixture,
+ * a launcher's own) is never overridden by whatever the shell happens to have.
  */
 const MARKER = '__SWARM_PATH__'
 
@@ -24,7 +25,7 @@ export function readShellPath(shell = process.env.SHELL || (existsSync('/bin/zsh
 }
 
 export function mergePath(current: string | undefined, shell: string | undefined): string {
-  const entries = [...(shell ?? '').split(delimiter), ...(current ?? '').split(delimiter)].filter(Boolean)
+  const entries = [...(current ?? '').split(delimiter), ...(shell ?? '').split(delimiter)].filter(Boolean)
   return [...new Set(entries)].join(delimiter)
 }
 

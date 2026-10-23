@@ -1,6 +1,7 @@
 import {useEffect,useRef} from 'react'
 import {usePreferences,useSystemReducedMotion} from '../../lib/preferences'
 import branch from '../../assets/botanical-branch.webp'
+import {useNowPlayingColor} from '../../lib/now-playing'
 
 const bayer=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5]
 const characters=' .:+*#@'
@@ -11,7 +12,8 @@ const MAX_PIXELS=1_400_000
 /** `paused` holds the last frame while panes cover the flower, so it costs nothing unseen. */
 export default function AsciiFlower({paused=false}:{paused?:boolean}) {
   const ref=useRef<HTMLCanvasElement>(null)
-  const {reducedMotion,animationSpeed,accentColor,backgroundColor,flowerGlow,flowerPointer}=usePreferences(),systemReduced=useSystemReducedMotion()
+  const {reducedMotion,animationSpeed,accentColor,backgroundColor,flowerGlow,flowerPointer,nowPlayingGlow}=usePreferences(),systemReduced=useSystemReducedMotion()
+  const playing=useNowPlayingColor(),tint=nowPlayingGlow ? playing:undefined
   const still=reducedMotion||systemReduced||animationSpeed===0||paused
   useEffect(()=>{
     const canvas=ref.current!,ctx=canvas.getContext('2d',{alpha:false})
@@ -56,6 +58,8 @@ export default function AsciiFlower({paused=false}:{paused?:boolean}) {
       }
       const glow=document.createElement('canvas');glow.width=width;glow.height=height
       const halo=glow.getContext('2d')!;halo.filter=`blur(${cell*1.2}px)`;halo.drawImage(raster,0,0)
+      // Album art colour, when Spotify is playing: recolour the halo, keep its shape.
+      if(tint){halo.filter='none';halo.globalCompositeOperation='source-in';halo.fillStyle=tint;halo.fillRect(0,0,width,height);halo.globalCompositeOperation='source-over'}
       const spot=document.createElement('canvas');spot.width=width;spot.height=height
       const light=spot.getContext('2d')!
       paint=time=>{
@@ -93,6 +97,6 @@ export default function AsciiFlower({paused=false}:{paused?:boolean}) {
     canvas.parentElement?.addEventListener('pointermove',move);canvas.parentElement?.addEventListener('pointerleave',leave);document.addEventListener('visibilitychange',visibility)
     image.onload=rebuild;image.onerror=()=>{canvas.dataset.flowerState='fallback'};image.src=branch
     return()=>{alive=false;stop();cancelAnimationFrame(resizeFrame);observer.disconnect();canvas.parentElement?.removeEventListener('pointermove',move);canvas.parentElement?.removeEventListener('pointerleave',leave);document.removeEventListener('visibilitychange',visibility);image.onload=null;image.onerror=null}
-  },[still,animationSpeed,accentColor,backgroundColor,flowerGlow,flowerPointer])
+  },[still,animationSpeed,accentColor,backgroundColor,flowerGlow,flowerPointer,tint])
   return <canvas ref={ref} data-ascii-flower data-flower-motion={still?'still':'sway'} aria-hidden="true"/>
 }

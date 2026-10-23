@@ -12,12 +12,15 @@ import { createStaticSource } from '@astryxdesign/core/Typeahead'
 import type { WorkspaceToolsSection } from './components/WorkspaceTools'
 import {connectRuns, useRun} from './lib/automation'
 import { useStatusReport } from './lib/status-report'
+import { useSoundCues } from './lib/sound-cues'
 import CommandDeck from './components/CommandDeck'
 import SplashScreen from './components/SplashScreen'
 import LaunchIntro from './components/LaunchIntro'
 import Sidebar from './components/Sidebar'
 import SwarmActionDialog from './components/SwarmActionDialog'
-import { useSessions, isRunning, runtimeRotation, presets, type AgentPreset } from './lib/sessions'
+import { useSessions, isRunning, runtimeRotation, presets, agentStatus, type AgentPreset } from './lib/sessions'
+import Screensaver from './components/Screensaver'
+import { ATTENTION, WORKING } from '../shared/status'
 import { runtimesFor, scan } from './lib/providers'
 import { readBody, readSetting, saveSetting } from './lib/storage'
 import { WorkspaceContext, type Tone } from './lib/workspace'
@@ -77,6 +80,7 @@ export default function App() {
   const [tools, setTools] = useState<WorkspaceToolsSection | null>(null)
   const [recoveryCount, setRecoveryCount] = useState(0)
   const [panelCount, setPanelCount] = useState(0)
+  const [screensaver, setScreensaver] = useState(false)
   useEffect(() => {
     if (splash) return
     let active = true
@@ -91,6 +95,23 @@ export default function App() {
   const live = agents.filter(isRunning)
   const run = useRun()
   useStatusReport(agents, run, prefs.notifications, prefs.menuBar)
+  useSoundCues(agents, run, prefs.soundCues)
+  // Screensaver after the chosen idle time; any input resets the clock.
+  const lastInput = useRef(Date.now())
+  useEffect(() => {
+    const touch = () => { lastInput.current = Date.now() }
+    for (const type of ['keydown', 'pointerdown', 'pointermove', 'wheel']) window.addEventListener(type, touch, true)
+    return () => { for (const type of ['keydown', 'pointerdown', 'pointermove', 'wheel']) window.removeEventListener(type, touch, true) }
+  }, [])
+  useEffect(() => {
+    if (!prefs.screensaverMinutes) return
+    const timer = setInterval(() => { if (Date.now() - lastInput.current >= prefs.screensaverMinutes * 60_000) setScreensaver(true) }, 15_000)
+    return () => clearInterval(timer)
+  }, [prefs.screensaverMinutes])
+  const statuses = agents.map(agent => agentStatus(agent, run).label)
+  const working = statuses.filter(label => (WORKING as readonly string[]).includes(label)).length
+  const waiting = statuses.filter(label => (ATTENTION as readonly string[]).includes(label)).length
+  const wake = useCallback(() => { lastInput.current = Date.now(); setScreensaver(false) }, [])
   // The menu bar and notifications act on the workspace through these commands.
   useEffect(() => window.swarm?.app.onTrayCommand(command => {
     if (command.kind === 'reveal') { dismissSplash(); dock.current?.reveal(command.panel) }
@@ -362,11 +383,13 @@ export default function App() {
     {id:'task',label:'Write or steer a task',run:() => window.dispatchEvent(new Event('swarm:mission-focus')),group:'Workspace'},
     {id:'local-shell',label:'Add local shell',run:() => dock.current?.addAgent('zsh'),group:'Agents'},
     {id:'launchpad',label:'Open agent and macOS app launcher',run:() => launchpad(),group:'Agents & apps'},
+    {id:'screensaver',label:'Start screensaver',run:() => setScreensaver(true),group:'View'},
+    {id:'snapshot',label:'Save workspace snapshot…',run:() => void window.swarm?.app.snapshot().then(path => { if (path) notify(`Snapshot saved to ${path}`) }).catch(error => notify(String(error),'error')),group:'View'},
     {id:'project',label:'Open or create project',run:setup,group:'Workspace'},
     {id:'navigation',label:rail ? 'Collapse navigation':'Expand navigation',run:() => setRail(!rail),group:'View'},
     {id:'focus',label:focusMode ? 'Leave focus mode':'Enter focus mode',run:() => setFocusMode(!focusMode),group:'View'},
     {id:'layout-grid',label:'Arrange panes in a 2 × 2 grid',run:() => guarded(() => dock.current?.grid(2,2)),group:'Layouts'},
-    ...(['Resources','Recovery','Changes','Connections'] as WorkspaceToolsSection[]).map(section => ({id:`tools:${section}`,label:`${section === 'Connections' ? 'Provider diagnostics':section === 'Changes' ? 'Review agent changes':section === 'Recovery' ? 'Recover interrupted runs':'Resource usage and run limits'}`,run:() => setTools(section),group:'Workspace tools'})),
+    ...(['Resources','Stats','Recovery','Changes','Connections'] as WorkspaceToolsSection[]).map(section => ({id:`tools:${section}`,label:`${section === 'Connections' ? 'Provider diagnostics':section === 'Changes' ? 'Review agent changes':section === 'Recovery' ? 'Recover interrupted runs':section === 'Stats' ? 'Swarm stats':'Resource usage and run limits'}`,run:() => setTools(section),group:'Workspace tools'})),
     ...['Interface','Appearance','Connections','Terminal','Keyboard shortcuts','Layout Defaults'].map(section => ({id:`settings:${section}`,label:`Settings: ${section}`,run:() => {setSettingsSection(section);setSettings(true)},group:'Settings'})),
     ...agents.map(agent => ({id:`agent:${agent.id}`,label:`Jump to agent ${agent.number}: ${agent.name || agent.preset}`,run:() => {if (!dock.current?.reveal(agent.panel)) notify('This agent pane is no longer available.','error')},group:'Open agents'})),
     ...savedNames.map(name => ({id:`layout:${name}`,label:`Load layout: ${name}`,run:() => guarded(() => dock.current?.load(name)),group:'Saved layouts'}))
@@ -428,6 +451,7 @@ export default function App() {
       {label:closeRequest.quit ? 'Quit · keep agents' : 'Close · keep agents',onSelect:()=>{void finishClose(true,false)}},
       {label:closeRequest.quit ? 'Remove agents & quit' : 'Remove agents & close',destructive:true,onSelect:()=>{void finishClose(true,true)}}
     ]} onCancel={()=>{setCloseRequest(null);void window.swarm?.window.completeClose(false)}} />}
+    {screensaver && <Screensaver summary={agents.length ? `${working} of ${agents.length} agents working${waiting ? ` · ${waiting} waiting on you` : ''}` : 'No agents running'} onWake={wake} />}
     <ButtonParticles />
     <LaunchIntro />
   </WorkspaceContext.Provider></Theme>

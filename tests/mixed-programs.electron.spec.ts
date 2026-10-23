@@ -15,7 +15,7 @@ test('ZCode, Freebuff and two shells work together with sharp live capture and p
     const apps=await page.evaluate(()=>window.swarm!.apps.list())
     const programs=['zcode','freebuff'].map(name=>apps.find(app=>app.name.toLowerCase()===name && app.installed))
     expect(programs.every(Boolean),'ZCode and Freebuff are installed').toBe(true)
-    const setup=page.getByRole('dialog',{name:"Sarin's Swarm setup"})
+    const setup=page.getByRole('dialog',{name:'Launch Workspace'})
     await setup.getByRole('textbox',{name:'Project directory',exact:true}).fill(home)
     await setup.getByRole('button',{name:'Continue',exact:true}).click()
     await setup.getByRole('button',{name:'Continue',exact:true}).click()

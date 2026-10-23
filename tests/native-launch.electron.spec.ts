@@ -24,7 +24,7 @@ test('app launch creates a live pane, chooses among windows, and cancels a late 
       ipcMain.handle('native:windows',()=>state.windows)
       ipcMain.handle('native:prepare',(_event,id)=>{state.prepared.push(id);throw new Error('Fixture stream offline')})
     })
-    await page.getByRole('button',{name:'Set up later'}).click()
+    await page.getByRole('button',{name:'Skip to Workspace'}).click()
     async function launch() {
       await page.keyboard.press('Meta+Shift+k')
       await page.getByRole('button',{name:/Pane Fixture/}).click()
@@ -90,7 +90,7 @@ test('native input follows the clicked pane and ignores inactive hover, wheel, a
         return stream
       }
     })
-    await page.getByRole('button',{name:'Set up later'}).click()
+    await page.getByRole('button',{name:'Skip to Workspace'}).click()
     for(const name of ['First Fixture','Second Fixture']) {
       await page.keyboard.press('Meta+Shift+k')
       await page.getByRole('button',{name:new RegExp(name)}).click()

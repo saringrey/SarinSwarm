@@ -34,9 +34,9 @@ test('minimal workspace keeps agent navigation and task controls accessible', as
     await expect(page.getByText('SWARM COMMAND CENTER', { exact: true })).toHaveCount(0)
     const composer = page.getByRole('textbox', { name: 'Task instructions' })
     await expect(composer).toBeVisible()
-    await expect(composer).toHaveAttribute('placeholder', 'Describe the outcome, constraints, and what good looks like…')
+    await expect(composer).toHaveAttribute('placeholder', 'Describe the task. Add constraints or @mention an agent…')
 
-    const navigation = page.locator('[aria-label="Navigation"]')
+    const navigation = page.locator('[aria-label="Agents"]')
     await expect(navigation).toBeVisible()
     await page.getByRole('button', { name: 'Toggle navigation' }).click()
     await expect(navigation).toBeHidden()

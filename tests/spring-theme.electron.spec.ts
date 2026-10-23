@@ -26,7 +26,10 @@ test('spring surfaces, hover light and both motion preferences work across dialo
     })
     expect(glass.background).toContain('linear-gradient')
     expect(glass.blur).toContain('blur')
-    expect(glass.alpha).toContain('0.28')
+    // The launcher glass adapts its opacity to the photo behind it.
+    const alpha = Number(glass.alpha.match(/(?:\/|,)\s*([\d.]+)\)$/)?.[1])
+    expect(alpha).toBeGreaterThanOrEqual(.16)
+    expect(alpha).toBeLessThanOrEqual(.42)
     const systemReduced = await app.evaluate(({BrowserWindow,systemPreferences}) => {
       const target = BrowserWindow.getAllWindows()[0]
       const original = target.setBounds.bind(target)
@@ -53,9 +56,10 @@ test('spring surfaces, hover light and both motion preferences work across dialo
     await expect.poll(() => app.evaluate(() => (globalThis as typeof globalThis & {presentationAnimations:boolean[]}).presentationAnimations.at(-1))).toBe(!systemReduced)
     const expectedWidth = await app.evaluate(({screen}) => Math.min(1480, screen.getPrimaryDisplay().workArea.width))
     await expect.poll(() => app.evaluate(({BrowserWindow}) => BrowserWindow.getAllWindows()[0].getBounds().width)).toBe(expectedWidth)
-    const photo = page.locator('[data-spring-photo="composer"]')
+    // The valley photo lives in the sidebar's brand header; the composer stays plain.
+    const photo = page.locator('[data-spring-photo="brand"]')
     await expect(photo).toBeVisible()
-    expect(await photo.evaluate(node => getComputedStyle(node).backgroundImage)).toContain('splash-valley')
+    expect(await photo.evaluate(node => getComputedStyle(node).backgroundImage)).toContain('forest-valley')
     expect(await photo.evaluate(node => getComputedStyle(node, '::after').animationName)).toBe('spring-light')
     const before = await photo.evaluate(node => getComputedStyle(node, '::after').transform)
     await expect.poll(() => photo.evaluate(node => getComputedStyle(node, '::after').transform)).not.toBe(before)
@@ -74,13 +78,15 @@ test('spring surfaces, hover light and both motion preferences work across dialo
     await settings.getByLabel('Panels & menus', {exact:true}).fill('#294235')
     const customSurface = await settings.evaluate(node => getComputedStyle(node).backgroundColor)
     expect(customSurface).not.toBe(settingsColor)
+    // The primary action is tinted from the accent, so a new accent visibly recolours it.
+    const submitBefore = await page.locator('[data-mission-submit]').evaluate(node => getComputedStyle(node).backgroundColor)
     await settings.getByLabel('Accent & focus', {exact:true}).fill('#35aaff')
-    await expect(page.locator('[data-mission-submit]')).toHaveCSS('background-color', 'rgb(53, 170, 255)')
+    await expect.poll(() => page.locator('[data-mission-submit]').evaluate(node => getComputedStyle(node).backgroundColor)).not.toBe(submitBefore)
     await settings.getByRole('button', {name:'Accessibility', exact:true}).click()
     await settings.getByRole('switch', {name:'Reduced motion', exact:true}).click()
     await settings.getByRole('button', {name:'Close settings', exact:true}).click()
     await expect.poll(() => photo.evaluate(node => getComputedStyle(node, '::after').animationName)).toBe('none')
-    await expect(settingsButton).toHaveCSS('transition-duration', '0s, 0s, 0s')
+    await expect(settingsButton).toHaveCSS('transition-duration', /^0s(, 0s)*$/)
     await page.reload()
     await expect(panel).not.toHaveCSS('background-color', surfaceColor)
     await expect(panel).toHaveCSS('animation-name', 'none')

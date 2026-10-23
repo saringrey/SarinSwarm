@@ -8,6 +8,7 @@ import {readSetting,saveSetting} from '../lib/storage'
 import {setPreferences,usePreferences} from '../lib/preferences'
 import {useWorkspace} from '../lib/workspace'
 import type {SpotifyState} from '../../shared/bridge'
+import {setNowPlayingColor} from '../lib/now-playing'
 const clock=(seconds:number)=>`${Math.floor(seconds/60).toString().padStart(2,'0')}:${Math.floor(seconds%60).toString().padStart(2,'0')}`
 export default function SidebarTools() {
   const {directory,notify}=useWorkspace(),prefs=usePreferences()
@@ -34,7 +35,7 @@ function SpotifyWidget() {
   async function refresh(action:'status'|'toggle'|'previous'|'next'|'open'='status'):Promise<void> {
     if(pending.current || !window.swarm) return
     pending.current=true;setBusy(true)
-    try {const next=await window.swarm.spotify.control(action);failures.current=0;if(alive.current) {setTrack(next);setError('')}}
+    try {const next=await window.swarm.spotify.control(action);failures.current=0;setNowPlayingColor(next.state==='playing' ? next.color:undefined);if(alive.current) {setTrack(next);setError('')}}
     catch(failure) {
       if(!alive.current) return
       const message=String(failure).replace(/^Error: /,'')
@@ -47,7 +48,7 @@ function SpotifyWidget() {
     }
     finally {pending.current=false;if(alive.current) setBusy(false)}
   }
-  useEffect(()=>{alive.current=true;if(!prefs.spotifyConnected) return()=>{alive.current=false};void refresh();const poll=setInterval(()=>{if(document.visibilityState==='visible') void refresh()},3000);return()=>{alive.current=false;clearInterval(poll)}},[prefs.spotifyConnected])
+  useEffect(()=>{alive.current=true;if(!prefs.spotifyConnected) {setNowPlayingColor(undefined);return()=>{alive.current=false}};void refresh();const poll=setInterval(()=>{if(document.visibilityState==='visible') void refresh()},3000);return()=>{alive.current=false;clearInterval(poll)}},[prefs.spotifyConnected])
   return <VStack paddingBlock={2} style={{borderTop:'var(--border-width) solid var(--color-border)'}}><Collapsible defaultIsOpen={prefs.spotifyConnected} trigger={<HStack gap={2}><Music2 style={{width:'var(--spacing-4)',height:'var(--spacing-4)'}}/><Text weight="medium">Now playing</Text><StatusDot variant={track?.state==='playing' ? 'success':'neutral'} label={track?.state ?? 'Disconnected'}/></HStack>}><VStack gap={2} paddingBlockStart={2}>
     {!prefs.spotifyConnected ? <><Text type="supporting" color="secondary">Spotify desktop · Playback stays on your Mac.</Text><Button size="sm" variant="ghost" label="Connect Spotify" isDisabled={!window.swarm || busy} onClick={()=>{try {setPreferences({spotifyConnected:true})} catch(error) {notify(String(error),'error')}}}/></>:track?.state==='offline' ? <><Text type="supporting" color="secondary">Spotify is closed.</Text><Button label="Open Spotify" size="sm" variant="ghost" onClick={()=>void refresh('open')} isDisabled={busy}/></>:<>
       <Text weight="medium" style={{overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{track?.title || 'No track playing'}</Text><Text type="supporting" color="secondary" style={{overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{track?.artist || 'Choose music in Spotify'}</Text>

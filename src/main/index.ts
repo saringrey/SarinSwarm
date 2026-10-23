@@ -15,7 +15,7 @@ import { listModels } from './models'
 import {spotify} from './spotify'
 import { ChangeReview } from './change-review'
 import { diagnoseProviders, testProviderConnection } from './provider-diagnostics'
-import { realpath } from 'node:fs/promises'
+import { realpath, writeFile } from 'node:fs/promises'
 import { WorkspaceMutations, overlappingProjects } from './workspace-mutations'
 import { diagnosticSelection, connectionEnvironment } from './diagnostic-selection'
 import { sampleResources } from './resource-sample'
@@ -89,6 +89,16 @@ function installIPC(): void {
   })
   // Goes through the normal quit flow, so running agents still get the keep/remove choice.
   ipcMain.on('app:relaunch', event => { trusted(event); app.relaunch(); app.quit() })
+  // Saves what the window shows right now — layout, panes and statuses — as a PNG you choose where to put.
+  ipcMain.handle('app:snapshot', async event => {
+    const target = trusted(event)
+    const image = await target.webContents.capturePage()
+    const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')
+    const result = await dialog.showSaveDialog(target, { title: 'Save workspace snapshot', defaultPath: join(app.getPath('pictures'), `Sarin's Swarm ${stamp}.png`), filters: [{ name: 'PNG image', extensions: ['png'] }] })
+    if (result.canceled || !result.filePath) return null
+    await writeFile(result.filePath, image.toPNG())
+    return result.filePath
+  })
   ipcMain.on('app:status', (event, report) => { trusted(event); if (validStatusReport(report)) statusSurface.update(report) })
   ipcMain.handle('git:worktree', (event, request) => {
     trusted(event)

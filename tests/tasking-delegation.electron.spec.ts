@@ -63,7 +63,7 @@ else throw Error('Unexpected fixture invocation');
     await page.reload()
     const composer=page.getByRole('region',{name:'Task composer'})
     await expect(composer.getByRole('button',{name:'Configure orchestrator',exact:true})).toBeVisible()
-    await expect(composer.getByText('2 of 2 agents',{exact:true})).toBeVisible()
+    await expect(composer.getByRole('button',{name:'All agents',exact:true})).toHaveAttribute('aria-pressed','true')
     const brief='Create alpha and beta acceptance artifacts for grey@example.com using @astryxdesign/core.\n  preserve this indentation'
     await composer.getByRole('textbox',{name:'Task instructions'}).fill(brief)
     await expect(composer.getByRole('button',{name:'Run task',exact:true})).toBeEnabled()
