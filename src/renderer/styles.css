@@ -11153,3 +11153,17 @@ button[aria-haspopup="dialog"]:hover:not(:disabled) {
 [data-usage-share] { height: 6px; border-radius: var(--radius-full); background: color-mix(in srgb, var(--color-text-primary) 10%, transparent); overflow: hidden; }
 [data-usage-share] > span { display: block; height: 100%; border-radius: inherit; background: var(--color-accent); transition: width var(--duration-slow) ease; }
 @media (max-width: 900px) { [data-right-sidebar][data-open="true"] { position: absolute; inset-block: 0; inset-inline-end: 0; z-index: 5; } }
+
+/* Condensed launcher: one field, one row of choices, two short buttons. */
+[data-splash-count] { flex: 0 0 128px; min-width: 0; }
+:root [data-launch-screen] [data-setup-surface] [data-splash-count] [data-splash-segment] { width: 100%; }
+:root [data-launch-screen] [data-setup-surface] [data-splash-footer] { gap: var(--spacing-2); padding-block-start: var(--spacing-2); }
+:root [data-launch-screen] [data-setup-surface] [data-splash-footer] .astryx-button {
+  width: auto !important;
+  flex: 0 0 auto;
+  min-height: 28px !important;
+  padding-inline: var(--spacing-4) !important;
+}
+:root [data-launch-screen] [data-setup-surface] [data-splash-footer] .astryx-button[data-variant="primary"],
+:root [data-launch-screen] [data-setup-surface] [data-splash-footer] .astryx-button[data-metal-variant="primary"] { padding-inline: var(--spacing-5) !important; }
+:root [data-launch-screen] [data-setup-surface] [data-splash-recent] .astryx-button { min-height: 24px !important; padding-inline: var(--spacing-3) !important; }

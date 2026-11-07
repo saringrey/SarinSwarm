@@ -8,7 +8,7 @@ const LINE = 62
 /** Share of the window height, at each edge, over which the lettering decays. */
 const DECAY_ZONE = .11
 /** How often the corrupted glyphs reshuffle, in ms. */
-const FLICKER_MS = 220
+const FLICKER_MS = 600
 
 // Stable per-letter noise so still mode decays the same way every time.
 const hash = (row: number, column: number) => {

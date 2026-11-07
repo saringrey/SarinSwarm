@@ -273,16 +273,6 @@ export default function SplashScreen({
                   </HStack>
                 )}
 
-                <Segments
-                  label="Project source"
-                  options={[{ value: 'open', label: 'Open Existing' }, { value: 'create', label: 'Create New' }]}
-                  value={mode}
-                  onChange={next => {
-                    setMode(next)
-                    if (next === 'create') setPath('')
-                  }}
-                />
-
                 <HStack data-splash-row gap={1.5} vAlign="center">
                   <TextInput
                     label="Project directory"
@@ -306,17 +296,14 @@ export default function SplashScreen({
                 )}
 
                 <HStack data-splash-row gap={2} vAlign="center">
-                  <Text data-splash-label>AGENTS</Text>
-                  <Segments
-                    label="Agent count"
-                    options={SWARM_PRESETS.map(preset => ({ value: preset.count, label: String(preset.count), name: preset.label }))}
-                    value={count}
-                    onChange={setCount}
-                  />
-                </HStack>
-
-                <HStack data-splash-row gap={2} vAlign="center">
-                  <Text data-splash-label>RUNTIME</Text>
+                  <div data-splash-count>
+                    <Segments
+                      label="Agent count"
+                      options={SWARM_PRESETS.map(preset => ({ value: preset.count, label: String(preset.count), name: preset.label }))}
+                      value={count}
+                      onChange={setCount}
+                    />
+                  </div>
                   <VStack style={{ flex: 1, minWidth: 0 }}>
                     <Selector
                       label="Primary Agent Runtime"
@@ -329,7 +316,7 @@ export default function SplashScreen({
                   </VStack>
                   <IconButton
                     data-splash-customize
-                    label="Customize agents"
+                    label="More options"
                     icon={<SlidersHorizontal />}
                     variant="ghost"
                     aria-expanded={showAdvanced}
@@ -340,34 +327,46 @@ export default function SplashScreen({
                 </HStack>
 
                 {showAdvanced && (
-                  <SplashAgentSetup
-                    id="splash-agent-setup"
-                    agents={agents}
-                    count={count}
-                    harness={harness}
-                    command={command}
-                    choices={harnessChoices}
-                    appearance={appearance}
-                    onAgent={updateAgent}
-                    onCommand={val => {
-                      setCommand(val)
-                      setPreferences({ defaultCommand: val })
-                      setAgents(prev => prev.map(a => (a.preset === 'custom' ? { ...a, custom: val } : a)))
-                    }}
-                    onLook={updateAppearance}
-                  onIsolated={isolated => setAgents(prev => prev.map(agent => ({ ...agent, isolated })))}
-                  />
+                  <VStack id="splash-agent-setup" gap={2}>
+                    <HStack data-splash-row gap={2} vAlign="center">
+                      <Text data-splash-label>PROJECT</Text>
+                      <Segments
+                        label="Project source"
+                        options={[{ value: 'open', label: 'Existing' }, { value: 'create', label: 'New' }]}
+                        value={mode}
+                        onChange={next => {
+                          setMode(next)
+                          if (next === 'create') setPath('')
+                        }}
+                      />
+                    </HStack>
+                    <SplashAgentSetup
+                      id="splash-agent-options"
+                      agents={agents}
+                      count={count}
+                      harness={harness}
+                      command={command}
+                      choices={harnessChoices}
+                      appearance={appearance}
+                      onAgent={updateAgent}
+                      onCommand={val => {
+                        setCommand(val)
+                        setPreferences({ defaultCommand: val })
+                        setAgents(prev => prev.map(a => (a.preset === 'custom' ? { ...a, custom: val } : a)))
+                      }}
+                      onLook={updateAppearance}
+                      onIsolated={isolated => setAgents(prev => prev.map(agent => ({ ...agent, isolated })))}
+                    />
+                    <SplashTemplates templates={templates} onApply={applyTemplate} onDelete={templateName => setTemplates(deleteTemplate(templateName))} onSave={saveCurrentTemplate} />
+                    <SplashDetected state={providerScan} busy={providerScan.busy} rescan={providerScan.rescan} runtime={harness} onRuntime={chooseHarness} />
+                  </VStack>
                 )}
-
-                <SplashTemplates templates={templates} onApply={applyTemplate} onDelete={templateName => setTemplates(deleteTemplate(templateName))} onSave={saveCurrentTemplate} />
-
-              <SplashDetected state={providerScan} busy={providerScan.busy} rescan={providerScan.rescan} runtime={harness} onRuntime={chooseHarness} />
 
                 {problem && <Text role="alert" data-splash-problem>{problem}</Text>}
 
-                <HStack data-splash-footer hAlign="between" vAlign="center">
-                  <Button label="Skip to Workspace" variant="ghost" size="sm" isDisabled={busy} onClick={onSkip} />
-                  <Button label="Start agents" variant="primary" icon={<ArrowRight />} isLoading={busy} onClick={() => void launch()} />
+                <HStack data-splash-footer hAlign="end" vAlign="center">
+                  <Button label="Skip" variant="ghost" size="sm" isDisabled={busy} onClick={onSkip} />
+                  <Button label="Start" variant="primary" size="sm" icon={<ArrowRight />} isLoading={busy} onClick={() => void launch()} />
                 </HStack>
               </VStack>
             </BorderBeam>
