@@ -80,11 +80,12 @@ export interface SwarmBridge {
   skills: { list(cwd?: string): Promise<SkillRecord[]>; add(): Promise<SkillRecord | null> }
   runtime: { snapshot(): Promise<RuntimeSnapshot>; setLimits(limits: RuntimeLimits): Promise<RuntimeSnapshot> }
   changes: { capture(runId: string): Promise<ChangeReviewReport>; apply(request: ReviewAction): Promise<ChangeReviewReport> }
-  runs: { recovery(): Promise<RunRecovery[]>; recover(id:string,taskIds:string[],replacements?:RunTarget[]):Promise<string>; discardRecovery(id:string):Promise<void>; current(): Promise<SwarmRun | null>; history(): Promise<SwarmRun[]>; start(request: RunRequest): Promise<string>; steer(id: string, prompt: string): Promise<void>; pause(id: string, taskId?: string): Promise<void>; resume(id: string, taskId?: string): Promise<void>; retry(id: string, taskId: string): Promise<void>; reassign(id: string, taskId: string, targetId: string): Promise<void>; approve(id: string): Promise<void>; cancel(id: string): Promise<void>; onChange(callback: (run: SwarmRun) => void): () => void }
+  runs: { recovery(): Promise<RunRecovery[]>; recover(id:string,taskIds:string[],replacements?:RunTarget[]):Promise<string>; discardRecovery(id:string):Promise<void>; current(): Promise<SwarmRun | null>; history(page?: { limit?: number; offset?: number }): Promise<SwarmRun[]>; get(id: string): Promise<SwarmRun | null>; start(request: RunRequest): Promise<string>; steer(id: string, prompt: string): Promise<void>; pause(id: string, taskId?: string): Promise<void>; resume(id: string, taskId?: string): Promise<void>; retry(id: string, taskId: string): Promise<void>; reassign(id: string, taskId: string, targetId: string): Promise<void>; approve(id: string): Promise<void>; cancel(id: string): Promise<void>; onChange(callback: (run: SwarmRun) => void): () => void }
   providers: {
     diagnostics(selection?: DiagnosticSelection): Promise<ProviderDiagnostic[]>
     testConnection(request: ConnectionRequest): Promise<ConnectionResult>
-    scan(): Promise<ProviderScan>
+    /** Cached until something it reads changes; `force` rescans now. */
+    scan(force?: boolean): Promise<ProviderScan>
     add(request: { name: string; baseUrl: string; apiKey: string; env: string }): Promise<ProviderRecord>
     remove(request: { id: string }): Promise<void>
     /** Variable names the add form offers, so a key lands where CLIs look. */
@@ -98,5 +99,36 @@ export interface SwarmBridge {
     remove(request: { id: string }): Promise<void>
   }
   window: { minimize(): void; maximize(): void; close(): void; quit(): void; onCloseRequest(callback: (request: { quit: boolean }) => void): () => void; completeClose(shouldClose: boolean): Promise<void>; present(mode: 'launch' | 'workspace', animate?: boolean): Promise<void> }
+  /** Resource monitoring types for agent health */
+  resource: {
+    subscribe(): Promise<{ success: boolean }>
+    unsubscribe(): Promise<{ success: boolean }>
+    getMetrics(panelId: string): Promise<ResourceMetrics | undefined>
+  }
 }
+
+/** Resource metrics for a single agent/PTY process */
+export interface ResourceMetrics {
+  cpu: number // percentage 0-100
+  memory: number // MB
+  uptime: number // seconds
+  network?: { rx: number; tx: number } // bytes, optional
+}
+
+/** A snapshot of resource metrics for an agent at a point in time */
+export interface AgentResourceSnapshot {
+  panelId: string
+  agentIndex: number
+  metrics: ResourceMetrics
+  timestamp: number
+}
+
+/** Thresholds for resource-based alerts */
+export interface ResourceThresholds {
+  cpuWarning: number // default 80
+  cpuCritical: number // default 95
+  memoryWarning: number // default 1024 MB
+  memoryCritical: number // default 2048 MB
+}
+
 declare global { interface Window { swarm?: SwarmBridge } }

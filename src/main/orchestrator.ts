@@ -8,6 +8,7 @@ import { AUTOMATED_HARNESSES, WORKER_ROLES, ROLE_GUIDANCE, isReadOnlyRole, parse
 import { RunRecoveryStore, type RunRecovery } from './run-recovery'
 import { RuntimeControls, validateRuntimeLimits, type RuntimeLimits, type RuntimeResourceSample, type RuntimeSnapshot, type RuntimeUsageReport } from './runtime-controls'
 import { COORDINATORS } from '../shared/orchestrator-options'
+import { claudeMessage } from './orchestrator/claude-output'
 
 export { AUTOMATED_HARNESSES, RUN_ROLES, WORKER_ROLES, ROLE_GUIDANCE, parsePlan, taskResult, resourcePath, conflicts, isWorkerRole, isReadOnlyRole } from './orchestrator/task-graph'
 
@@ -15,7 +16,7 @@ export function runnerArguments(harness: string, prompt: string, readOnly = fals
   if (readOnly && !COORDINATORS.some(command => command === harness)) throw Object.assign(new Error(`${harness} does not support read-only assignments.`),{retryable:false})
   const modelArgs = model ? ['--model',model] : []
   if (harness === 'codex') return { command: 'codex', args: ['exec','--skip-git-repo-check','--color','never','--sandbox',readOnly ? 'read-only' : 'workspace-write',...modelArgs,...(image ? ['--image',image] : []),prompt] }
-  if (harness === 'claude') return { command:'claude', args:['--print','--permission-mode',readOnly ? 'plan' : 'acceptEdits',...modelArgs,prompt] }
+  if (harness === 'claude') return { command:'claude', args:['--print','--output-format','stream-json','--verbose','--permission-prompts','none','--permission-mode',readOnly ? 'plan' : 'acceptEdits',...modelArgs,prompt] }
   if (harness === 'gemini' || harness === 'qwen') return { command:harness, args:['--prompt',prompt,'--approval-mode',readOnly ? 'plan' : harness === 'gemini' ? 'auto_edit' : 'auto-edit',...modelArgs] }
   if (harness === 'opencode') return { command:harness, args:['run',...(readOnly ? ['--agent','plan'] : []),...modelArgs,...(image ? ['--file',image] : []),prompt] }
   if (harness === 'crush') return { command:harness, args:['run','--quiet',...modelArgs,prompt] }
@@ -163,7 +164,10 @@ export class Orchestrator {
     })
     return this.persistence
   }
-  async history(): Promise<SwarmRun[]> {
+  /** Parsed run files keyed by name, reused while the file's modification time is unchanged. */
+  private parsedRuns = new Map<string,{time:number;run:SwarmRun}>()
+  /** Newest first. `limit`/`offset` page the result; unchanged files are not re-read. */
+  async history(page: { limit?: number; offset?: number } = {}): Promise<SwarmRun[]> {
     await this.persistence
     const directory = join(this.services.userData,'runs')
     let names: string[]
@@ -175,7 +179,9 @@ export class Orchestrator {
     const runs: SwarmRun[] = []
     for (const report of reports.sort((a,b) => b.time-a.time).slice(0,100)) {
       try {
-        const run = JSON.parse(await readFile(join(directory,report.name),'utf8')) as SwarmRun
+        const cached = this.parsedRuns.get(report.name)
+        const run = cached && cached.time === report.time ? structuredClone(cached.run) : JSON.parse(await readFile(join(directory,report.name),'utf8')) as SwarmRun
+        if (!cached || cached.time !== report.time) this.parsedRuns.set(report.name,{time:report.time,run:structuredClone(run)})
         if (!run || run.id+'.json' !== report.name || !Number.isFinite(run.startedAt) || typeof run.prompt !== 'string' || typeof run.summary !== 'string' || !Array.isArray(run.tasks) || !Array.isArray(run.targets) || ![...ACTIVE_RUN_STATES,'completed','failed','cancelled'].includes(run.status)) continue
         if (run.id !== this.run?.id && ACTIVE_RUN_STATES.includes(run.status)) {
           await this.recoveryStore.remember(run)
@@ -195,7 +201,8 @@ export class Orchestrator {
       } catch { }
     }
     if (this.run) { const previous = runs.findIndex(run => run.id === this.run!.id); if (previous >= 0) runs.splice(previous,1); runs.push(structuredClone(this.run)) }
-    return runs.sort((a,b) => b.startedAt-a.startedAt).slice(0,100)
+    const offset = Math.max(0, Math.floor(page.offset ?? 0)), limit = Math.min(100, Math.max(1, Math.floor(page.limit ?? 100)))
+    return runs.sort((a,b) => b.startedAt-a.startedAt).slice(0,100).slice(offset, offset+limit)
   }
   private available(id: string): SwarmRun {
     if (!this.run || this.run.id !== id) throw new Error('Run is unavailable.')
@@ -381,6 +388,7 @@ export class Orchestrator {
       const child = spawn(binary,invocation.args,{ cwd:request.cwd, env, detached:process.platform !== 'win32', stdio:['ignore','pipe','pipe'] })
       this.children.set(child,taskId)
       void this.persist(this.run!)
+      output(`Starting ${target.harness} ${readOnly ? 'inspection' : 'assignment'}…\n`)
       let stdout = '', stderr = '', ended = false
       const pending = {stdout:'',stderr:''}
       const consume = (stream:'stdout'|'stderr',chunk = '',flush = false) => {
@@ -391,6 +399,24 @@ export class Orchestrator {
         if (text) output(text)
       }
       let stopError: Error | undefined
+      let claudeFailure: Error | undefined, claudeRateLimited = false, claudeUsedTools = false
+      let claudeBuffer = '', claudeResult: string | undefined
+      const readClaude = (chunk: string, flush = false) => {
+        try {
+          claudeBuffer += chunk
+          if (claudeBuffer.length > 1024 * 1024) throw new Error('Claude stream message exceeded the size limit.')
+          const lines = claudeBuffer.split('\n'); claudeBuffer = flush ? '' : lines.pop()!
+          for (const line of lines) {
+            if (!line.trim()) continue
+            const message = claudeMessage(line)
+            if (message.rateLimited !== undefined) claudeRateLimited = message.rateLimited
+            claudeUsedTools ||= message.usedTools === true
+            if (message.output) consume('stdout', message.output)
+            if (message.result !== undefined) claudeResult = redact(message.result)
+            if (message.error) stopError = claudeFailure = Object.assign(new Error(redact(message.error)), { retryable: false })
+          }
+        } catch { stopError = Object.assign(new Error('Claude returned malformed or oversized stream output. Check its CLI installation.'), { retryable: false }); this.kill(child) }
+      }
       const stop = () => { stopError = new Error('Run cancelled'); this.kill(child) }
       const clock = {remaining:request.timeoutMinutes*60000,startedAt:Date.now(),timer:undefined as ReturnType<typeof setTimeout> | undefined,expire:() => { stopError = Object.assign(new Error('Agent timed out. Inspect its account or permission settings.'),{retryable:readOnly}); this.kill(child) }}
       clock.timer = setTimeout(clock.expire,clock.remaining); this.clocks.set(child,clock)
@@ -399,17 +425,19 @@ export class Orchestrator {
         consume('stdout','',true); consume('stderr','',true)
         clearTimeout(clock.timer); this.clocks.delete(child); signal.removeEventListener('abort',stop); this.children.delete(child)
         void this.persist(this.run!)
-        error ? reject(error) : resolve(stdout.trim())
+        error ? reject(error) : resolve(claudeResult ?? stdout.trim())
       }
       signal.addEventListener('abort',stop,{ once:true })
       child.stdout.setEncoding('utf8'); child.stderr.setEncoding('utf8')
-      child.stdout.on('data',chunk => consume('stdout',String(chunk)))
+      child.stdout.on('data',chunk => target.harness === 'claude' ? readClaude(String(chunk)) : consume('stdout',String(chunk)))
       child.stderr.on('data',chunk => consume('stderr',String(chunk)))
       child.on('error',error => finish(error))
       child.on('close',code => {
+        if (target.harness === 'claude') readClaude('',true)
+        if (stopError && stopError === claudeFailure && claudeRateLimited && !claudeUsedTools) Object.assign(stopError,{unavailable:true})
         consume('stderr','',true)
-        const diagnostic = stderr.split('\n').filter(line => /^(ERROR:|Error:)/i.test(line)).join('\n') || stderr
-        finish(stopError ?? (code === 0 ? undefined : Object.assign(new Error(`Agent exited ${code}: ${diagnostic.slice(-2000)}`),{retryable:readOnly})))
+        const diagnostic = stderr.split('\n').filter(line => /^(ERROR:|Error:)/i.test(line)).join('\n') || stderr || stdout
+        finish(stopError ?? (code !== 0 ? Object.assign(new Error(`Agent exited ${code}: ${diagnostic.slice(-2000)}`),{retryable:readOnly}) : target.harness === 'claude' && claudeResult === undefined ? new Error('Claude exited without a final result. Inspect its CLI connection and permissions.') : undefined))
       })
     })
   }
@@ -477,7 +505,7 @@ export class Orchestrator {
             break
           } catch (error) {
             if (attempt >= request.retries) throw error
-            correction = `\nYour previous plan was rejected: ${String(error)}. Return a corrected JSON plan using only the available target IDs, supported roles, valid dependencies and project-relative resources.`
+            correction = `\nYour previous plan was rejected: ${String(error)}. Return a corrected JSON plan using only the available target IDs, supported roles, valid dependencies and project-relative resources.\nRejected plan:\n${plan.slice(-24000)}`
             run.summary = ''; this.event('retry',correction.trim()); this.emit(true)
           }
         }
@@ -521,8 +549,15 @@ export class Orchestrator {
           task.status = 'completed'; task.error = undefined
         }).catch(error => {
           task.error = String(error)
+          const replacement = !signal.aborted && target.windowId === undefined && error?.unavailable === true && task.attempts < (this.retryLimits.get(task.id) ?? 1)
+            ? request.targets.find(candidate => candidate.windowId === undefined && candidate.harness !== target.harness && !task.attemptsHistory?.some(previous => previous.targetId === candidate.id) && (!readOnly || COORDINATORS.some(harness => harness === candidate.harness)))
+            : undefined
           const safeRetry = target.windowId === undefined && ((error as {retryable?:boolean}).retryable === true || (readOnly && (error as {retryable?:boolean}).retryable !== false))
-          task.status = signal.aborted ? 'cancelled' : safeRetry && task.attempts < (this.retryLimits.get(task.id) ?? 1) ? 'queued' : 'failed'
+          if (replacement) {
+            task.targetId = replacement.id; task.resourceKeys = this.keys(task)
+            this.event('retry',`${target.name} is unavailable before tool execution; reassigned to ${replacement.name}.`,task.id)
+          }
+          task.status = signal.aborted ? 'cancelled' : replacement || safeRetry && task.attempts < (this.retryLimits.get(task.id) ?? 1) ? 'queued' : 'failed'
           this.event(task.status === 'queued' ? 'retry' : 'error',task.error,task.id)
         }).finally(async () => {
           task.endedAt = Date.now(); attempt.endedAt = task.endedAt; attempt.error = task.error; attempt.outcome = task.status

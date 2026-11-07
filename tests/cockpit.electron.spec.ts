@@ -151,7 +151,7 @@ const BRIEF_ONE = 'Brief delivered by the acceptance suite'
 const BRIEF_TWO = 'Second agent brief from the suite'
 
 test.beforeAll(async () => {
-  userData = await mkdtemp(join(tmpdir(), 'sarins-swarm-electron-'))
+  userData = await mkdtemp(join(tmpdir(), 'sarinswarm-electron-'))
   await launch()
 })
 test.afterAll(async () => {

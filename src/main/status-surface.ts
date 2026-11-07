@@ -47,7 +47,7 @@ export class StatusSurface {
       icon.addRepresentation({ scaleFactor: 2, dataURL: TRAY_ICON_2X })
       icon.setTemplateImage(true)
       this.tray = new Tray(icon)
-      this.tray.setToolTip("Sarin's Swarm")
+      this.tray.setToolTip("SarinSwarm")
     }
     const working = report.agents.filter(agent => (WORKING as readonly string[]).includes(agent.status)).length
     this.tray.setTitle(working ? String(working) : '')
@@ -64,7 +64,7 @@ export class StatusSurface {
         { label: 'Stop run', click: () => this.send({ kind: 'run', action: 'cancel', id: run.id }) }
       ] : []),
       { type: 'separator' },
-      { label: "Show Sarin's Swarm", click: () => this.show() },
+      { label: "Show SarinSwarm", click: () => this.show() },
       { label: 'Quit', role: 'quit' }
     ]
     this.tray.setContextMenu(Menu.buildFromTemplate(items))

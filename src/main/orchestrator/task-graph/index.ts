@@ -274,7 +274,7 @@ export function parsePlan(text: string, targets: RunTarget[], intent?: RunIntent
       throw new Error('The coordinator returned an invalid task.')
     }
     if (!target) {
-      throw new Error('The coordinator returned an invalid task.')
+      throw new Error(`Task ${item.id} has unknown targetId ${JSON.stringify(item.targetId)}. Copy an exact available target ID: ${targets.map(target => target.id).join(', ')}.`)
     }
     if (isReadOnlyRole(role) && target.windowId !== undefined) {
       throw new Error('The coordinator returned an invalid task.')

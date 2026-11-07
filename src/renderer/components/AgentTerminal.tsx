@@ -17,6 +17,7 @@ import IconButton from './ui/animated-icon-button'
 import PaneCustomization from './PaneCustomization'
 import {usePaneAppearance,paneAccent,paneBackground,paneGlow,normalizePane,type PaneAppearance} from '../lib/pane-appearance'
 import PaneStatusStrip from './PaneStatusStrip'
+import { onPtyData, onPtyExit } from '../lib/pty-router'
 
 /**
  * `task` is the brief this agent was composed with. It is not a launch flag: it
@@ -94,11 +95,21 @@ export default function AgentTerminal({ api, params }: IDockviewPanelProps<Termi
     const fitAddon = new FitAddon(); fit.current = fitAddon; term.loadAddon(fitAddon)
     const element = host.current!
     term.open(element)
-    try {
-      const webgl = new WebglAddon()
-      webgl.onContextLoss(() => { webgl.dispose(); term.refresh(0, Math.max(0, term.rows - 1)) })
-      term.loadAddon(webgl)
-    } catch { /* xterm's built-in canvas renderer remains available. */ }
+    // Chromium allows only ~16 live WebGL contexts, so a pane holds one only while
+    // it is visible; hidden panes fall back to the DOM renderer until shown again.
+    let webgl: WebglAddon | undefined
+    const attachGpu = () => {
+      if (webgl) return
+      try {
+        const addon = new WebglAddon()
+        addon.onContextLoss(() => { if (webgl === addon) webgl = undefined; addon.dispose(); term.refresh(0, Math.max(0, term.rows - 1)) })
+        term.loadAddon(addon)
+        webgl = addon
+      } catch { /* xterm's built-in renderer remains available. */ }
+    }
+    const releaseGpu = () => { const addon = webgl; webgl = undefined; addon?.dispose() }
+    if (api.isVisible) attachGpu()
+    const gpuVisibility = api.onDidVisibilityChange(event => event.isVisible ? attachGpu() : releaseGpu())
     term.writeln(window.swarm
       ? '\x1b[2mReady. Press play to start.\x1b[0m'
       : '\x1b[2mPTY requires the desktop app.\x1b[0m')
@@ -120,23 +131,19 @@ export default function AgentTerminal({ api, params }: IDockviewPanelProps<Termi
     const focus = () => sessions.focus(id)
     element.addEventListener('focusin', focus)
     sessions.register({ id, panel: api.id, name, number, preset, state: 'ready', task, model })
-    const offData = window.swarm?.pty.onData(event => {
-      if (event.id === id) {
-        term.write(event.data)
-        if (event.data.length) {
-          const now = Date.now()
-          lastOutput.current = now; lastActivityAt.current = now; lastOutputAt.current = now
-          outputChars.current += event.data.length
-          if (currentState.current !== 'active') status('active')
-        }
+    const offData = onPtyData(id, data => {
+      term.write(data)
+      if (data.length) {
+        const now = Date.now()
+        lastOutput.current = now; lastActivityAt.current = now; lastOutputAt.current = now
+        outputChars.current += data.length
+        if (currentState.current !== 'active') status('active')
       }
     })
-    const offExit = window.swarm?.pty.onExit(event => {
-      if (event.id === id) {
-        running.current = false; status('exited', event.exitCode)
-        sessions.update(id, { pid: undefined, endedAt: Date.now() })
-        term.writeln(`\r\n\x1b[2m[session exited · code ${event.exitCode}]\x1b[0m`)
-      }
+    const offExit = onPtyExit(id, event => {
+      running.current = false; status('exited', event.exitCode)
+      sessions.update(id, { pid: undefined, endedAt: Date.now() })
+      term.writeln(`\r\n\x1b[2m[session exited · code ${event.exitCode}]\x1b[0m`)
     })
     const interval = setInterval(() => {
       if (!running.current) return
@@ -156,7 +163,7 @@ export default function AgentTerminal({ api, params }: IDockviewPanelProps<Termi
     scheduler.schedule()
     return () => {
       alive.current = false; running.current = false
-      clearInterval(interval); offData?.(); offExit?.(); offTheme(); offPrefs(); observer.disconnect(); visibility.dispose(); input.dispose(); scheduler.cancel()
+      clearInterval(interval); offData(); offExit(); gpuVisibility.dispose(); releaseGpu(); offTheme(); offPrefs(); observer.disconnect(); visibility.dispose(); input.dispose(); scheduler.cancel()
       element.removeEventListener('focusin', focus)
       queue.current = queue.current.then(() => window.swarm?.pty.kill({ id })).catch(error => notify(String(error)))
       sessions.remove(id); term.dispose(); terminal.current = null

@@ -28,9 +28,9 @@ function unavailable(): Promise<Scan> {
   return Promise.resolve({ providers: [], agents: [], scannedAt: Date.now() })
 }
 
-export function scan(): Promise<Scan> {
+export function scan(force = false): Promise<Scan> {
   if (!window.swarm) return unavailable()
-  if (!inflight) inflight = window.swarm.providers.scan().finally(() => { inflight = null })
+  if (!inflight || force) inflight = window.swarm.providers.scan(force).finally(() => { inflight = null })
   return inflight
 }
 
@@ -39,17 +39,18 @@ export function useProviderScan(): ScanState & { rescan: () => void; busy: boole
   const alive = useRef(true)
   const [busy, setBusy] = useState(false)
 
-  const run = useCallback(() => {
+  const run = useCallback((force = false) => {
     setState(current => ({ ...current, status: 'scanning' }))
     setBusy(true)
-    void scan()
+    void scan(force)
       .then(result => { if (alive.current) setState({ status: 'ready', scan: result, error: '' }) })
       .catch(error => { if (alive.current) setState({ status: 'error', scan: null, error: String(error) }) })
       .finally(() => { if (alive.current) setBusy(false) })
   }, [])
 
-  useEffect(() => { alive.current = true; run(); window.addEventListener('swarm:providers-changed',run); return () => { alive.current = false; window.removeEventListener('swarm:providers-changed',run) } }, [run])
-  return { ...state, rescan: run, busy }
+  useEffect(() => { const changed = () => run(); alive.current = true; run(); window.addEventListener('swarm:providers-changed',changed); return () => { alive.current = false; window.removeEventListener('swarm:providers-changed',changed) } }, [run])
+  // An explicit re-scan always reads the machine again rather than the cache.
+  return { ...state, rescan: () => run(true), busy }
 }
 
 /* --- which providers the swarm is connected to ---------------------------- */

@@ -5,7 +5,7 @@ const { Minus, Expand, X, FolderOpen, AppWindow, Terminal, PanelLeft, Search, Ga
 import Button from './components/ui/code-button'
 import IconButton from './components/ui/animated-icon-button'
 import AsciiFlower from './components/ui/ascii-flower'
-import { ButtonParticles } from './components/ui/particle-button'
+
 import DockLayout, { type DockControls } from './components/DockLayout'
 import { CommandPalette } from '@astryxdesign/core/CommandPalette'
 import { createStaticSource } from '@astryxdesign/core/Typeahead'
@@ -14,7 +14,6 @@ import {connectRuns, useRun} from './lib/automation'
 import { useStatusReport } from './lib/status-report'
 import { useSoundCues } from './lib/sound-cues'
 import CommandDeck from './components/CommandDeck'
-import SplashScreen from './components/SplashScreen'
 import LaunchIntro from './components/LaunchIntro'
 import Sidebar from './components/Sidebar'
 import SwarmActionDialog from './components/SwarmActionDialog'
@@ -29,6 +28,8 @@ import { usePreferences, useSystemReducedMotion } from './lib/preferences'
 import { swarmTheme } from './swarm-theme'
 import { applyBody, emitThemeChange } from './lib/theme'
 // Dialogs that only open on demand load on demand, keeping them out of the startup bundle.
+// The launcher carries its own WebGL scenes; load it only when it is shown.
+const SplashScreen = lazy(() => import('./components/SplashScreen'))
 const WorkspaceTools = lazy(() => import('./components/WorkspaceTools'))
 const Settings = lazy(() => import('./components/Settings'))
 const AppLauncher = lazy(() => import('./components/AppLauncher'))
@@ -443,7 +444,7 @@ export default function App() {
     {appLauncher && <AppLauncher initialTab={launcherTab} onAgent={(preset,model) => { if (programTarget) { if (live.some(agent => agent.panel === programTarget) && !window.confirm('Changing this program stops its running session. Continue?')) return; dock.current?.replaceProgram(programTarget,{preset,model,task:'',custom:prefs.defaultCommand}) } else dock.current?.addAgent(preset,model) }} onMirror={native => { if (programTarget) { if (live.some(agent => agent.panel === programTarget) && !window.confirm('Changing this program stops its running session. Continue?')) return; dock.current?.replaceProgram(programTarget,native) } else dock.current?.addNative(native) }} onClose={() => setAppLauncher(false)} />}
     {shortcuts && <ShortcutSheet onClose={() => setShortcuts(false)} />}
     </Suspense>
-    {splash && <SplashScreen projects={projects} onApply={async next => { await applyProject(next); setStartPending(true) }} onSkip={dismissSplash} />}
+    {splash && <Suspense fallback={null}><SplashScreen projects={projects} onApply={async next => { await applyProject(next); setStartPending(true) }} onSkip={dismissSplash} /></Suspense>}
     {deleteRequest?.kind === 'swarm' && <SwarmActionDialog title="Remove agents from this workspace?" description={`Remove ${agents.length} agent${agents.length === 1 ? '' : 's'} and their panes?`} note="Project files stay untouched. The saved agent setup and recent-project entry will be removed." actions={[{label:'Remove agents',destructive:true,onSelect:()=>{void deleteSwarm().catch(error=>notify(String(error),'error'))}}]} onCancel={()=>setDeleteRequest(null)} />}
     {deleteRequest?.kind === 'agent' && <SwarmActionDialog title={`Remove agent ${String(deleteRequest.number).padStart(2,'0')}?`} description="Stop this agent and remove its pane. Other agents keep running." note="Project files are not changed." actions={[{label:'Remove agent',destructive:true,onSelect:()=>{deleteAgent(deleteRequest.panelId);setDeleteRequest(null)}}]} onCancel={()=>setDeleteRequest(null)} />}
     {deleteRequest?.kind === 'selected-agents' && <SwarmActionDialog title={`Remove ${deleteRequest.panelIds.length} selected agent${deleteRequest.panelIds.length === 1 ? '' : 's'}?`} description={`Stop ${deleteRequest.panelIds.length} agent session${deleteRequest.panelIds.length === 1 ? '' : 's'} and remove their panes. Other agents keep running.`} note="Project files are not changed." actions={[{label:`Remove ${deleteRequest.panelIds.length} agent${deleteRequest.panelIds.length === 1 ? '' : 's'}`,destructive:true,onSelect:confirmSelectedAgentRemoval}]} onCancel={()=>setDeleteRequest(null)} />}
@@ -452,7 +453,6 @@ export default function App() {
       {label:closeRequest.quit ? 'Remove agents & quit' : 'Remove agents & close',destructive:true,onSelect:()=>{void finishClose(true,true)}}
     ]} onCancel={()=>{setCloseRequest(null);void window.swarm?.window.completeClose(false)}} />}
     {screensaver && <Screensaver summary={agents.length ? `${working} of ${agents.length} agents working${waiting ? ` · ${waiting} waiting on you` : ''}` : 'No agents running'} onWake={wake} />}
-    <ButtonParticles />
     <LaunchIntro />
   </WorkspaceContext.Provider></Theme>
 }

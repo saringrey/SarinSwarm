@@ -5,13 +5,14 @@ import Button from './ui/code-button'
 import IconButton from './ui/animated-icon-button'
 import { Icons } from '../lib/icons'
 const {Workflow, X} = Icons
-import { selectRunTask, useRun, useRunHistory } from '../lib/automation'
+import { ensureRun, selectRunTask, useRun, useRunHistory } from '../lib/automation'
 import { useWorkspace } from '../lib/workspace'
 import type { RunTask, SwarmRun, TaskResult } from '../../shared/bridge'
 export interface WorkflowParams { runId: string; taskId: string; title: string }
 export default function WorkflowPane({api,params}: IDockviewPanelProps<WorkflowParams>) {
   const history = useRunHistory()
   const run = history.find(item => item.id === params.runId)
+  useEffect(() => { if (!run && params.runId) void ensureRun(params.runId) }, [run, params.runId])
   const task = run?.tasks.find(item => item.id === params.taskId)
   const select = () => selectRunTask(params.runId,params.taskId)
   return <VStack height="100%" aria-label={`${params.title} assignment`} onPointerDownCapture={select} onFocusCapture={select}>
@@ -50,6 +51,7 @@ export function TaskDetails({run,task,onInspectTask}: {run: SwarmRun;task: RunTa
     <Text style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{task.prompt}</Text>
     {task.startedAt && <Text type="supporting">Started {new Date(task.startedAt).toLocaleString()}{task.endedAt ? ` · ended ${new Date(task.endedAt).toLocaleString()} · ${Math.max(0,Math.round((task.endedAt-task.startedAt)/1000))}s`:''}</Text>}
     {task.error && <Text role="alert" style={{color:'var(--color-error)'}}>{task.error}</Text>}
+    {task.status === 'running' && <Text type="code" aria-label="Latest task activity" style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{task.output.trim().slice(-1600) || 'Waiting for agent output…'}</Text>}
     {controllable && <HStack gap={2} wrap="wrap">{['running','paused'].includes(task.status) && <Button label={task.status === 'paused' ? 'Resume task':'Pause task'} size="sm" isDisabled={busy} onClick={() => void control(task.status === 'paused' ? 'resume':'pause')} />}{['failed','cancelled'].includes(task.status) && <Button label="Retry task" size="sm" isDisabled={busy} onClick={() => void control('retry')} />}</HStack>}
     {reassignable && compatibleTargets.length > 1 && <HStack gap={2} vAlign="end"><StackItem size="fill"><Selector label="Reassign task to" size="sm" options={compatibleTargets.map(target => ({value:target.id,label:target.name}))} value={targetId} onChange={setTargetId} isDisabled={busy} /></StackItem><Button label="Reassign" size="sm" isDisabled={busy || targetId === task.targetId} onClick={() => void control('reassign')} /></HStack>}
     {task.result ? <RecordedResult result={task.result} label="Structured task result" />:<Text type="supporting" color="secondary">Verification not reported.</Text>}

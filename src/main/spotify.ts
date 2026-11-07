@@ -60,7 +60,7 @@ export async function spotify(action:unknown):Promise<SpotifyState> {
     return state.state==='offline' || state.state==='stopped' ? state : {...state,color:await artworkColor(raw.artwork)}
   } catch(error) {
     const message=String(error)
-    if(/-1743|not authorized|not permitted/i.test(message)) throw new Error('Allow Sarin’s Swarm to control Spotify in macOS Settings → Privacy & Security → Automation, then reconnect.')
+    if(/-1743|not authorized|not permitted/i.test(message)) throw new Error('Allow SarinSwarm to control Spotify in macOS Settings → Privacy & Security → Automation, then reconnect.')
     if(/-10814|not found|Can.t get application/i.test(message)) throw new Error('Install the Spotify desktop app, then connect again.')
     throw new Error('Spotify could not be reached. Open Spotify and reconnect.')
   }

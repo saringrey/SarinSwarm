@@ -34,7 +34,7 @@ export default function Screensaver({ summary, onWake }: { summary: string; onWa
       <AsciiFlower />
       <VStack data-screensaver-copy gap={2}>
         <Text data-screensaver-time>{now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</Text>
-        <Text data-screensaver-wordmark>sarin’s swarm.</Text>
+        <Text data-screensaver-wordmark>sarinswarm.</Text>
         <Text data-screensaver-summary role="status">{summary}</Text>
         <Text type="supporting" color="secondary">Press any key to return</Text>
       </VStack>

@@ -24,6 +24,14 @@ describe('compact task composer', () => {
     expect(html).toContain('Task instructions')
     expect(html).not.toContain('Expand &amp; steer')
   })
+  it('displays Build by default below the editor with a keyboard hint instead of mode buttons', () => {
+    const html = render()
+    expect(html.indexOf('data-mission-current-intent="build"')).toBeGreaterThan(html.indexOf('</textarea>'))
+    expect(html).toContain('aria-label="Current task mode"')
+    expect(html).toContain('Ctrl+Tab to change mode')
+    expect(html).toContain('aria-keyshortcuts="Control+Tab Control+Shift+Tab"')
+    expect(html).not.toContain('data-mission-intent=')
+  })
   it('collapses an active run into a strip with controls and an accessible expansion', () => {
     fixture.run = run('running')
     const html = render()

@@ -7,8 +7,8 @@ case "$mode" in
   *) echo "Usage: $0 [--verify|--logs|--debug]" >&2; exit 2 ;;
 esac
 npm run package
-bundle="$PWD/release/mac-arm64/Sarin's Swarm.app"
-executable="$bundle/Contents/MacOS/Sarin's Swarm"
+bundle="$PWD/release/mac-arm64/SarinSwarm.app"
+executable="$bundle/Contents/MacOS/SarinSwarm"
 test -x "$executable"
 test -x "$bundle/Contents/Resources/native/swarm-control"
 case "$mode" in

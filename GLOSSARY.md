@@ -1,6 +1,6 @@
-# Sarin's Swarm - Domain Glossary
+# SarinSwarm - Domain Glossary
 
-> **Purpose:** This file defines the canonical vocabulary for Sarin's Swarm architecture. Use these terms exactly in code, tests, and documentation. These terms come from the README.md domain descriptions and have been sharpened during the architecture review.
+> **Purpose:** This file defines the canonical vocabulary for SarinSwarm architecture. Use these terms exactly in code, tests, and documentation. These terms come from the README.md domain descriptions and have been sharpened during the architecture review.
 
 > **Rule:** When naming a deepened module after a concept in this glossary, use the term here. When adding a new concept that needs a module, add it to this file first.
 
@@ -269,7 +269,7 @@ The **panel arrangement** in the UI. Layout:
 ## Persistence Domain
 
 ### User Data
-The **application data directory** where Sarin's Swarm stores:
+The **application data directory** where SarinSwarm stores:
 - Projects
 - Provider configurations
 - Media cache

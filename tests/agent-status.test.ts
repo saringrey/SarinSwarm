@@ -35,8 +35,8 @@ describe('agent status uses task evidence', () => {
 describe('adaptive splash glass', () => {
   it('adds tint over brighter scenery and bounds malformed input', () => {
     expect(splashGlassOpacity(.9)).toBeGreaterThan(splashGlassOpacity(.1))
-    expect(splashGlassOpacity(-1)).toBe(.16)
-    expect(splashGlassOpacity(2)).toBeCloseTo(.42)
-    expect(splashGlassOpacity(NaN)).toBeCloseTo(.29)
+    expect(splashGlassOpacity(-1)).toBe(.04)
+    expect(splashGlassOpacity(2)).toBeCloseTo(.18)
+    expect(splashGlassOpacity(NaN)).toBeCloseTo(.11)
   })
 })

@@ -23,12 +23,12 @@ export function selectMissionTargets(targets: RunTarget[], targetIds: string[]):
   return targetIds.length ? targets.filter(target => targetIds.includes(target.id)) : targets
 }
 
-export function parseMissionCommand(raw: string, targets: RunTarget[]): ParsedMission {
+export function parseMissionCommand(raw: string, targets: RunTarget[], selectedIntent?: MissionIntent): ParsedMission {
   const text = raw.trim()
   if (!text) return { prompt:'', targetIds:[] }
   const intentMatch = /^\/(plan|fix|review|ship|build)\b/i.exec(text)
-  const intent = intentMatch?.[1].toLowerCase() as MissionIntent | undefined
-  let prompt = intent ? text.slice(intentMatch![0].length).trim() : text
+  const intent = selectedIntent ?? intentMatch?.[1].toLowerCase() as MissionIntent | undefined
+  let prompt = intentMatch ? text.slice(intentMatch[0].length).trim() : text
   const routingMention = /(^|[\t ])@([\w.-]+)(?=$|\s)/gm
   const mentions = [...prompt.matchAll(routingMention)].map(match => match[2])
   const targetIds: string[] = []

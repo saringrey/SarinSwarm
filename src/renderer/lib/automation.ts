@@ -28,11 +28,18 @@ export function connectRuns(): () => void {
   const stop = () => { active = false; unsubscribe?.() }
   connection = stop
   void window.swarm?.runs.current().then(next => { if (!observed) publish(next) }).catch(error => {if (active) {historyError = `Could not load the current run: ${String(error)}`;notify()}})
-  void window.swarm?.runs.history().then(saved => { if (active) {history = mergeRunHistory(saved,history);historyError = '';notify()} }).catch(error => {if (active) {historyError = `Could not load run history: ${String(error)}`;notify()}})
+  // The newest runs are enough to start; older ones are fetched when something asks for them.
+  void window.swarm?.runs.history({ limit: 25 }).then(saved => { if (active) {history = mergeRunHistory(saved,history);historyError = '';notify()} }).catch(error => {if (active) {historyError = `Could not load run history: ${String(error)}`;notify()}})
   return () => { stop(); if (connection === stop) connection = undefined }
 }
 export function useRun(): SwarmRun | null { return useSyncExternalStore(fn => { listeners.add(fn); return () => { listeners.delete(fn) } },() => run) }
 export function getRun(id: string): SwarmRun | undefined { return history.find(item => item.id === id) }
+/** Loads one run that is older than the first page of history, if it is not already here. */
+export async function ensureRun(id: string): Promise<void> {
+  if (history.some(item => item.id === id) || !window.swarm) return
+  const found = await window.swarm.runs.get(id)
+  if (found) { history = mergeRunHistory(history,[found]); listeners.forEach(fn => fn()) }
+}
 export function useRunHistory(): SwarmRun[] { return useSyncExternalStore(fn => {listeners.add(fn);return () => {listeners.delete(fn)}},() => history) }
 export function useHistoryError(): string { return useSyncExternalStore(fn => {listeners.add(fn);return () => {listeners.delete(fn)}},() => historyError) }
 export function selectRunTask(runId: string, taskId?: string): void { selection = {runId,taskId};listeners.forEach(fn => fn()) }

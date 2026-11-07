@@ -24,11 +24,11 @@ const bridge: SwarmBridge = {
   skills: { list:cwd => ipcRenderer.invoke('skills:list',cwd), add:() => ipcRenderer.invoke('skills:add') },
   runtime: { snapshot: () => ipcRenderer.invoke('runtime:snapshot'), setLimits: limits => ipcRenderer.invoke('runtime:limits',limits) },
   changes: { capture: runId => ipcRenderer.invoke('changes:capture',runId), apply: request => ipcRenderer.invoke('changes:apply',request) },
-  runs: { recovery: () => ipcRenderer.invoke('runs:recovery'), recover: (id,taskIds,replacements) => ipcRenderer.invoke('runs:recover',id,taskIds,replacements), discardRecovery: id => ipcRenderer.invoke('runs:discard-recovery',id), current:() => ipcRenderer.invoke('runs:current'), history:() => ipcRenderer.invoke('runs:history'), start:request => ipcRenderer.invoke('runs:start',request), steer:(id,prompt) => ipcRenderer.invoke('runs:steer',id,prompt), cancel:id => ipcRenderer.invoke('runs:cancel',id), pause:(id,taskId) => ipcRenderer.invoke('runs:pause',id,taskId), resume:(id,taskId) => ipcRenderer.invoke('runs:resume',id,taskId), approve:id => ipcRenderer.invoke('runs:approve',id), retry:(id,taskId) => ipcRenderer.invoke('runs:retry',id,taskId), reassign:(id,taskId,targetId) => ipcRenderer.invoke('runs:reassign',id,taskId,targetId), onChange:callback => subscribe('runs:change',callback) },
+  runs: { recovery: () => ipcRenderer.invoke('runs:recovery'), recover: (id,taskIds,replacements) => ipcRenderer.invoke('runs:recover',id,taskIds,replacements), discardRecovery: id => ipcRenderer.invoke('runs:discard-recovery',id), current:() => ipcRenderer.invoke('runs:current'), history:page => ipcRenderer.invoke('runs:history',page), get:id => ipcRenderer.invoke('runs:get',id), start:request => ipcRenderer.invoke('runs:start',request), steer:(id,prompt) => ipcRenderer.invoke('runs:steer',id,prompt), cancel:id => ipcRenderer.invoke('runs:cancel',id), pause:(id,taskId) => ipcRenderer.invoke('runs:pause',id,taskId), resume:(id,taskId) => ipcRenderer.invoke('runs:resume',id,taskId), approve:id => ipcRenderer.invoke('runs:approve',id), retry:(id,taskId) => ipcRenderer.invoke('runs:retry',id,taskId), reassign:(id,taskId,targetId) => ipcRenderer.invoke('runs:reassign',id,taskId,targetId), onChange:callback => subscribe('runs:change',callback) },
   providers: {
     diagnostics: selection => ipcRenderer.invoke('providers:diagnostics',selection),
     testConnection: request => ipcRenderer.invoke('providers:test',request),
-    scan: () => ipcRenderer.invoke('providers:scan'),
+    scan: force => ipcRenderer.invoke('providers:scan', force === true),
     add: request => ipcRenderer.invoke('providers:add', request),
     remove: request => ipcRenderer.invoke('providers:remove', request),
     envNames: () => ipcRenderer.invoke('providers:envNames'),
@@ -48,6 +48,11 @@ const bridge: SwarmBridge = {
     quit: () => ipcRenderer.send('window:quit'),
     onCloseRequest: callback => subscribe('window:close-request', callback),
     completeClose: shouldClose => ipcRenderer.invoke('window:close-decision', shouldClose)
+  },
+  resource: {
+    subscribe: () => ipcRenderer.invoke('resource:subscribe'),
+    unsubscribe: () => ipcRenderer.invoke('resource:unsubscribe'),
+    getMetrics: panelId => ipcRenderer.invoke('resource:getMetrics', panelId)
   }
 }
 contextBridge.exposeInMainWorld('swarm', bridge)

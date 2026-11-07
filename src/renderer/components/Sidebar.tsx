@@ -141,7 +141,7 @@ export default function Sidebar({
           ? <VStack data-brand-actions gap={1} hAlign="center" paddingBlock={2}>{brandActions}</VStack>
           : <VStack data-spring-photo="brand" padding={3} gap={2} style={{ justifyContent: 'space-between' }}>
             <HStack data-brand-actions gap={1} hAlign="end">{brandActions}</HStack>
-            <HStack gap={2} vAlign="center"><img src={swarmIcon} alt="" style={{width:'var(--size-spring-icon)',height:'var(--size-spring-icon)'}} /><Text data-spring-wordmark>sarin’s swarm.</Text></HStack>
+            <HStack gap={2} vAlign="center"><img src={swarmIcon} alt="" style={{width:'var(--size-spring-icon)',height:'var(--size-spring-icon)'}} /><Text data-spring-wordmark>sarinswarm.</Text></HStack>
           </VStack>}
         <VStack paddingInline={2}>{addMenu}</VStack>
         {!collapsed && agents.length > 0 && <VStack data-agent-filter paddingInline={2} gap={1}>
@@ -175,7 +175,7 @@ export default function Sidebar({
         <SideNavItem
           label="Agents"
           icon={Terminal}
-          collapsible
+          collapsible={{ defaultIsCollapsed: prefs.collapsibleSidebar }}
           endContent={<Text type="supporting" color="secondary">{selectionMode ? `${selectedAgentIds.size}/${agents.length}` : agents.length}</Text>}
           actions={agents.length > 0 ? (
             <HStack data-agent-header-actions gap={1} vAlign="center">
@@ -186,7 +186,7 @@ export default function Sidebar({
         >
           {shown.length ? (
             shown.map(agent => {
-              const status = agentStatus(agent, run)
+              const status = agentStatus(agent, run, { statusColors: prefs.statusColors })
               const StatusIcon = Icons[status.icon]
               return (
               <SideNavItem
@@ -212,7 +212,7 @@ export default function Sidebar({
         </SideNavItem>
 
         {!!mirrors.length && (
-          <SideNavItem label="Apps" icon={AppWindow} collapsible endContent={<Text type="supporting" color="secondary">{mirrors.length}</Text>}>
+          <SideNavItem label="Apps" icon={AppWindow} collapsible={{ defaultIsCollapsed: prefs.collapsibleSidebar }} endContent={<Text type="supporting" color="secondary">{mirrors.length}</Text>}>
             {mirrors.map(mirror => (
               <SideNavItem
                 key={mirror.windowId}

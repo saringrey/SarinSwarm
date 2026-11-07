@@ -1,5 +1,5 @@
 {
-  "name": "sarins-swarm",
+  "name": "sarinswarm",
   "version": "0.1.0",
   "description": "A focused macOS workspace for parallel coding agents",
   "private": true,
@@ -50,7 +50,7 @@
   },
   "build": {
     "appId": "dev.sarin.swarm",
-    "productName": "Sarin's Swarm",
+    "productName": "SarinSwarm",
     "directories": {
       "output": "release"
     },
@@ -82,9 +82,9 @@
         "Contents/Resources/native/swarm-control"
       ],
       "extendInfo": {
-        "NSAppleEventsUsageDescription": "Sarin’s Swarm reads now playing details and controls Spotify when you connect the sidebar widget.",
-        "NSMicrophoneUsageDescription": "Sarin's Swarm uses microphone audio only for your local spectrum visualizer.",
-        "NSAudioCaptureUsageDescription": "Sarin's Swarm captures desktop audio only when you choose the desktop visualizer source."
+        "NSAppleEventsUsageDescription": "SarinSwarm reads now playing details and controls Spotify when you connect the sidebar widget.",
+        "NSMicrophoneUsageDescription": "SarinSwarm uses microphone audio only for your local spectrum visualizer.",
+        "NSAudioCaptureUsageDescription": "SarinSwarm captures desktop audio only when you choose the desktop visualizer source."
       }
     },
     "win": {
@@ -95,7 +95,7 @@
       "category": "Development"
     },
     "dmg": {
-      "title": "Sarin’s Swarm · Spring",
+      "title": "SarinSwarm · Spring",
       "background": "build/dmg-background.png",
       "iconSize": 96,
       "window": {

@@ -1,12 +1,16 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { delimiter, join } from 'node:path'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import type { AgentCli, ProviderKind, ProviderRecord } from '../shared/bridge'
+
+const execute = promisify(execFile)
 
 /**
  * WHAT THIS FILE IS, AND WHAT IT DELIBERATELY IS NOT
  * ==================================================
- * Sarin's Swarm does not proxy model traffic. It has no model client, no
+ * SarinSwarm does not proxy model traffic. It has no model client, no
  * billing surface and no token counter — the agents are external CLI processes
  * and their keys stay in this machine's keychain, exactly where those CLIs
  * already expect them.
@@ -186,6 +190,17 @@ export async function scanProviders(): Promise<ProviderRecord[]> {
     for (const name of entry.env) {
       const value = envValue(name)
       if (value) { detail = detail || `${name} in your environment`; if (name.endsWith('_API_KEY') || name.endsWith('_TOKEN')) fingerprintText = fingerprint(value) }
+    }
+    // Claude's macOS sign-in can live only in Keychain; let the CLI check it without reading secrets.
+    if (!detail && entry.id === 'anthropic') {
+      const binary = which('claude', process.env, process.platform)
+      if (binary) {
+        try {
+          const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE
+          const { stdout } = await execute(binary, ['auth', 'status'], { env, timeout: 5000, maxBuffer: 64 * 1024, windowsHide: true })
+          if (JSON.parse(stdout).loggedIn === true) detail = 'Claude Code CLI sign-in (verified locally)'
+        } catch { /* Signed out, unsupported CLI, or unavailable keychain; keep other providers discoverable. */ }
+      }
     }
     if (!detail) continue
     found.push({

@@ -1,0 +1,77 @@
+{
+  "bundle": "/Users/grey/Documents/sarinswarm/release/mac-arm64/Sarin's Swarm.app",
+  "archiveSha256": "7fc48cbd8d11849da1c4be5cb67b40f563dd216a4bb1afc06e98d0aa63eb09ac",
+  "compiledFiles": [
+    {
+      "path": "out/main/index.js",
+      "sha256": "e9cf7b6ddfc1421e7dadf0bcb1d203ac5117293ccc6bfe3d7c8b9125eb0c20e3"
+    },
+    {
+      "path": "out/preload/index.cjs",
+      "sha256": "bd1c6a2b0b2180a1cf2216e8ca7f4ec514c08bed60613f9517c4d2ff38552582"
+    },
+    {
+      "path": "out/renderer/assets/AppLauncher-1ZcmZMub.js",
+      "sha256": "f390d2e47e3411d2d4f2f1df5d49b4ce01fb6dec03b04b157ff60b8e12805a91"
+    },
+    {
+      "path": "out/renderer/assets/ProgressBarMarkTooltip-CjpW2zq3.js",
+      "sha256": "3af04d25d1899658aef652b3c1452e4dde3f13360dd408f089f13edebc6fb3e3"
+    },
+    {
+      "path": "out/renderer/assets/Segments-CCN6CkZU.js",
+      "sha256": "a276308656f8d5ab844c227bfcc19a09ff78357a021e5f2fc80f79c73cac1806"
+    },
+    {
+      "path": "out/renderer/assets/Settings-DccZMpFK.js",
+      "sha256": "139115c5626873879871e27b3c3849a639a84924dfbcc8d4d01a8da9707b09fd"
+    },
+    {
+      "path": "out/renderer/assets/ShortcutSheet-Bj8OE7F4.js",
+      "sha256": "a3c57365dcc38f00b9e2ccb3fc7eb37942abccc51642bd7e62f9c13a920364a0"
+    },
+    {
+      "path": "out/renderer/assets/SplashScreen-Djz_5apj.js",
+      "sha256": "6e299cdcbd1a0b80755c509fb6aab7aac4f3aeec072d090452f6011df68b3d11"
+    },
+    {
+      "path": "out/renderer/assets/WorkspaceTools-UWij_OcT.js",
+      "sha256": "9493858ecef8a826ebf2d87d15f2fbf291ed7adec182a3ca7f8cdcad8ee42626"
+    },
+    {
+      "path": "out/renderer/assets/botanical-branch-FuJuCKQT.webp",
+      "sha256": "52f083030de949d074fa64a016d6d1a47fd6190413c00b34606b28b2b836b27e"
+    },
+    {
+      "path": "out/renderer/assets/forest-valley-BVhO20Nj.webp",
+      "sha256": "a878d60874d1f8c139c643644d8b4343e2791cb16d227e8d5cf81ceb612581d8"
+    },
+    {
+      "path": "out/renderer/assets/index--JpDWhL3.css",
+      "sha256": "2a51f4b9b52293442b63065b9cb8513d93fb2cbc8590da7c430b00e656aa0e23"
+    },
+    {
+      "path": "out/renderer/assets/index-C9MNf3Fu.js",
+      "sha256": "bfb4f1e44190036e3a2e426c30173ccf749c75dad02d98ff05d502941d36b81a"
+    },
+    {
+      "path": "out/renderer/assets/spring-flowers-FxEG0gDF.webp",
+      "sha256": "606772baf105446861c95984406f2a9321846ab4400ac82b0006b78b3e5b29e6"
+    },
+    {
+      "path": "out/renderer/assets/swarm-icon-B4aHEQV5.png",
+      "sha256": "9860203f0ec11fa85ab60e6465996dcc2e41097405678b7640b0d3aa0452d566"
+    },
+    {
+      "path": "out/renderer/index.html",
+      "sha256": "2a115b04ab85cdaac1221cd8cdfe1ee8301bd3d95d0a9f01750c3155f99aa0e7"
+    },
+    {
+      "path": "out/renderer/wallpaperswarm.mp4",
+      "sha256": "740617f816a1e2458694b90269921d09665a6e0d7b6a0db42cab17cf5ab644f0"
+    }
+  ],
+  "signaturesVerified": true,
+  "signing": "Apple Development",
+  "notarizationVerified": false
+}

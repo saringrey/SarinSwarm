@@ -40,25 +40,46 @@ export function stateLabel(state: SessionState, exitCode?: number): string {
   return 'Running'
 }
 export type AgentStatus = { label: string; variant: 'success' | 'warning' | 'error' | 'accent' | 'neutral'; icon: 'Play' | 'Pause' | 'TriangleAlert' | 'Search' | 'Square' | 'ChevronRight' }
+
+/** Map label to status category for color customization */
+function getStatusCategory(label: string): 'working' | 'idle' | 'error' | 'waiting' | 'success' {
+  if (label.includes('Working') || label.includes('Reviewing') || label.includes('Running') || label.includes('Starting')) return 'working'
+  if (label.includes('Quiet') || label.includes('Idle') || label === 'Ready' || label.includes('Not started')) return 'idle'
+  if (label.includes('Failed') || label.includes('Blocked') || label.includes('Error')) return 'error'
+  if (label.includes('Waiting') || label.includes('Queued') || label.includes('Paused') || label.includes('Needs')) return 'waiting'
+  if (label.includes('Finished') || label.includes('Completed') || label === 'Exited (0)') return 'success'
+  return 'idle'
+}
+
 /** Task evidence takes precedence; a quiet PTY alone cannot establish that input is needed. */
-export function agentStatus(session: Pick<AgentSession, 'id' | 'state' | 'exitCode'>, run: SwarmRun | null): AgentStatus {
+export function agentStatus(session: Pick<AgentSession, 'id' | 'state' | 'exitCode'>, run: SwarmRun | null, prefs?: { statusColors?: Record<'working' | 'idle' | 'error' | 'waiting' | 'success', 'success' | 'warning' | 'error' | 'accent' | 'neutral'> }): AgentStatus {
   const tasks = run?.tasks.filter(task => task.targetId === session.id) ?? []
   const task = tasks.find(item => item.status === 'running') ?? tasks.find(item => item.status === 'paused') ?? tasks.find(item => item.status === 'queued') ?? tasks.at(-1)
-  if (task) {
-    if (task.status === 'failed' || task.result?.outcome === 'blocked') return { label: 'Blocked', variant: 'error', icon: 'TriangleAlert' }
-    if (run?.status === 'awaiting_approval' && task.status === 'queued') return { label: 'Needs approval', variant: 'warning', icon: 'Pause' }
-    if (task.status === 'paused' || run?.status === 'paused' && task.status !== 'completed') return { label: 'Paused', variant: 'warning', icon: 'Pause' }
-    if (task.status === 'running') return { label: task.role === 'reviewer' ? 'Reviewing' : 'Working', variant: 'accent', icon: task.role === 'reviewer' ? 'Search' : 'Play' }
-    if (task.status === 'queued') return { label: task.dependsOn.some(id => run?.tasks.some(item => item.id === id && item.status !== 'completed')) ? 'Waiting on task' : 'Queued', variant: 'neutral', icon: 'ChevronRight' }
-    if (task.status === 'completed') return { label: task.result?.outcome === 'unverified' ? 'Needs review' : 'Finished', variant: task.result?.outcome === 'unverified' ? 'warning' : 'success', icon: task.result?.outcome === 'unverified' ? 'Search' : 'Square' }
-    if (task.status === 'cancelled') return { label: 'Stopped', variant: 'neutral', icon: 'Square' }
+  
+  // Get color customization from preferences
+  const statusColors = prefs?.statusColors
+  
+  // Helper to get variant with customization
+  const getVariant = (label: string, defaultVariant: 'success' | 'warning' | 'error' | 'accent' | 'neutral'): 'success' | 'warning' | 'error' | 'accent' | 'neutral' => {
+    const category = getStatusCategory(label)
+    return statusColors?.[category] ?? defaultVariant
   }
-  if (session.state === 'error' || session.state === 'exited' && session.exitCode !== undefined && session.exitCode !== 0) return { label: 'Failed', variant: 'error', icon: 'TriangleAlert' }
-  if (session.state === 'starting') return { label: 'Starting', variant: 'accent', icon: 'Play' }
-  if (session.state === 'active') return { label: 'Working', variant: 'accent', icon: 'Play' }
-  if (session.state === 'idle') return { label: 'Quiet', variant: 'neutral', icon: 'Pause' }
-  if (session.state === 'exited') return { label: session.exitCode === 0 ? 'Finished' : 'Stopped', variant: session.exitCode === 0 ? 'success' : 'neutral', icon: 'Square' }
-  return { label: 'Ready', variant: 'neutral', icon: 'ChevronRight' }
+  
+  if (task) {
+    if (task.status === 'failed' || task.result?.outcome === 'blocked') return { label: 'Blocked', variant: getVariant('Blocked', 'error'), icon: 'TriangleAlert' }
+    if (run?.status === 'awaiting_approval' && task.status === 'queued') return { label: 'Needs approval', variant: getVariant('Needs approval', 'warning'), icon: 'Pause' }
+    if (task.status === 'paused' || run?.status === 'paused' && task.status !== 'completed') return { label: 'Paused', variant: getVariant('Paused', 'warning'), icon: 'Pause' }
+    if (task.status === 'running') return { label: task.role === 'reviewer' ? 'Reviewing' : 'Working', variant: getVariant(task.role === 'reviewer' ? 'Reviewing' : 'Working', 'accent'), icon: task.role === 'reviewer' ? 'Search' : 'Play' }
+    if (task.status === 'queued') return { label: task.dependsOn.some(id => run?.tasks.some(item => item.id === id && item.status !== 'completed')) ? 'Waiting on task' : 'Queued', variant: getVariant(task.dependsOn.some(id => run?.tasks.some(item => item.id === id && item.status !== 'completed')) ? 'Waiting on task' : 'Queued', 'neutral'), icon: 'ChevronRight' }
+    if (task.status === 'completed') return { label: task.result?.outcome === 'unverified' ? 'Needs review' : 'Finished', variant: getVariant(task.result?.outcome === 'unverified' ? 'Needs review' : 'Finished', task.result?.outcome === 'unverified' ? 'warning' : 'success'), icon: task.result?.outcome === 'unverified' ? 'Search' : 'Square' }
+    if (task.status === 'cancelled') return { label: 'Stopped', variant: getVariant('Stopped', 'neutral'), icon: 'Square' }
+  }
+  if (session.state === 'error' || session.state === 'exited' && session.exitCode !== undefined && session.exitCode !== 0) return { label: 'Failed', variant: getVariant('Failed', 'error'), icon: 'TriangleAlert' }
+  if (session.state === 'starting') return { label: 'Starting', variant: getVariant('Starting', 'accent'), icon: 'Play' }
+  if (session.state === 'active') return { label: 'Working', variant: getVariant('Working', 'accent'), icon: 'Play' }
+  if (session.state === 'idle') return { label: 'Quiet', variant: getVariant('Quiet', 'neutral'), icon: 'Pause' }
+  if (session.state === 'exited') return { label: session.exitCode === 0 ? 'Finished' : 'Stopped', variant: getVariant(session.exitCode === 0 ? 'Finished' : 'Stopped', session.exitCode === 0 ? 'success' : 'neutral'), icon: 'Square' }
+  return { label: 'Ready', variant: getVariant('Ready', 'neutral'), icon: 'ChevronRight' }
 }
 /**
  * The runtimes the cockpit knows how to start. Each one is a command on your
@@ -88,3 +109,6 @@ export const presets: { id: AgentPreset; label: string; command?: string }[] = [
  * it the most useful default when a swarm is split across several subscriptions.
  */
 export const runtimeRotation: AgentPreset[] = ['claude', 'opencode', 'codex', 'gemini', 'aider', 'qwen', 'crush', 'goose', 'cursor-agent', 'hermes', 'freebuff', 'cline', 'zsh']
+
+/** Runtime choices for selectors: every preset, by label. */
+export const harnessOptions = presets.map(p => ({ value: p.id, label: p.label }))

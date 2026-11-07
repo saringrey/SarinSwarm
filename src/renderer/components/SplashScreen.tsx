@@ -25,11 +25,8 @@ import SplashDetected from './SplashDetected'
 import SplashAgentSetup from './SplashAgentSetup'
 import SplashTemplates from './SplashTemplates'
 import { deleteTemplate, readTemplates, saveTemplate, type SwarmTemplate } from '../lib/templates'
-import DitherField from './ui/dither-field'
 import { BorderBeam } from '@/components/ui/border-beam'
-import swarmIcon from '../assets/swarm-icon.png'
 
-export const harnessOptions = presets.map(p => ({ value: p.id, label: p.label }))
 
 const SWARM_PRESETS = [
   { count: 1, label: '1 agent' },
@@ -68,6 +65,40 @@ export default function SplashScreen({
   const [busy, setBusy] = useState(false)
   const [showAdvanced, setShowAdvanced] = useState(false)
   const picked = useRef(false)
+
+  // Every press in the launcher pops: a ripple blooms from the pointer and a few
+  // light-green sparks burst out of the button.
+  useEffect(() => {
+    if (prefs.reducedMotion || prefs.animationSpeed === 0 || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const press = (event: PointerEvent) => {
+      const button = (event.target as Element | null)?.closest<HTMLElement>('[data-launch-screen] [data-setup-surface] button')
+      if (!button || button.matches(':disabled, [aria-disabled="true"]')) return
+      const bounds = button.getBoundingClientRect()
+      const ripple = document.createElement('span')
+      ripple.dataset.splashRipple = ''
+      ripple.style.left = `${event.clientX - bounds.left}px`
+      ripple.style.top = `${event.clientY - bounds.top}px`
+      ripple.style.setProperty('--ripple-size', `${Math.max(bounds.width, bounds.height) * 2.2}px`)
+      button.append(ripple)
+      ripple.addEventListener('animationend', () => ripple.remove(), { once: true })
+      const burst = document.createElement('span')
+      burst.dataset.splashBurst = ''
+      burst.style.left = `${event.clientX}px`
+      burst.style.top = `${event.clientY}px`
+      for (let index = 0; index < 7; index++) {
+        const spark = document.createElement('i')
+        const angle = (index / 7) * Math.PI * 2 + Math.random() * .6
+        const reach = 18 + Math.random() * 16
+        spark.style.setProperty('--spark-x', `${Math.cos(angle) * reach}px`)
+        spark.style.setProperty('--spark-y', `${Math.sin(angle) * reach}px`)
+        burst.append(spark)
+      }
+      document.body.append(burst)
+      setTimeout(() => burst.remove(), 700)
+    }
+    document.addEventListener('pointerdown', press)
+    return () => document.removeEventListener('pointerdown', press)
+  }, [prefs.reducedMotion, prefs.animationSpeed])
 
   const harnessChoices = presets.map(preset => ({
     value: preset.id,
@@ -198,19 +229,15 @@ export default function SplashScreen({
     >
       <SplashLandscape />
       <VStack data-splash-frame height="100%" width="100%" style={{ minWidth: 0, minHeight: 0, position: 'relative', zIndex: 1 }}>
-        <HStack data-window-drag data-splash-header height="var(--size-splash-header)" hAlign="between" vAlign="center" style={{ flexShrink: 0 }}>
-          <HStack gap={2} vAlign="center">
-            <img src={swarmIcon} alt="" style={{ width: 'var(--size-spring-icon)', height: 'var(--size-spring-icon)' }} />
-          </HStack>
+        <HStack data-window-drag data-splash-header height="var(--size-splash-header)" hAlign="end" vAlign="center" style={{ flexShrink: 0 }}>
           <HStack gap={2}>
-            <IconButton label="Quit Sarin’s Swarm" icon={<X />} variant="ghost" isDisabled={busy} onClick={() => window.swarm?.window.quit()} />
+            <IconButton label="Quit SarinSwarm" icon={<X />} variant="ghost" isDisabled={busy} onClick={() => window.swarm?.window.quit()} />
           </HStack>
         </HStack>
 
         <StackItem data-splash-main size="fill">
           <SplashWordmark />
           <div data-splash-stage>
-            {prefs.splashDither && <DitherField className="splash-dither" paused={prefs.reducedMotion || prefs.animationSpeed === 0} cell={2} rings={0.6} vignette={0} />}
             <BorderBeam className="splash-beam" size="md" colorVariant="forest" theme="dark" active={prefs.splashRim && !prefs.reducedMotion && prefs.animationSpeed > 0} strength={prefs.splashRim ? 1 : 0} brightness={1.6} duration={2.6 / Math.max(prefs.animationSpeed, 0.1)} borderRadius={prefs.panelRadius}>
               <VStack
                 data-setup-surface

@@ -4,7 +4,7 @@ import valley from '../assets/forest-valley.webp'
 import { usePreferences } from '../lib/preferences'
 
 export function splashGlassOpacity(luminance: number): number {
-  return .16 + Math.min(1, Math.max(0, Number.isFinite(luminance) ? luminance : .5)) * .26
+  return .04 + Math.min(1, Math.max(0, Number.isFinite(luminance) ? luminance : .5)) * .14
 }
 
 const vertexSource = `
@@ -116,8 +116,8 @@ export default function SplashLandscape() {
       const pixels = context.getImageData(0, 0, 24, 24).data
       let luminance = 0
       for (let index = 0; index < pixels.length; index += 4) luminance += (pixels[index] * .2126 + pixels[index + 1] * .7152 + pixels[index + 2] * .0722) / 255
-      // Resolve the sampled tint where it is consumed, below the theme token scope.
-      launch.style.setProperty('--color-splash-panel', `color-mix(in srgb, var(--color-background-surface) ${splashGlassOpacity(luminance / (24 * 24)) * 100}%, transparent)`)
+      // Brighter scenery gets a slightly deeper smoke so text stays legible; the hue always comes from the scene.
+      launch.style.setProperty('--color-splash-panel', `rgb(0 0 0 / ${splashGlassOpacity(luminance / (24 * 24))})`)
     }
     const observer = new ResizeObserver(measure)
     observer.observe(scene)

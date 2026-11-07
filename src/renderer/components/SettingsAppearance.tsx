@@ -38,8 +38,8 @@ const tabKeys: Record<Tab, (keyof Preferences)[]> = {
   Theme: ['backgroundColor', 'surfaceColor', 'accentColor', 'shaderColor', 'textColor', 'inkColor', 'bodyFont'],
   Surfaces: ['borderContrast', 'radius', 'panelRadius', 'glassBlur', 'controlOpacity', 'terminalBrightness'],
   Background: ['flowerEnabled', 'flowerOpacity', 'flowerGlow', 'flowerPointer', 'nowPlayingGlow', 'shaderEnabled', 'shaderStyle', 'shaderIntensity', 'shaderSpeed', 'shaderPointer'],
-  'Motion': ['animationSpeed', 'launchIntro', 'setupAnimation', 'buttonParticles', 'splashRim', 'soundCues', 'screensaverMinutes'],
-  Experimental: ['splashDither', 'splashDitherStrength', 'dithering', 'ditherStrength']
+  'Motion': ['animationSpeed', 'launchIntro', 'launchSound', 'setupAnimation', 'splashRim', 'soundCues', 'screensaverMinutes'],
+  Experimental: ['dithering', 'ditherStrength']
 }
 
 const percent = (value: number) => `${Math.round(value * 100)}%`
@@ -104,6 +104,36 @@ export default function SettingsAppearance({ prefs, patch }: { prefs: Preference
       <Group title="TYPE">
         <Selector label="Interface font" value={prefs.bodyFont} options={[{ value: 'system', label: 'System' }, { value: 'rounded', label: 'Rounded' }, { value: 'serif', label: 'Serif' }, { value: 'mono', label: 'Monospace' }]} onChange={value => patch({ bodyFont: value as Preferences['bodyFont'] })} />
       </Group>
+      <Group title="STATUS COLORS">
+        <Text type="supporting" color="secondary" style={{ gridColumn: '1 / -1', marginBottom: 'var(--spacing-2)' }}>
+          Customize the color of agent status indicators in the sidebar.
+        </Text>
+        {(['working', 'idle', 'error', 'waiting', 'success'] as const).map(statusType => {
+          const currentValue = prefs.statusColors?.[statusType] ?? preferenceDefaults.statusColors?.[statusType] ?? 'neutral'
+          return (
+            <Selector
+              key={statusType}
+              label={statusType.charAt(0).toUpperCase() + statusType.slice(1)}
+              value={currentValue}
+              options={[
+                { value: 'neutral', label: 'Neutral' },
+                { value: 'accent', label: 'Accent' },
+                { value: 'success', label: 'Success' },
+                { value: 'warning', label: 'Warning' },
+                { value: 'error', label: 'Error' }
+              ]}
+              onChange={value => patch({ 
+                statusColors: { 
+                  ...preferenceDefaults.statusColors, 
+                  ...prefs.statusColors, 
+                  [statusType]: value as 'success' | 'warning' | 'error' | 'accent' | 'neutral' 
+                } 
+              })}
+            />
+          )
+        })}
+        <Button label="Reset status colors" size="sm" variant="ghost" onClick={() => patch({ statusColors: preferenceDefaults.statusColors })} style={{ gridColumn: '1 / -1', marginTop: 'var(--spacing-2)' }} />
+      </Group>
     </>}
 
     {tab === 'Surfaces' && <>
@@ -149,11 +179,11 @@ export default function SettingsAppearance({ prefs, patch }: { prefs: Preference
     {tab === 'Motion' && <>
       <Group title="MOTION">
         {slider('Animation speed', 'animationSpeed', 0, 2, 0.05, value => value ? `${value.toFixed(2)}×` : 'Off')}
-        {toggle('Startup animation', 'launchIntro', 'The diamond ring when the app opens.')}
+        {toggle('Startup animation', 'launchIntro', 'A three-second boot sequence when the app opens.')}
+        {toggle('Startup sound', 'launchSound', 'Soft blips and a chime during the boot sequence.')}
         {toggle('Launcher lettering motion', 'setupAnimation', 'Scrolling and orbiting wordmark on the launcher.')}
       </Group>
       <Group title="EFFECTS">
-        {toggle('Click particles', 'buttonParticles', 'A small burst from buttons you press.')}
         {toggle('Launcher border beam', 'splashRim', 'A glowing beam travelling around the launcher.')}
         {toggle('Sound cues', 'soundCues', 'A soft chime when an agent finishes, needs you, or fails. Off mutes them.')}
         <Selector label="Screensaver" value={String(prefs.screensaverMinutes)} options={[{ value: '0', label: 'Off' }, { value: '2', label: 'After 2 minutes' }, { value: '5', label: 'After 5 minutes' }, { value: '10', label: 'After 10 minutes' }, { value: '30', label: 'After 30 minutes' }]} onChange={value => patch({ screensaverMinutes: Number(value) })} />
@@ -163,8 +193,6 @@ export default function SettingsAppearance({ prefs, patch }: { prefs: Preference
 
     {tab === 'Experimental' && <>
       <Group title="DITHER">
-        {toggle('Dithered launcher aura', 'splashDither', 'A live dither field around the launcher. Uses the GPU.')}
-        {slider('Aura strength', 'splashDitherStrength', 0, 1, 0.05, percent)}
         {toggle('Dithered surface texture', 'dithering', 'Static grain on the app shell; terminals stay clean.')}
         {slider('Texture strength', 'ditherStrength', 0, 0.3, 0.01, percent)}
       </Group>

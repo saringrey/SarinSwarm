@@ -18,7 +18,7 @@ test('valley animation pauses, respects motion preferences, and survives graphic
     const setup = page.getByRole('dialog', { name: 'Launch Workspace' })
     await expect(setup.getByText('A PLACE TO BEGIN', { exact: true })).toHaveCount(0)
     await expect(page.getByText('One workspace. Many possibilities.', { exact: true })).toHaveCount(0)
-    await expect(setup.getByRole('heading', { name: 'Sarin’s Swarm', exact: true })).toBeVisible()
+    await expect(setup.getByRole('heading', { name: 'SarinSwarm', exact: true })).toBeVisible()
     const scene = setup.locator('[data-splash-landscape]')
     const canvas = scene.locator('canvas')
     await expect(scene).toHaveAttribute('data-scene-state', 'animated')

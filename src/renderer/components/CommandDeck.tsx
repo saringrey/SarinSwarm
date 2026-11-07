@@ -13,14 +13,13 @@ import { useWorkspace } from '../lib/workspace'
 import { connectedProviders } from '../lib/providers'
 import { missionMention, parseMissionCommand, selectMissionTargets } from '../lib/mission-command'
 import { readSetting, saveSetting } from '../lib/storage'
-import type { RunTarget, SwarmRun } from '../../shared/bridge'
+import type { RunIntent, RunTarget, SwarmRun } from '../../shared/bridge'
 import { AUTOMATED_HARNESSES } from '../../shared/orchestrator-options'
 
 const activeRun = (run: SwarmRun | null) =>
   Boolean(run && ['planning', 'running', 'reviewing', 'paused', 'awaiting_approval'].includes(run.status))
 
-const INTENTS = ['/plan', '/fix', '/review', '/build', '/ship'] as const
-const INTENT_PATTERN = /^\/(plan|fix|review|build|ship)\b\s*/i
+const INTENTS = ['plan', 'build', 'fix', 'review', 'ship'] as const
 
 export default function CommandDeck({
   onAssignments,onOpenHarness
@@ -30,6 +29,7 @@ export default function CommandDeck({
 }) {
   const [mode, setMode] = useState<'Task' | 'Broadcast'>('Task')
   const [prompt, setPrompt] = useState(() => readSetting<string>('masterPrompt', ''))
+  const [intent, setIntent] = useState<RunIntent>('build')
   const [busy, setBusy] = useState(false)
   const [expandedRun, setExpandedRun] = useState<string | null>(null)
   const [minimized, setMinimized] = useState(false)
@@ -56,11 +56,11 @@ export default function CommandDeck({
 
   const parsed = useMemo(() => {
     try {
-      return { value: parseMissionCommand(prompt, targets), error: '' }
+      return { value: parseMissionCommand(prompt, targets, intent), error: '' }
     } catch (error) {
       return { value: { prompt: '', targetIds: [] }, error: String(error) }
     }
-  }, [prompt, targets])
+  }, [prompt, targets, intent])
 
   const running = activeRun(run)
   const collapsed = minimized || (running && expandedRun !== run?.id)
@@ -157,6 +157,12 @@ export default function CommandDeck({
 
   function onKeyDown(event: ReactKeyboardEvent<HTMLTextAreaElement>): void {
     if (event.nativeEvent.isComposing) return
+    if (event.key === 'Tab' && event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault()
+      event.stopPropagation()
+      if (!running && !busy) setIntent(current => INTENTS[(INTENTS.indexOf(current) + (event.shiftKey ? INTENTS.length - 1 : 1)) % INTENTS.length])
+      return
+    }
     if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
       event.preventDefault()
       submit()
@@ -165,13 +171,6 @@ export default function CommandDeck({
       event.preventDefault()
       input.current?.blur()
     }
-  }
-
-  function chooseIntent(intent: string): void {
-    const body = prompt.replace(INTENT_PATTERN, '').trimStart()
-    const sameIntent = parsed.value.intent === intent.slice(1)
-    setPrompt(sameIntent ? body : `/${intent.slice(1)}${body ? ` ${body}` : ''}`)
-    requestAnimationFrame(() => input.current?.focus())
   }
 
   function toggleTarget(target: RunTarget): void {
@@ -261,19 +260,6 @@ export default function CommandDeck({
       <VStack id="mission-composer-body" gap={2} hidden={collapsed} style={{ display: collapsed ? 'none' : undefined }}>
       <HStack className="mission-composer-head" vAlign="center" gap={2}>
         <Text className="mission-composer-kicker" type="label">{running ? 'STEER RUN' : 'TASKING'}</Text>
-        {mode === 'Task' && <HStack className="mission-intent-list" gap={1} role="group" aria-label="Task type">
-          {INTENTS.map(intent => (
-            <Button
-              key={intent}
-              data-mission-intent={intent.slice(1)}
-              label={intent}
-              aria-pressed={parsed.value.intent === intent.slice(1)}
-              size="sm"
-              variant={parsed.value.intent === intent.slice(1) ? 'secondary' : 'ghost'}
-              onClick={() => chooseIntent(intent)}
-            />
-          ))}
-        </HStack>}
         <StackItem size="fill" />
         <OrchestratorControl catalog={orchestrator} onSetup={()=>setSetupOrchestrator(true)} compact/>
         <HStack className="mission-mode-switch" role="group" aria-label="Task or message" gap={1}>
@@ -292,7 +278,8 @@ export default function CommandDeck({
             <textarea
               ref={input}
               aria-label="Task instructions"
-              aria-describedby="mission-instructions-hint"
+              aria-describedby={running ? 'mission-instructions-hint' : 'mission-instructions-hint mission-mode-hint'}
+              aria-keyshortcuts="Control+Tab Control+Shift+Tab"
               rows={1}
               maxLength={32000}
               value={prompt}
@@ -302,7 +289,7 @@ export default function CommandDeck({
             />
           </VStack>
 
-            <span id="mission-instructions-hint" className="sr-only">{running ? '⌘ / Ctrl + Enter to steer' : '⌘ / Ctrl + Enter to launch'}</span>
+            <Text id="mission-instructions-hint" className="sr-only">{running ? '⌘ / Ctrl + Enter to steer' : '⌘ / Ctrl + Enter to launch'}</Text>
             <Button
               data-mission-submit
               label={running ? 'Queue update' : 'Run task'}
@@ -314,6 +301,10 @@ export default function CommandDeck({
               onClick={submit}
             />
           </HStack>
+          {!running && <HStack gap={2} vAlign="center">
+            <Text type="label" role="status" aria-label="Current task mode" aria-atomic="true" data-mission-current-intent={intent}>{intent[0].toUpperCase() + intent.slice(1)}</Text>
+            <Text id="mission-mode-hint" type="supporting" color="secondary">Ctrl+Tab to change mode</Text>
+          </HStack>}
           {!running && targets.length > 0 && <HStack className="mission-routing-row" vAlign="center" gap={2} wrap="nowrap" aria-label="Agents">
             <Text className="mission-row-label" type="label">SEND TO</Text>
             <HStack className="mission-target-list" gap={1}>

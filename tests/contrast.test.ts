@@ -172,6 +172,10 @@ describe('chassis contrast floor', () => {
          meaning off it — so it is scoped to that one selector instead of being
          folded into the indicator family. */
       /\[data-brand-lockup\] \[data-masthead\]/,
+      /* The launcher and boot screen are a brand moment, not chrome: their light-green
+         glow is the requested SarinSwarm look and carries no state. */
+      /\[data-launch-screen\] \[data-setup-surface\]/,
+      /\[data-launch-intro/,
     ]
 
     const failures: string[] = []

@@ -7,9 +7,8 @@ import { preferenceDefaults, setPreferences, usePreferences, type Preferences } 
 import { useWorkspace } from '../lib/workspace'
 import { planSwarm, AGENT_LIMIT } from '../lib/layout'
 import type { Project } from '../lib/projects'
-import type { AgentPreset } from '../lib/sessions'
+import { harnessOptions, type AgentPreset } from '../lib/sessions'
 import ConnectPanel from './ConnectPanel'
-import { harnessOptions } from './SplashScreen'
 import type { LayoutPreset } from './DockLayout'
 import SettingsServices from './SettingsServices'
 import SettingsAppearance from './SettingsAppearance'
@@ -107,7 +106,7 @@ export default function Settings(p: SettingsProps) {
             <NumberInput label="Interface text size" description="Independent of terminal text and control scale." value={prefs.interfaceFontSize} min={11} max={18} units="px" hasNumberSteppers onChange={interfaceFontSize => patch({interfaceFontSize})} />
             <Selector label="Interface density" value={prefs.density} options={[{value:'comfortable',label:'Comfortable'},{value:'compact',label:'Compact'}]} onChange={v => patch({density:v as Preferences['density']})} />
             <Switch label="Show toolbar labels" labelPosition="start" labelSpacing="spread" width="100%" description="Choose labeled workspace controls where available. Pane tools live in their options menu." value={prefs.toolbarLabels} onChange={toolbarLabels => patch({toolbarLabels})} />
-            <Switch label="Notify when agents finish or need you" labelPosition="start" labelSpacing="spread" width="100%" description="Only while Sarin’s Swarm is in the background. Click a notification to jump to the agent." value={prefs.notifications} onChange={notifications => patch({notifications})} />
+            <Switch label="Notify when agents finish or need you" labelPosition="start" labelSpacing="spread" width="100%" description="Only while SarinSwarm is in the background. Click a notification to jump to the agent." value={prefs.notifications} onChange={notifications => patch({notifications})} />
             <Switch label="Show in the menu bar" labelPosition="start" labelSpacing="spread" width="100%" description="Live agent statuses, plus pause and stop for the current run. The Dock badge counts agents waiting on you." value={prefs.menuBar} onChange={menuBar => patch({menuBar})} />
             <Button label="Reset interface" icon={<RotateCcw />} variant="ghost" onClick={() => patch({uiScale:preferenceDefaults.uiScale,interfaceFontSize:preferenceDefaults.interfaceFontSize,density:preferenceDefaults.density,toolbarLabels:preferenceDefaults.toolbarLabels})} />
           </>}
@@ -117,7 +116,8 @@ export default function Settings(p: SettingsProps) {
             <Switch label="Expand Spectrum" labelPosition="start" labelSpacing="spread" width="100%" description="Show the audio tool when navigation is expanded." value={prefs.spectrumExpanded} onChange={spectrumExpanded => patch({spectrumExpanded})} />
             <Switch label="Show notes" value={prefs.scratchpadVisible} onChange={scratchpadVisible=>patch({scratchpadVisible})}/>
             <Switch label="Show Spotify" value={prefs.spotifyVisible} onChange={spotifyVisible=>patch({spotifyVisible})}/>
-            <Button label="Reset sidebar" icon={<RotateCcw />} variant="ghost" onClick={() => patch({navigation:preferenceDefaults.navigation,spectrumExpanded:preferenceDefaults.spectrumExpanded,scratchpadVisible:preferenceDefaults.scratchpadVisible,spotifyVisible:preferenceDefaults.spotifyVisible})} />
+            <Switch label="Sidebar sections collapsible" value={prefs.collapsibleSidebar ?? true} onChange={collapsibleSidebar => patch({collapsibleSidebar})} description="Allow collapsing Projects and Apps sections in the sidebar." />
+            <Button label="Reset sidebar" icon={<RotateCcw />} variant="ghost" onClick={() => patch({navigation:preferenceDefaults.navigation,spectrumExpanded:preferenceDefaults.spectrumExpanded,scratchpadVisible:preferenceDefaults.scratchpadVisible,spotifyVisible:preferenceDefaults.spotifyVisible, collapsibleSidebar: preferenceDefaults.collapsibleSidebar})} />
           </>}
           {section === 'Accessibility' && <>
             <Switch label="Reduced motion" labelPosition="start" labelSpacing="spread" width="100%" description="Use immediate transitions throughout the interface. Your system's reduced motion preference is also respected." value={prefs.reducedMotion} onChange={reducedMotion => patch({reducedMotion})} />

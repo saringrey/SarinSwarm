@@ -91,7 +91,7 @@ export class NativeControl {
     this.sourceCache.set(key, { at: Date.now(), value })
     return value
   }
-  static readonly screenRecordingMessage = "Screen Recording is off for Sarin's Swarm. Turn it on in System Settings → Privacy & Security → Screen & System Audio Recording, then quit and reopen the app."
+  static readonly screenRecordingMessage = "Screen Recording is off for SarinSwarm. Turn it on in System Settings → Privacy & Security → Screen & System Audio Recording, then quit and reopen the app."
   async permissions(): Promise<NativePermissions> {
     if (process.platform !== 'darwin') return { screen: 'unavailable', accessibility: false }
     const result = await this.request<{ accessibility: boolean }>({ mode: 'permissions' })
@@ -102,7 +102,7 @@ export class NativeControl {
     const windows = sources.flatMap(source => {
       const windowId = Number(source.id.split(':')[1])
       const info = metadata.find(item => item.windowId === windowId)
-      if (!info || info.pid === process.pid || info.appName === "Sarin's Swarm" || info.appName === 'Electron') return []
+      if (!info || info.pid === process.pid || info.appName === "SarinSwarm" || info.appName === 'Electron') return []
       return [{ ...info, id: source.id, title: source.name, icon: source.appIcon?.toDataURL(), preview: source.thumbnail.isEmpty() ? undefined : source.thumbnail.toDataURL() }]
     })
     return windows

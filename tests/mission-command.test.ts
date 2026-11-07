@@ -22,6 +22,17 @@ describe('global Mission Bar command parsing',() => {
     expect(parseMissionCommand('/plan',targets).prompt).toBe('')
     expect(parseMissionCommand('/plan',targets).intent).toBe('plan')
   })
+  it('accepts clicked task types without requiring or changing slash commands in the brief',() => {
+    for (const intent of ['plan','build','fix'] as const) {
+      const brief = 'Inspect the toolbar\n  preserve this indentation'
+      const parsed = parseMissionCommand(brief,targets,intent)
+      expect(parsed.intent).toBe(intent)
+      expect(parsed.prompt).toContain(brief)
+      expect(parsed.targetIds).toEqual([])
+    }
+    expect(parseMissionCommand('/plan inspect',targets,'fix').intent).toBe('fix')
+    expect(parseMissionCommand('',targets,'plan').prompt).toBe('')
+  })
   it('resolves explicit @target pins and removes mention syntax from the brief',() => {
     expect(parseMissionCommand('/build add retries @agent-1',targets)).toMatchObject({prompt:expect.stringContaining('add retries'),intent:'build',targetIds:['agent-1']})
     expect(parseMissionCommand('inspect camera @Safari',targets).targetIds).toEqual(['window-42'])

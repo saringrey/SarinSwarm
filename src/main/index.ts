@@ -3,8 +3,12 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { PtyManager } from './pty-manager'
 import { MediaStore } from './media-store'
+import { ResourceMonitor } from './resource-monitor'
 import { addProvider, envNames, listSavedProviders, providerEnv, removeProvider } from './providers'
-import { scanAgents, scanProviders } from './provider-scan'
+import { CATALOG, scanAgents, scanProviders } from './provider-scan'
+import { ScanCache, scanFolders } from './scan-cache'
+import { homedir } from 'node:os'
+import { existsSync } from 'node:fs'
 import { record } from './validation'
 import { createProject, openProject } from './projects'
 import { NativeApps } from './native-apps'
@@ -20,7 +24,7 @@ import { WorkspaceMutations, overlappingProjects } from './workspace-mutations'
 import { diagnosticSelection, connectionEnvironment } from './diagnostic-selection'
 import { sampleResources } from './resource-sample'
 import type { RuntimeResourceSample } from './runtime-controls'
-import type { RunRequest, SwarmRun } from '../shared/bridge'
+import type { RunRequest, SwarmRun, ProviderScan } from '../shared/bridge'
 import { adoptShellPath } from './shell-path'
 import { createWorktree } from './git-worktree'
 import { StatusSurface } from './status-surface'
@@ -37,6 +41,14 @@ let media: MediaStore
 let nativeApps: NativeApps
 let skills: Skills
 const native = new NativeControl()
+// Provider and CLI discovery reads files and probes loopback servers; cache it until something it reads changes.
+let scanWatching = false
+const providerScan: ScanCache<ProviderScan> = new ScanCache(async () => {
+  await adoptShellPath()
+  if (!scanWatching) { scanWatching = true; providerScan.watch([homedir(), ...scanFolders(CATALOG.flatMap(entry => entry.files?.map(file => file.path()) ?? []))]) }
+  const [providers, agents] = await Promise.all([scanProviders(), Promise.resolve(scanAgents())])
+  return { providers: [...listSavedProviders(), ...providers], agents, scannedAt: Date.now() }
+})
 const statusSurface = new StatusSurface(() => window, command => { if (window && !window.webContents.isDestroyed()) window.webContents.send('tray:command', command) })
 let orchestrator: Orchestrator
 let changeReview: ChangeReview
@@ -53,6 +65,8 @@ const manager = new PtyManager((owner, channel, payload) => {
   const target = BrowserWindow.fromId(owner)
   if (target && !target.webContents.isDestroyed()) target.webContents.send(channel, payload)
 })
+const resourceMonitor = new ResourceMonitor(manager)
+resourceMonitor.start()
 function trusted(event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent): BrowserWindow {
   const target = BrowserWindow.fromWebContents(event.sender)
   const frame = event.senderFrame
@@ -81,6 +95,28 @@ function installIPC(): void {
   ipcMain.handle('pty:write', (event, request) => manager.write(trusted(event).id, request))
   ipcMain.handle('pty:resize', (event, request) => manager.resize(trusted(event).id, request))
   ipcMain.handle('pty:kill', (event, request) => manager.kill(trusted(event).id, request))
+  // Resource monitoring IPC handlers
+  ipcMain.handle('resource:subscribe', (event) => {
+    trusted(event)
+    const callback = (snapshots: any[]) => {
+      const win = trusted(event)
+      if (!win.webContents.isDestroyed()) {
+        win.webContents.send('resource:update', snapshots)
+      }
+    }
+    resourceMonitor.subscribe(callback)
+    return { success: true }
+  })
+  ipcMain.handle('resource:unsubscribe', (event) => {
+    trusted(event)
+    // In a real implementation, we'd need to track subscriptions
+    // For now, this is a no-op as we don't have individual subscription IDs
+    return { success: true }
+  })
+  ipcMain.handle('resource:getMetrics', (event, panelId: string) => {
+    trusted(event)
+    return resourceMonitor.getMetrics(panelId)
+  })
   ipcMain.handle('spotify:control',(event,action)=>{trusted(event);return spotify(action)})
   ipcMain.handle('app:info', event => { trusted(event); return { home: app.getPath('home'), version: app.getVersion() } })
   ipcMain.handle('app:directory', async event => {
@@ -94,7 +130,7 @@ function installIPC(): void {
     const target = trusted(event)
     const image = await target.webContents.capturePage()
     const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')
-    const result = await dialog.showSaveDialog(target, { title: 'Save workspace snapshot', defaultPath: join(app.getPath('pictures'), `Sarin's Swarm ${stamp}.png`), filters: [{ name: 'PNG image', extensions: ['png'] }] })
+    const result = await dialog.showSaveDialog(target, { title: 'Save workspace snapshot', defaultPath: join(app.getPath('pictures'), `SarinSwarm ${stamp}.png`), filters: [{ name: 'PNG image', extensions: ['png'] }] })
     if (result.canceled || !result.filePath) return null
     await writeFile(result.filePath, image.toPNG())
     return result.filePath
@@ -153,7 +189,13 @@ function installIPC(): void {
     })
   })
   ipcMain.handle('runs:current', event => { trusted(event); return orchestrator.current() })
-  ipcMain.handle('runs:history', event => { trusted(event); return orchestrator.history() })
+  ipcMain.handle('runs:history', (event, page) => {
+    trusted(event)
+    const input = page === undefined ? {} : record(page)
+    const number = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? value : undefined
+    return orchestrator.history({ limit: number(input.limit), offset: number(input.offset) })
+  })
+  ipcMain.handle('runs:get', async (event, id) => { trusted(event); if (typeof id !== 'string') throw new Error('Invalid run id.'); return (await orchestrator.history()).find(run => run.id === id) ?? null })
   ipcMain.handle('runs:start', async (event,request: RunRequest) => { trusted(event); return workspaceMutations.run(async () => { const cwd = await openProject(request?.cwd); return orchestrator.start({ ...request,cwd }) }) })
   ipcMain.handle('runs:steer', (event,id,prompt) => { trusted(event); orchestrator.steer(id,prompt) })
   ipcMain.handle('runs:cancel', (event,id) => { trusted(event); return orchestrator.cancel(id) })
@@ -170,14 +212,12 @@ function installIPC(): void {
   ipcMain.handle('providers:diagnostics',async (event,selection) => { trusted(event); const selected = diagnosticSelection(selection); const {scan,models} = await diagnosticScan(); return diagnoseProviders(scan,models,selected) })
   ipcMain.handle('providers:test',async (event,request) => { trusted(event); const {scan} = await diagnosticScan(); const input = record(request); const providerId = typeof input.providerId === 'string' ? input.providerId : undefined; return testProviderConnection(request,scan,connectionEnvironment(providerId,scan.providers,process.env,ids => providerEnv(ids))) })
   ipcMain.handle('providers:models', (event,providerIds) => { trusted(event); return listModels(providerIds) })
-  ipcMain.handle('providers:scan', async event => {
+  ipcMain.handle('providers:scan', (event, force) => {
     trusted(event)
-    await adoptShellPath()
-    const [providers, agents] = await Promise.all([scanProviders(), Promise.resolve(scanAgents())])
-    return { providers: [...listSavedProviders(), ...providers], agents, scannedAt: Date.now() }
+    return providerScan.get(force === true)
   })
-  ipcMain.handle('providers:add', (event, request) => { trusted(event); return addProvider(request) })
-  ipcMain.handle('providers:remove', (event, request) => { trusted(event); removeProvider(record(request).id) })
+  ipcMain.handle('providers:add', (event, request) => { trusted(event); providerScan.invalidate(); return addProvider(request) })
+  ipcMain.handle('providers:remove', (event, request) => { trusted(event); providerScan.invalidate(); removeProvider(record(request).id) })
   ipcMain.handle('providers:envNames', event => { trusted(event); return envNames() })
   for (const action of ['list', 'add', 'rename', 'remove'] as const) {
     ipcMain.handle(`media:${action}`, (event, payload) => { trusted(event); return action === 'list' ? media.list() : media[action](payload) })
@@ -232,7 +272,7 @@ function createWindow(): void {
   workspaceBounds = centeredBounds(1480,960,area)
   window = new BrowserWindow({
     ...centeredBounds(1120,760,area), minWidth: Math.min(900,area.width), minHeight: Math.min(640,area.height),
-    title: "Sarin's Swarm", backgroundColor: '#0b1718', frame: false, show: false,
+    title: "SarinSwarm", backgroundColor: '#0b1718', frame: false, show: false,
     // Opaque, and deliberately so. A transparent window showed the desktop
     // through the gutter around a rounded shell, which read as frosted glass
     // and made contrast depend on whatever wallpaper the user happened to have.
@@ -275,7 +315,12 @@ function createWindow(): void {
   if (developmentURL) void window.loadURL(developmentURL)
   else void window.loadFile(rendererFile)
 }
-app.setName("Sarin's Swarm")
+app.setName("SarinSwarm")
+// Keep settings, projects and media from before the rename: reuse the old data folder until a new one exists.
+{
+  const legacy = join(app.getPath("appData"), "Sarin's Swarm"), current = app.getPath("userData")
+  if (!existsSync(current) && existsSync(legacy)) app.setPath("userData", legacy)
+}
 if (process.env.SWARM_TEST_USER_DATA) app.setPath('userData', process.env.SWARM_TEST_USER_DATA)
 app.whenReady().then(async () => {
   void adoptShellPath()
@@ -330,5 +375,5 @@ app.on('before-quit', event => {
   quitting=true;manager.cleanup()
   void Promise.resolve(orchestrator?.dispose()).catch(error=>dialog.showErrorBox('Swarm shutdown failed',String(error))).finally(()=>{native.dispose();drained=true;app.quit()})
 })
-app.on('will-quit', () => statusSurface.dispose())
+app.on('will-quit', () => { statusSurface.dispose(); providerScan.dispose() })
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })

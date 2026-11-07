@@ -28,7 +28,7 @@ describe('tasking orchestration audit regressions',()=>{
   it('repairs a rejected plan within the retry budget and dispatches only validated assignments',async()=>{
     let plans=0,workers=0
     const f=await fixture(async(target,prompt,readOnly)=>{
-      if(target.id==='coordinator'&&readOnly){plans++;if(plans===2)expect(prompt).toContain('previous plan');return JSON.stringify({tasks:[task('build',plans===1?'missing':'a')]})}
+      if(target.id==='coordinator'&&readOnly){plans++;if(plans===2){expect(prompt).toContain('previous plan');expect(prompt).toContain('unknown targetId "missing"');expect(prompt).toContain('Rejected plan:');expect(prompt).toContain('"targetId":"missing"')}return JSON.stringify({tasks:[task('build',plans===1?'missing':'a')]})}
       if(target.id!=='coordinator')workers++
       return report()
     })
@@ -64,6 +64,35 @@ describe('tasking orchestration audit regressions',()=>{
   it('propagates dependency failures through plans listed in reverse dependency order',async()=>{
     const f=await fixture(async(target,_prompt,readOnly)=>target.id==='coordinator'&&readOnly?JSON.stringify({tasks:[task('last','b',['middle']),task('middle','b',['first']),task('first')]}):report('blocked'))
     try{await f.orchestrator.start(request);const run=await f.finish();expect(run.status).toBe('failed');expect(run.tasks.every(task=>task.status==='failed')).toBe(true)}finally{await f.cleanup()}
+  })
+  it.each(['fallback','tools-used','permission-denied','selected-only','no-retries'] as const)('handles a real subprocess quota failure safely: %s',async scenario=>{
+    const directory=await mkdtemp(tmpdir()+'/swarm-quota-fallback-'),savedPath=process.env.PATH
+    const roster:RunTarget[]=[{id:'a',name:'Claude',harness:'claude'},{id:'b',name:'Codex',harness:'codex'}]
+    const plan={tasks:[task('build'),task('review',scenario==='selected-only'?'a':'b',['build'],'reviewer')]}
+    const messages=[
+      ...(scenario==='tools-used'?[{type:'assistant',message:{content:[{type:'tool_use',name:'Write'}]}}]:[]),
+      {type:'assistant',error:'rate_limit',message:{content:[{type:'text',text:'Weekly limit reached'}]}},
+      {type:'result',is_error:true,result:'Weekly limit reached',...(scenario==='permission-denied'?{permission_denials:[{tool_name:'Bash'}]}:{})}
+    ]
+    await writeFile(directory+'/claude',`#!${process.execPath}\nfor(const message of ${JSON.stringify(messages)})console.log(JSON.stringify(message));`,{mode:0o755})
+    await writeFile(directory+'/codex',`#!${process.execPath}\nconst prompt=process.argv.at(-1);console.log(prompt.includes('Act as the controller')?${JSON.stringify(JSON.stringify(plan))}:(prompt.includes('Your assigned role: REVIEWER.')?'REVIEW: PASS\\n':'')+${JSON.stringify(report())});`,{mode:0o755})
+    process.env.PATH=directory+':'+savedPath
+    let finish!:()=>void
+    const finished=new Promise<void>(resolve=>{finish=resolve})
+    const orchestrator=new Orchestrator({userData:directory+'/state',environment:()=>({}),skills:async()=>'',screenshot:async()=>Buffer.from(''),input:async()=>{},emit:run=>{if(['completed','failed','cancelled'].includes(run.status))finish()}})
+    try{
+      await orchestrator.start({...request,cwd:directory,targets:scenario==='selected-only'?roster.slice(0,1):roster,retries:scenario==='no-retries'?0:1})
+      await finished
+      const run=orchestrator.current()!,build=run.tasks[0]
+      expect(run.status,run.error).toBe(scenario==='fallback'?'completed':'failed')
+      expect(build.attemptsHistory?.map(attempt=>attempt.targetId)).toEqual(scenario==='fallback'?['a','b']:['a'])
+      expect(build.resourceKeys).toContain(scenario==='fallback'?'target:b':'target:a')
+      expect(build.ownsResources).toBe(false)
+      if(scenario==='fallback'){
+        expect(run.tasks[1].status).toBe('completed')
+        expect(run.events?.some(event=>event.message.includes('reassigned to Codex'))).toBe(true)
+      }else expect(run.tasks[1].attempts).toBe(0)
+    }finally{await orchestrator.dispose();if(savedPath===undefined)delete process.env.PATH;else process.env.PATH=savedPath;await rm(directory,{recursive:true,force:true})}
   })
   it('redacts credentials inherited from the app environment as well as saved providers',async()=>{
     const directory=await mkdtemp(tmpdir()+'/swarm-inherited-secret-'),secret='fixture-inherited-secret-not-a-real-token'

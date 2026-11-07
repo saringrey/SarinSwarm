@@ -173,7 +173,7 @@ test('launchpad adapts to window sizes and startup preferences persist', async (
     const scene = setup.locator('[data-splash-landscape]')
     await expect(scene).toHaveAttribute('data-scene-state', 'animated')
     await expect.poll(async () => Number(await scene.locator('canvas').getAttribute('data-scene-frame'))).toBeGreaterThan(0)
-    await expect(setup.getByRole('heading', { name: 'Sarin’s Swarm', exact: true })).toBeVisible()
+    await expect(setup.getByRole('heading', { name: 'SarinSwarm', exact: true })).toBeVisible()
     await expect(setup.getByRole('heading', { name: 'Launch Workspace', exact: true })).toHaveCount(0)
     for (const [width, height] of [[1480, 960], [900, 640]]) {
       await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setSize(...size as [number, number]), [width, height])
