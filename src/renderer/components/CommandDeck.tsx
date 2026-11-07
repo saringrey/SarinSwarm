@@ -5,6 +5,7 @@ import IconButton from './ui/animated-icon-button'
 import { Icons } from '../lib/icons'
 const { ArrowUpRight, Send, Square, ChevronDown, ChevronUp, Minus } = Icons
 import BroadcastDeck from './BroadcastDeck'
+import SkillsBar from './SkillPicker'
 import OrchestratorSetup,{OrchestratorControl} from './OrchestratorSetup'
 import {useOrchestrator} from '../lib/orchestrator'
 import { selectRunTask, useAutomation, useRun } from '../lib/automation'
@@ -301,6 +302,7 @@ export default function CommandDeck({
               onClick={submit}
             />
           </HStack>
+          {!running && <SkillsBar />}
           {!running && <HStack gap={2} vAlign="center">
             <Text type="label" role="status" aria-label="Current task mode" aria-atomic="true" data-mission-current-intent={intent}>{intent[0].toUpperCase() + intent.slice(1)}</Text>
             <Text id="mission-mode-hint" type="supporting" color="secondary">Ctrl+Tab to change mode</Text>

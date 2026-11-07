@@ -1,15 +1,14 @@
-import { useEffect, useState, type DragEvent as ReactDragEvent, type ReactNode } from 'react'
+import { useEffect, useState, type DragEvent as ReactDragEvent } from 'react'
 import { SideNav, SideNavItem, SideNavSection, HStack, VStack, Text, StatusDot, TextInput } from '@astryxdesign/core'
 import IconButton from './ui/animated-icon-button'
+import Button from './ui/code-button'
 import { Icons } from '../lib/icons'
-const { Plus, FolderOpen, Terminal, AppWindow, Settings, Trash2, Square, Palette, AudioLines } = Icons
+const { Plus, FolderOpen, Terminal, AppWindow, Settings, Trash2, Square } = Icons
 import { agentStatus, runtimeLabel, sessions, useSessions, type AgentSession } from '../lib/sessions'
 import type { Project } from '../lib/projects'
 import { setPreferences, usePreferences, type Preferences } from '../lib/preferences'
 import { useWorkspace } from '../lib/workspace'
 import swarmIcon from '../assets/swarm-icon.png'
-import SidebarTools from './SidebarTools'
-import Visualizer from './Visualizer'
 import { useMirroredWindows, useRun } from '../lib/automation'
 
 export default function Sidebar({
@@ -21,8 +20,7 @@ export default function Sidebar({
   onSettings,
   onDeleteSelectedAgents,
   onReveal,
-  onMoveBefore,
-  addMenu
+  onMoveBefore
 }: {
   project: Project | null
   projects: Project[]
@@ -33,7 +31,6 @@ export default function Sidebar({
   onDeleteSelectedAgents: (panelIds: string[]) => void
   onReveal: (id: string) => boolean
   onMoveBefore: (panelId: string, targetId: string) => boolean
-  addMenu: ReactNode
 }) {
   const agents = useSessions()
   const [selected, setSelected] = useState('')
@@ -114,13 +111,6 @@ export default function Sidebar({
     if (!onReveal(agent.panel)) setSelected('')
   }
 
-  // The few actions that matter most sit in the brand header, where they are always in reach.
-  const brandActions = <>
-    <IconButton data-sidebar-settings label="Settings" icon={<Settings />} variant="ghost" size="sm" onClick={() => onSettings()} />
-    <IconButton label="Appearance" icon={<Palette />} variant="ghost" size="sm" onClick={() => onSettings('Appearance')} />
-    <IconButton label="Open or create project" icon={<FolderOpen />} variant="ghost" size="sm" isDisabled={opening} onClick={onSetup} />
-  </>
-
   return (
     <VStack data-sidebar-surface>
     <SideNav
@@ -138,24 +128,21 @@ export default function Sidebar({
       }}
       topContent={<VStack gap={2} paddingBlockEnd={2}>
         {collapsed
-          ? <VStack data-brand-actions gap={1} hAlign="center" paddingBlock={2}>{brandActions}</VStack>
-          : <VStack data-spring-photo="brand" padding={3} gap={2} style={{ justifyContent: 'space-between' }}>
-            <HStack data-brand-actions gap={1} hAlign="end">{brandActions}</HStack>
+          ? <VStack hAlign="center" paddingBlock={2}><img src={swarmIcon} alt="SarinSwarm" style={{width:'var(--size-spring-icon)',height:'var(--size-spring-icon)'}} /></VStack>
+          : <VStack data-spring-photo="brand" padding={3} gap={2} style={{ justifyContent: 'flex-end' }}>
             <HStack gap={2} vAlign="center"><img src={swarmIcon} alt="" style={{width:'var(--size-spring-icon)',height:'var(--size-spring-icon)'}} /><Text data-spring-wordmark>sarinswarm.</Text></HStack>
           </VStack>}
-        <VStack paddingInline={2}>{addMenu}</VStack>
         {!collapsed && agents.length > 0 && <VStack data-agent-filter paddingInline={2} gap={1}>
           <TextInput label="Filter agents" isLabelHidden size="sm" value={filter} placeholder="Filter agents…" hasClear onChange={setFilter} />
           {query && <Text type="supporting" color="secondary" role="status">{shown.length} of {agents.length} shown</Text>}
           {query && !shown.length && <Text type="supporting" color="secondary">No agents match “{filter.trim()}”.</Text>}
         </VStack>}
       </VStack>}
-      footer={collapsed ? undefined : <VStack data-sidebar-actions gap={1}>
-        <Text data-rail-summary type="supporting" color="secondary" role="status">{agents.filter(agent => agent.state === 'active' || agent.state === 'starting').length}/{agents.length} active · {mirrors.length} app{mirrors.length === 1 ? '' : 's'}</Text>
-        {/* Stays mounted while collapsed so audio keeps playing. */}
-        <VStack style={{ display: prefs.spectrumExpanded ? undefined : 'none' }}><Visualizer onCollapse={() => patch({ spectrumExpanded: false })} /></VStack>
-        {!prefs.spectrumExpanded && <HStack paddingInline={2}><IconButton label="Expand Spectrum" icon={<AudioLines />} variant="ghost" size="sm" onClick={() => patch({ spectrumExpanded: true })} /></HStack>}
-        <SidebarTools />
+      footer={<VStack data-sidebar-actions gap={1} paddingBlock={2} paddingInline={collapsed ? 0 : 2} hAlign={collapsed ? 'center' : undefined}>
+        {!collapsed && <Text data-rail-summary type="supporting" color="secondary" role="status">{agents.filter(agent => agent.state === 'active' || agent.state === 'starting').length}/{agents.length} active · {mirrors.length} app{mirrors.length === 1 ? '' : 's'}</Text>}
+        {collapsed
+          ? <IconButton data-sidebar-settings label="Settings" icon={<Settings />} variant="ghost" onClick={() => onSettings()} />
+          : <Button data-sidebar-settings label="Settings" icon={<Settings />} variant="ghost" onClick={() => onSettings()} style={{ justifyContent: 'flex-start' }} />}
       </VStack>}
     >
       <SideNavSection title="Workspace" isHeaderHidden>

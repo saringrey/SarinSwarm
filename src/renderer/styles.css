@@ -11082,3 +11082,74 @@ button[aria-haspopup="dialog"]:hover:not(:disabled) {
   95% { clip-path: inset(49.5% 0 49.5% 0); opacity: .3; }
   100% { clip-path: inset(50% 0 50% 0); opacity: 0; }
 }
+
+/* ── Window controls: plain black dots, no border ────────────────────── */
+:root [data-window-controls] :is(.astryx-icon-button, [data-metal-icon-button]) {
+  width: 20px !important;
+  height: 20px !important;
+  min-width: 20px !important;
+  min-height: 20px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: var(--radius-full) !important;
+  background: #000 !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  color: rgb(255 255 255 / .38) !important;
+}
+:root [data-window-controls] :is(.astryx-icon-button, [data-metal-icon-button]):hover:not(:disabled) {
+  background: #000 !important;
+  color: rgb(255 255 255 / .9) !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+:root [data-window-controls] svg { width: 11px !important; height: 11px !important; }
+
+/* ── Tasking lives at the bottom of the workspace ────────────────────── */
+[data-dispatch-dock] { border-block-start: var(--border-width) solid var(--color-spring-line); }
+[data-mission-deck].mission-composer { border-bottom: 0; }
+[data-skills-bar] { padding-block-start: var(--spacing-1); }
+[data-skills-toggle] {
+  cursor: pointer;
+  padding: var(--spacing-1) var(--spacing-3);
+  border: var(--border-width) solid var(--color-spring-control-edge);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--color-spring-forest) 40%, transparent);
+  min-width: 0;
+  transition: border-color var(--duration-fast) ease, background-color var(--duration-fast) ease;
+}
+[data-skills-toggle]:hover { border-color: color-mix(in srgb, var(--color-accent) 60%, transparent); background: color-mix(in srgb, var(--color-accent) 8%, transparent); }
+[data-skills-toggle]:focus-visible { outline: var(--focus-outline-width) solid var(--color-spring-mint); outline-offset: var(--focus-outline-offset); }
+[data-skills-panel] { padding: var(--spacing-2) var(--spacing-3); border: var(--border-width) solid var(--color-spring-line); border-radius: var(--radius-spring-control); background: color-mix(in srgb, var(--color-spring-forest) 50%, transparent); }
+
+/* ── Right sidebar: usage and workspace tools ────────────────────────── */
+[data-right-sidebar] {
+  flex: 0 0 auto;
+  width: var(--swarm-right-rail, 340px);
+  min-width: 0;
+  background: linear-gradient(200deg, var(--color-spring-glass), var(--color-spring-well));
+  border-inline-start: var(--border-width) solid var(--color-spring-line);
+  transition: width var(--duration-medium) ease;
+}
+[data-right-sidebar][data-open="false"] { width: var(--swarm-icon-rail); }
+[data-right-head] { border-block-end: var(--border-width) solid var(--color-spring-line); flex-shrink: 0; }
+[data-right-section] { border-block-end: var(--border-width) solid var(--color-spring-line); padding-block-end: var(--spacing-2); }
+[data-right-trigger] {
+  display: flex; align-items: center; gap: var(--spacing-2); width: 100%;
+  padding: var(--spacing-1) 0; border: 0; background: transparent; color: var(--color-text-primary);
+  font: inherit; cursor: pointer; text-align: start;
+}
+[data-right-trigger]:hover { color: var(--color-accent); }
+[data-right-trigger]:focus-visible { outline: var(--focus-outline-width) solid var(--color-spring-mint); outline-offset: 2px; }
+[data-right-tool] { min-width: 0; font-size: var(--font-size-sm); }
+[data-right-tool] :is(.astryx-heading) { font-size: var(--font-size-base); }
+[data-usage-tile] {
+  flex: 1 1 80px; min-width: 0; padding: var(--spacing-2) var(--spacing-3);
+  border: var(--border-width) solid var(--color-spring-line); border-radius: var(--radius-spring-control);
+  background: color-mix(in srgb, var(--color-spring-forest) 45%, transparent);
+}
+[data-usage-chart] { color: var(--color-accent); padding: var(--spacing-2); border: var(--border-width) solid var(--color-spring-line); border-radius: var(--radius-spring-control); background: color-mix(in srgb, var(--color-spring-forest) 40%, transparent); }
+[data-usage-share] { height: 6px; border-radius: var(--radius-full); background: color-mix(in srgb, var(--color-text-primary) 10%, transparent); overflow: hidden; }
+[data-usage-share] > span { display: block; height: 100%; border-radius: inherit; background: var(--color-accent); transition: width var(--duration-slow) ease; }
+@media (max-width: 900px) { [data-right-sidebar][data-open="true"] { position: absolute; inset-block: 0; inset-inline-end: 0; z-index: 5; } }

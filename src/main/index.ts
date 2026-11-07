@@ -14,6 +14,7 @@ import { createProject, openProject } from './projects'
 import { NativeApps } from './native-apps'
 import { NativeControl } from './native-control'
 import { Skills } from './skills'
+import { usageSummary } from './usage'
 import { Orchestrator } from './orchestrator'
 import { listModels } from './models'
 import {spotify} from './spotify'
@@ -158,6 +159,7 @@ function installIPC(): void {
   ipcMain.handle('native:input', (event,request) => { trusted(event); return native.input(request,process.pid) })
   ipcMain.handle('native:permissions', event => { trusted(event); return native.permissions() })
   ipcMain.handle('native:settings', (event,kind) => { trusted(event); return native.settings(kind) })
+  ipcMain.handle('usage:summary', event => { trusted(event); return usageSummary() })
   ipcMain.handle('skills:list', (event,cwd) => { trusted(event); if (cwd !== undefined && (typeof cwd !== 'string' || cwd.length > 4096)) throw new Error('Invalid project path'); return skills.list(cwd) })
   ipcMain.handle('skills:add', async event => {
     const result = await dialog.showOpenDialog(trusted(event),{ title:'Choose a folder containing SKILL.md',properties:['openDirectory'] })

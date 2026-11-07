@@ -60,6 +60,15 @@ export interface RunEvent { at: number; taskId?: string; type: 'state' | 'owners
 export interface RunTask { id: string; title: string; role: WorkerRole; targetId: string; prompt: string; dependsOn: string[]; requiresApproval?: boolean; resources?: string[]; resourceKeys?: string[]; ownsResources?: boolean; result?: TaskResult; attemptsHistory?: { attempt: number; startedAt: number; endedAt?: number; targetId: string; error?: string; outcome?: string }[]; status: 'queued' | 'running' | 'paused' | 'completed' | 'failed' | 'cancelled'; output: string; attempts: number; startedAt?: number; endedAt?: number; error?: string; priority?: number }
 export interface SwarmRun { id: string; cwd?: string; prompt: string; intent?: RunIntent; status: 'planning' | 'awaiting_approval' | 'running' | 'paused' | 'reviewing' | 'completed' | 'failed' | 'cancelled'; tasks: RunTask[]; targets: RunTarget[]; summary: string; result?: TaskResult; startedAt: number; endedAt?: number; steering?: string[]; events?: RunEvent[]; persistenceError?: string; error?: string }
 export interface RunRequest { prompt: string; intent?: RunIntent; reviewPlan?: boolean; cwd: string; coordinator: string; model?: string; targets: RunTarget[]; providerIds: string[] | null; skillIds: string[]; concurrency: number; retries: number; timeoutMinutes: number }
+export interface UsageTotals { input: number; output: number; cached: number }
+export interface UsageRange { total: UsageTotals; claude: UsageTotals; codex: UsageTotals; series: { label: string; tokens: number }[] }
+export interface UsageSummary {
+  updatedAt: number
+  /** True until the first pass over the saved agent logs has finished. */
+  scanning: boolean
+  live: { perMinute: number[]; lastMinute: number; lastFive: number; today: UsageTotals }
+  ranges: { '7d': UsageRange; '30d': UsageRange; all: UsageRange }
+}
 export interface SpotifyState {state:'offline'|'playing'|'paused'|'stopped';title:string;artist:string;album:string;position:number;duration:number;/** The album art's dominant colour, as #rrggbb. */color?:string}
 export interface MediaAsset { id: string; name: string; mime: string; size: number; url: string }
 export interface SwarmBridge {
@@ -77,6 +86,7 @@ export interface SwarmBridge {
   apps: { list(): Promise<NativeAppRecord[]>; choose(replaceId?: string): Promise<NativeAppRecord | null>; open(id: string, background?: boolean): Promise<NativeAppRecord> }
   native: { windows(): Promise<NativeWindow[]>; prepare(id: string): Promise<void>; input(request: NativeInput): Promise<void>; resize(request: NativeSize): Promise<void>; menu(windowId: number): Promise<NativeMenuItem[]>; caret(windowId: number): Promise<NativeCaret>; permissions(): Promise<NativePermissions>; settings(kind: 'screen' | 'accessibility'): Promise<void> }
   git: { worktree(request: { cwd: string; name: string; existing?: string }): Promise<{ path: string; branch: string }> }
+  usage: { summary(): Promise<UsageSummary> }
   skills: { list(cwd?: string): Promise<SkillRecord[]>; add(): Promise<SkillRecord | null> }
   runtime: { snapshot(): Promise<RuntimeSnapshot>; setLimits(limits: RuntimeLimits): Promise<RuntimeSnapshot> }
   changes: { capture(runId: string): Promise<ChangeReviewReport>; apply(request: ReviewAction): Promise<ChangeReviewReport> }

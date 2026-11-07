@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AppShell, Theme, HStack, VStack, StackItem, Text, DropdownMenu } from '@astryxdesign/core'
+import { AppShell, Theme, HStack, VStack, StackItem, Text } from '@astryxdesign/core'
 import { Icons } from './lib/icons'
-const { Minus, Expand, X, FolderOpen, AppWindow, Terminal, PanelLeft, Search, Gauge } = Icons
+const { Minus, Expand, X, FolderOpen, PanelLeft, PanelRight, Search } = Icons
 import Button from './components/ui/code-button'
 import IconButton from './components/ui/animated-icon-button'
 import AsciiFlower from './components/ui/ascii-flower'
@@ -10,6 +10,7 @@ import DockLayout, { type DockControls } from './components/DockLayout'
 import { CommandPalette } from '@astryxdesign/core/CommandPalette'
 import { createStaticSource } from '@astryxdesign/core/Typeahead'
 import type { WorkspaceToolsSection } from './components/WorkspaceTools'
+import RightSidebar, { type QuickAction, type RightPanel } from './components/RightSidebar'
 import {connectRuns, useRun} from './lib/automation'
 import { useStatusReport } from './lib/status-report'
 import { useSoundCues } from './lib/sound-cues'
@@ -30,7 +31,6 @@ import { applyBody, emitThemeChange } from './lib/theme'
 // Dialogs that only open on demand load on demand, keeping them out of the startup bundle.
 // The launcher carries its own WebGL scenes; load it only when it is shown.
 const SplashScreen = lazy(() => import('./components/SplashScreen'))
-const WorkspaceTools = lazy(() => import('./components/WorkspaceTools'))
 const Settings = lazy(() => import('./components/Settings'))
 const AppLauncher = lazy(() => import('./components/AppLauncher'))
 const ShortcutSheet = lazy(() => import('./components/ShortcutSheet'))
@@ -79,6 +79,10 @@ export default function App() {
   const [shortcuts, setShortcuts] = useState(false)
   const [palette, setPalette] = useState(false)
   const [tools, setTools] = useState<WorkspaceToolsSection | null>(null)
+  const [rightOpen, setRightOpenState] = useState(() => readSetting<boolean>('rightSidebarOpen', false) === true)
+  const [rightPanel, setRightPanel] = useState<RightPanel>('Usage')
+  const setRightOpen = (open: boolean) => { setRightOpenState(open); try { saveSetting('rightSidebarOpen', open) } catch { /* a missed preference is not worth a toast */ } }
+  const openTool = (section: WorkspaceToolsSection) => { setTools(section); setRightPanel('Tools'); setRightOpen(true) }
   const [recoveryCount, setRecoveryCount] = useState(0)
   const [panelCount, setPanelCount] = useState(0)
   const [screensaver, setScreensaver] = useState(false)
@@ -182,7 +186,6 @@ export default function App() {
       if (event.key === 'Escape') {
         // Topmost first, so the dialog you can see is the one that closes.
         if (palette) { setPalette(false); return }
-        if (tools) { setTools(null); return }
         if (deleteRequest) { setDeleteRequest(null); return }
         if (closeRequest) { setCloseRequest(null); void window.swarm?.window.completeClose(false); return }
         if (shortcutsOpen.current) { shortcutsOpen.current = false; setShortcuts(false); return }
@@ -390,13 +393,22 @@ export default function App() {
     {id:'navigation',label:rail ? 'Collapse navigation':'Expand navigation',run:() => setRail(!rail),group:'View'},
     {id:'focus',label:focusMode ? 'Leave focus mode':'Enter focus mode',run:() => setFocusMode(!focusMode),group:'View'},
     {id:'layout-grid',label:'Arrange panes in a 2 × 2 grid',run:() => guarded(() => dock.current?.grid(2,2)),group:'Layouts'},
-    ...(['Resources','Stats','Recovery','Changes','Connections'] as WorkspaceToolsSection[]).map(section => ({id:`tools:${section}`,label:`${section === 'Connections' ? 'Provider diagnostics':section === 'Changes' ? 'Review agent changes':section === 'Recovery' ? 'Recover interrupted runs':section === 'Stats' ? 'Swarm stats':'Resource usage and run limits'}`,run:() => setTools(section),group:'Workspace tools'})),
+    ...(['Resources','Stats','Recovery','Changes','Connections'] as WorkspaceToolsSection[]).map(section => ({id:`tools:${section}`,label:`${section === 'Connections' ? 'Provider diagnostics':section === 'Changes' ? 'Review agent changes':section === 'Recovery' ? 'Recover interrupted runs':section === 'Stats' ? 'Swarm stats':'Resource usage and run limits'}`,run:() => openTool(section),group:'Workspace tools'})),
+    {id:'usage',label:'Show token usage',run:() => {setRightPanel('Usage');setRightOpen(true)},group:'Workspace tools'},
+    {id:'right-sidebar',label:rightOpen ? 'Hide right sidebar':'Show right sidebar',run:() => setRightOpen(!rightOpen),group:'View'},
     ...['Interface','Appearance','Connections','Terminal','Keyboard shortcuts','Layout Defaults'].map(section => ({id:`settings:${section}`,label:`Settings: ${section}`,run:() => {setSettingsSection(section);setSettings(true)},group:'Settings'})),
     ...agents.map(agent => ({id:`agent:${agent.id}`,label:`Jump to agent ${agent.number}: ${agent.name || agent.preset}`,run:() => {if (!dock.current?.reveal(agent.panel)) notify('This agent pane is no longer available.','error')},group:'Open agents'})),
     ...savedNames.map(name => ({id:`layout:${name}`,label:`Load layout: ${name}`,run:() => guarded(() => dock.current?.load(name)),group:'Saved layouts'}))
   ]
   const commandKey = commands.map(command => `${command.id}:${command.label}`).join('\n')
   const commandSource = useMemo(() => createStaticSource(commands.map(command => ({id:command.id,label:command.label,auxiliaryData:{group:command.group}}))),[commandKey])
+  const quickActions: QuickAction[] = [
+    ...presets.map(item => ({ group: 'Agents', label: item.label, onSelect: () => dock.current?.addAgent(item.id) })),
+    { group: 'Programs', label: 'Mac Apps', onSelect: () => launchpad() },
+    { group: 'Programs', label: 'Models', onSelect: () => { setProgramTarget(null); setLauncherTab('Models'); setAppLauncher(true) } },
+    { group: 'Workspace', label: 'Open or create project…', onSelect: setup },
+    { group: 'Workspace', label: 'Remove workspace setup…', destructive: true, onSelect: () => setDeleteRequest({ kind: 'swarm' }) }
+  ]
   return <Theme theme={theme} mode="dark"><WorkspaceContext.Provider value={{ directory: project?.path ?? '', notify }}>
     {/* Dockview stays mounted so a staged project can finish initializing. */}
     <VStack inert={splash} aria-hidden={splash} style={{position:'absolute',inset:0,visibility:splash ? 'hidden':'visible',opacity:splash ? 0:1}}>
@@ -404,30 +416,27 @@ export default function App() {
     <AppShell height="fill" variant="surface" contentPadding={0} mobileNav={{ breakpoint: 'none' }}
       topNav={<HStack data-window-drag data-workspace-header height="var(--swarm-header-height)" paddingInline={2} gap={1.5} vAlign="center" style={{ borderBottom: 'var(--border-width) solid var(--color-border)',background:'var(--color-spring-glass)',minWidth:0 }}>
         <HStack data-window-controls gap={1} paddingInlineEnd={1} style={{flexShrink:0}}>
-          <IconButton label="Close window" variant="ghost" size="sm" icon={<X />} style={{borderRadius:'var(--radius-full)',background:'var(--color-background-popover)'}} onClick={() => window.swarm?.window.close()} />
-          <IconButton label="Minimize window" variant="ghost" size="sm" icon={<Minus />} style={{borderRadius:'var(--radius-full)',background:'var(--color-background-surface)'}} onClick={() => window.swarm?.window.minimize()} />
-          <IconButton label="Maximize window" variant="ghost" size="sm" icon={<Expand />} style={{borderRadius:'var(--radius-full)',background:'var(--color-background-body)'}} onClick={() => window.swarm?.window.maximize()} />
+          <IconButton label="Close window" variant="ghost" size="sm" icon={<X />} onClick={() => window.swarm?.window.close()} />
+          <IconButton label="Minimize window" variant="ghost" size="sm" icon={<Minus />} onClick={() => window.swarm?.window.minimize()} />
+          <IconButton label="Maximize window" variant="ghost" size="sm" icon={<Expand />} onClick={() => window.swarm?.window.maximize()} />
         </HStack>
         <IconButton data-navigation-toggle label="Toggle navigation" aria-expanded={rail} variant="ghost" size="sm" icon={<PanelLeft />} onClick={() => setRail(!rail)} />
         <Button data-project-switcher label={project?.name ?? 'Choose project'} variant="ghost" icon={<FolderOpen />} onClick={setup} style={{minWidth:0,maxWidth:'var(--swarm-project-rail)'}} />
         {project?.path && <Text data-project-path aria-label="Project directory path" type="supporting" color="secondary" style={{minWidth:0,maxWidth:'min(26vw, 360px)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{project.path}</Text>}
         <StackItem size="fill" />
-        {recoveryCount > 0 && <Button label={`${recoveryCount} interrupted run${recoveryCount === 1 ? '' : 's'}`} variant="ghost" size="sm" onClick={() => setTools('Recovery')} />}
+        {recoveryCount > 0 && <Button label={`${recoveryCount} interrupted run${recoveryCount === 1 ? '' : 's'}`} variant="ghost" size="sm" onClick={() => openTool('Recovery')} />}
         <IconButton label="Search commands" tooltip="Search commands · ⌘⇧P" icon={<Search />} variant="ghost" onClick={() => setPalette(true)} />
-        <IconButton label="Workspace tools" tooltip="Resources & workspace tools" icon={<Gauge />} variant="ghost" onClick={() => setTools('Resources')} />
+        <IconButton data-right-toggle label="Toggle usage and tools sidebar" aria-expanded={rightOpen} tooltip="Usage & tools" icon={<PanelRight />} variant="ghost" onClick={() => setRightOpen(!rightOpen)} />
       </HStack>}
 
-      sideNav={<VStack height="100%" style={{display:rail && !focusMode ? 'flex':'none'}}><Sidebar project={project} projects={[...(project ? [project]:[]),...projects.recent.filter(item => item.path !== project?.path)]} opening={openingProject} onOpenProject={next => void openKnownProject(next)} onSetup={setup} onSettings={(section='Interface')=>{setSettingsSection(section);setSettings(true)}} onDeleteSelectedAgents={requestDeleteSelectedAgents} onReveal={id => dock.current?.reveal(id) ?? false} onMoveBefore={(panelId, targetId) => dock.current?.moveBefore(panelId, targetId) ?? false} addMenu={<DropdownMenu menuWidth={256} hasChevron={prefs.navigation !== 'icons'} button={{label:'Add agent',isIconOnly:prefs.navigation === 'icons',size:'sm',variant:'ghost',icon:<Terminal/>}} items={[
-        {type:'section',title:'Shells & agents',items:presets.map(item=>({label:item.label,onClick:()=>dock.current?.addAgent(item.id)}))},
-        {type:'section',title:'Programs',items:[{label:'Mac Apps',icon:AppWindow,onClick:()=>launchpad()},{label:'Models',onClick:()=>{setProgramTarget(null);setLauncherTab('Models');setAppLauncher(true)}}]},
-        {type:'section',title:'Workspace',items:[{label:'Remove workspace setup…',onClick:()=>setDeleteRequest({kind:'swarm'})}]}
-      ]}/>} /></VStack>}>
+      sideNav={<VStack height="100%" style={{display:rail && !focusMode ? 'flex':'none'}}><Sidebar project={project} projects={[...(project ? [project]:[]),...projects.recent.filter(item => item.path !== project?.path)]} opening={openingProject} onOpenProject={next => void openKnownProject(next)} onSetup={setup} onSettings={(section='Interface')=>{setSettingsSection(section);setSettings(true)}} onDeleteSelectedAgents={requestDeleteSelectedAgents} onReveal={id => dock.current?.reveal(id) ?? false} onMoveBefore={(panelId, targetId) => dock.current?.moveBefore(panelId, targetId) ?? false} /></VStack>}>
       <HStack height="100%" width="100%" style={{position:'relative',minWidth:0}} vAlign="stretch">
       <VStack as="section" aria-label="Workspace" id="swarm-workspace" tabIndex={-1} height="100%" style={{flex:1,minWidth:0,position:'relative',isolation:'isolate',overflow:'hidden',background:'var(--color-background-body)'}} data-swarm-workspace>
         {!splash && prefs.flowerEnabled && <AsciiFlower paused={panelCount > 0} />}
-        {!focusMode && <VStack as="section" aria-label="Task composer" data-dispatch-dock><CommandDeck onAssignments={run => dock.current?.assignments(run)} onOpenHarness={command=>dock.current?.addAgent(command as AgentPreset)}/></VStack>}
         <StackItem size="fill" style={{ minHeight: 0, overflow: 'hidden',position:'relative',zIndex:1 }}><DockLayout key={project ? `${project.path}:${project.updatedAt}` : 'scratch'} ref={dock} project={project} onInitialized={initialized} onPanelCount={setPanelCount} onOpenProject={setup} onAddAgent={() => dock.current?.addAgent(prefs.defaultHarness)} /></StackItem>
+        {!focusMode && <VStack as="section" aria-label="Task composer" data-dispatch-dock><CommandDeck onAssignments={run => dock.current?.assignments(run)} onOpenHarness={command=>dock.current?.addAgent(command as AgentPreset)}/></VStack>}
       </VStack>
+      <RightSidebar open={rightOpen && !focusMode} onOpenChange={setRightOpen} panel={rightPanel} onPanel={setRightPanel} section={tools} onSection={setTools} onSettings={section => {setSettingsSection(section);setSettings(true)}} actions={quickActions} />
       </HStack>
     </AppShell>
     </VStack>
@@ -439,7 +448,6 @@ export default function App() {
     </HStack>}
     {palette && !splash && <CommandPalette data-spring-dialog isOpen label="Workspace commands" onOpenChange={setPalette} searchSource={commandSource} onValueChange={id => {setPalette(false);commands.find(command => command.id === id)?.run()}} />}
     <Suspense fallback={null}>
-    {tools && !splash && <WorkspaceTools initialSection={tools} onClose={() => setTools(null)} onSettings={section => {setTools(null);setSettingsSection(section);setSettings(true)}} />}
     {settings && <Settings initialSection={settingsSection} savedNames={savedNames} draftName={draftName} nameProblem={nameProblem} grid={grid} swarmSize={swarmSize} onClose={() => setSettings(false)} onSetup={setup} project={project} onDraftName={value => { setDraftName(value); setNameProblem('') }} onGrid={setGrid} onSwarmSize={setSwarmSize} onPreset={id => guarded(() => { dock.current?.preset(id); setSettings(false) })} onGridApply={() => guarded(() => { dock.current?.grid(grid.columns,grid.rows); setSettings(false) })} onSwarmApply={() => guarded(() => { dock.current?.swarm(swarmSize); setSettings(false) })} onSplit={side => { dock.current?.add('terminal',side); setSettings(false) }} onAddTab={() => { dock.current?.add('terminal','within'); setSettings(false) }} onFocus={() => { dock.current?.focus(); setSettings(false) }} onSave={saveLayout} onLoad={name => guarded(() => { dock.current?.load(name); setSettings(false) })} onResume={() => guarded(() => { dock.current?.resume(); setSettings(false) })} onRemove={removeLayout} onRename={renameLayout} />}
     {appLauncher && <AppLauncher initialTab={launcherTab} onAgent={(preset,model) => { if (programTarget) { if (live.some(agent => agent.panel === programTarget) && !window.confirm('Changing this program stops its running session. Continue?')) return; dock.current?.replaceProgram(programTarget,{preset,model,task:'',custom:prefs.defaultCommand}) } else dock.current?.addAgent(preset,model) }} onMirror={native => { if (programTarget) { if (live.some(agent => agent.panel === programTarget) && !window.confirm('Changing this program stops its running session. Continue?')) return; dock.current?.replaceProgram(programTarget,native) } else dock.current?.addNative(native) }} onClose={() => setAppLauncher(false)} />}
     {shortcuts && <ShortcutSheet onClose={() => setShortcuts(false)} />}

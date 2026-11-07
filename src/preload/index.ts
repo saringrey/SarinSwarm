@@ -21,6 +21,7 @@ const bridge: SwarmBridge = {
   apps: { list: () => ipcRenderer.invoke('apps:list'), choose: replaceId => ipcRenderer.invoke('apps:choose', replaceId), open: (id,background) => ipcRenderer.invoke('apps:open', id,background) },
   native: { windows:() => ipcRenderer.invoke('native:windows'), prepare:id => ipcRenderer.invoke('native:prepare',id), input:request => ipcRenderer.invoke('native:input',request), resize:request => ipcRenderer.invoke('native:resize',request), menu:windowId => ipcRenderer.invoke('native:menu',windowId), caret:windowId => ipcRenderer.invoke('native:caret',windowId), permissions:() => ipcRenderer.invoke('native:permissions'), settings:kind => ipcRenderer.invoke('native:settings',kind) },
   git: { worktree: request => ipcRenderer.invoke('git:worktree', request) },
+  usage: { summary:() => ipcRenderer.invoke('usage:summary') },
   skills: { list:cwd => ipcRenderer.invoke('skills:list',cwd), add:() => ipcRenderer.invoke('skills:add') },
   runtime: { snapshot: () => ipcRenderer.invoke('runtime:snapshot'), setLimits: limits => ipcRenderer.invoke('runtime:limits',limits) },
   changes: { capture: runId => ipcRenderer.invoke('changes:capture',runId), apply: request => ipcRenderer.invoke('changes:apply',request) },

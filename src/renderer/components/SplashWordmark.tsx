@@ -6,9 +6,9 @@ import { INTRO_MS, launchedAt, randomGlyph } from './LaunchIntro'
 const NAME = 'sarinswarm'
 const LINE = 62
 /** Share of the window height, at each edge, over which the lettering decays. */
-const DECAY_ZONE = .2
+const DECAY_ZONE = .11
 /** How often the corrupted glyphs reshuffle, in ms. */
-const FLICKER_MS = 70
+const FLICKER_MS = 220
 
 // Stable per-letter noise so still mode decays the same way every time.
 const hash = (row: number, column: number) => {
@@ -58,8 +58,8 @@ export default function SplashWordmark() {
         const baseline = row * LINE + offset
         const edge = Math.min(baseline - LINE * .35, height - baseline + LINE * .35)
         const decay = Math.min(1, Math.max(0, 1 - edge / zone))
-        const opacity = String(Math.max(0, 1 - decay ** 1.6))
-        const jitter = decay > .55 && flicker && !still ? (Math.random() - .5) * 10 * decay : 0
+        const opacity = String(Math.max(0, 1 - decay ** 2.2))
+        const jitter = decay > .7 && flicker && !still ? (Math.random() - .5) * 3 * decay : 0
         lines.forEach(layer => {
           const line = layer[row]
           line.style.opacity = opacity
@@ -68,9 +68,9 @@ export default function SplashWordmark() {
         if (!flicker) continue
         for (let column = 0; column < NAME.length; column++) {
           const noise = still ? hash(row, column) : Math.random()
-          const corrupt = noise < decay ** 1.15
+          const corrupt = noise < decay ** 1.6 * .8
           const glyph = corrupt ? randomGlyph() : NAME[column]
-          const alpha = corrupt ? String(.35 + (still ? hash(column, row) : Math.random()) * .65) : '1'
+          const alpha = corrupt ? String(.55 + (still ? hash(column, row) : Math.random()) * .45) : '1'
           letters.forEach(layer => {
             const letter = layer[row * NAME.length + column]
             if (letter.textContent !== glyph) letter.textContent = glyph

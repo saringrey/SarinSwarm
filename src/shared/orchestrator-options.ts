@@ -27,6 +27,12 @@ export function filterConfiguredModels(models:ModelRecord[],providers:ProviderRe
   if(providers.some(provider=>provider.id==='opencode')) openCodeAccounts.forEach(id=>configured.add(id))
   return models.filter(model=>configured.has(model.provider))
 }
+/** Models a harness accepts by name even when no local config lists them; the CLI resolves each alias to the newest release. */
+const KNOWN_MODELS:Record<string,{value:string;label:string}[]>={
+  claude:[{value:'opus',label:'Claude Opus (latest)'},{value:'sonnet',label:'Claude Sonnet (latest)'},{value:'haiku',label:'Claude Haiku (latest)'}]
+}
 export function coordinatorModels(command:string,models:ModelRecord[]):{value:string;label:string}[] {
-  return [{value:'',label:'Configured CLI default'},...models.filter(model=>command==='opencode'||model.provider===families[command]).map(model=>({value:command==='opencode'?model.id:model.name,label:command==='opencode'?`${model.name} · ${model.provider}`:model.name}))]
+  const listed=models.filter(model=>command==='opencode'||model.provider===families[command]).map(model=>({value:command==='opencode'?model.id:model.name,label:command==='opencode'?`${model.name} · ${model.provider}`:model.name}))
+  const known=(KNOWN_MODELS[command]??[]).filter(model=>!listed.some(item=>item.value===model.value))
+  return [{value:'',label:'Configured CLI default'},...known,...listed]
 }

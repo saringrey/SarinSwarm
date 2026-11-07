@@ -3,6 +3,7 @@ import { readFile, readdir, realpath, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
 import type { SkillRecord } from '../shared/bridge'
+import { builtinContext, builtinSkills } from './builtin-skills'
 
 export class Skills {
   constructor(private userData: string) {}
@@ -30,7 +31,8 @@ export class Skills {
       } catch { }
     }
     for (const path of await this.extras()) { try { result.push(await this.record(path, 'Added')) } catch { } }
-    return [...new Map(result.map(item => [item.id,item])).values()].sort((a,b) => a.name.localeCompare(b.name))
+    const own = [...new Map(result.map(item => [item.id,item])).values()].sort((a,b) => a.name.localeCompare(b.name))
+    return [...builtinSkills(), ...own]
   }
   async add(path: string): Promise<SkillRecord> {
     const item = await this.record(path, 'Added')
@@ -38,8 +40,8 @@ export class Skills {
     return item
   }
   async context(ids: string[], cwd: string): Promise<string> {
-    const selected = (await this.list(cwd)).filter(item => ids.includes(item.id)).slice(0,8)
-    let context = ''
+    const selected = (await this.list(cwd)).filter(item => ids.includes(item.id) && !item.path.startsWith('builtin:')).slice(0,8)
+    let context = builtinContext(ids)
     for (const item of selected) context += `\n<skill name=${JSON.stringify(item.name)}>\n${(await readFile(join(item.path,'SKILL.md'),'utf8')).slice(0,8000)}\n</skill>\n`
     return context.slice(0,32000)
   }
