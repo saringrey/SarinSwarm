@@ -8,7 +8,7 @@ const LINE = 62
 /** Share of the window height, at each edge, over which the lettering decays. */
 const DECAY_ZONE = .11
 /** How often the corrupted glyphs reshuffle, in ms. */
-const FLICKER_MS = 600
+const FLICKER_MS = 280
 
 // Stable per-letter noise so still mode decays the same way every time.
 const hash = (row: number, column: number) => {
@@ -49,33 +49,41 @@ export default function SplashWordmark() {
     const lines = scrollers.map(group => [...group.querySelectorAll<SVGTextElement>('text')])
     const period = 3600 / Math.max(prefs.animationSpeed, .1)
     const zone = height * DECAY_ZONE
-    let frame = 0, lastFlicker = -Infinity
+    let frame = 0, lastTick = -Infinity
+    // Which letters are currently scrambled, and the glyph each one shows.
+    const shown: (string | null)[] = Array(rows * NAME.length).fill(null)
     const paint = (now: number) => {
       const offset = still ? 0 : -((now % period) / period) * LINE
-      const flicker = still || now - lastFlicker >= FLICKER_MS
-      if (flicker) lastFlicker = now
+      const tick = !still && now - lastTick >= FLICKER_MS
+      if (tick) lastTick = now
+      const corrupt: number[] = []
       for (let row = 0; row < rows; row++) {
         const baseline = row * LINE + offset
         const edge = Math.min(baseline - LINE * .35, height - baseline + LINE * .35)
         const decay = Math.min(1, Math.max(0, 1 - edge / zone))
         const opacity = String(Math.max(0, 1 - decay ** 2.2))
-        const jitter = decay > .7 && flicker && !still ? (Math.random() - .5) * 3 * decay : 0
-        lines.forEach(layer => {
-          const line = layer[row]
-          line.style.opacity = opacity
-          if (flicker) line.setAttribute('x', String(jitter))
-        })
-        if (!flicker) continue
+        lines.forEach(layer => { layer[row].style.opacity = opacity })
         for (let column = 0; column < NAME.length; column++) {
-          const noise = still ? hash(row, column) : Math.random()
-          const corrupt = noise < decay ** 1.6 * .8
-          const glyph = corrupt ? randomGlyph() : NAME[column]
-          const alpha = corrupt ? String(.55 + (still ? hash(column, row) : Math.random()) * .45) : '1'
-          letters.forEach(layer => {
-            const letter = layer[row * NAME.length + column]
-            if (letter.textContent !== glyph) letter.textContent = glyph
-            letter.style.opacity = alpha
-          })
+          const index = row * NAME.length + column
+          // Each letter has a fixed threshold, so it joins the decay once and stays scrambled until it recovers.
+          const scrambled = hash(row, column) < decay ** 1.6 * .8
+          if (!scrambled) {
+            if (shown[index] !== null) { shown[index] = null; letters.forEach(layer => { layer[index].textContent = NAME[column]; layer[index].style.opacity = '1' }) }
+            continue
+          }
+          corrupt.push(index)
+          if (shown[index] === null) {
+            shown[index] = randomGlyph()
+            letters.forEach(layer => { layer[index].textContent = shown[index]; layer[index].style.opacity = String(.6 + hash(column, row) * .4) })
+          }
+        }
+      }
+      // Only one or two scrambled letters change glyph per beat.
+      if (tick && corrupt.length) {
+        for (let n = Math.random() < .5 ? 1 : 2; n > 0; n--) {
+          const index = corrupt[Math.floor(Math.random() * corrupt.length)]
+          shown[index] = randomGlyph()
+          letters.forEach(layer => { layer[index].textContent = shown[index] })
         }
       }
       scrollers.forEach(group => group.setAttribute('transform', `translate(0 ${offset})`))

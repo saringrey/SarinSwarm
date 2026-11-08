@@ -7,6 +7,23 @@ import {useOrchestrator,type OrchestratorCatalog} from '../lib/orchestrator'
 import {COORDINATORS,coordinatorModels} from '../../shared/orchestrator-options'
 import DialogHeader from './ui/dialog-header'
 
+/** The orchestrator in use, as a quiet caret menu: every signed-in orchestrator and its models, plus setup. */
+export function OrchestratorPicker({catalog,onSetup}:{catalog:OrchestratorCatalog;onSetup():void}) {
+  const prefs=useAutomation()
+  const value=catalog.ready?`${prefs.coordinator}::${prefs.model}`:'__setup'
+  const options=[
+    ...catalog.choices.map(choice=>({type:'section' as const,label:choice.label,options:coordinatorModels(choice.command,catalog.models).map(model=>({value:`${choice.command}::${model.value}`,label:model.value?`${choice.label} · ${model.label}`:`${choice.label} · default`}))})),
+    {type:'section' as const,label:'More',options:[{value:'__setup',label:catalog.ready?'Configure orchestrator…':'Set up orchestrator…'}]}
+  ]
+  return <div data-orchestrator-picker data-ready={catalog.ready}>
+    <Selector label="Orchestrator" isLabelHidden size="sm" width="auto" value={value} options={options} isDisabled={catalog.loading&&!catalog.choices.length} onChange={next=>{
+      if(next==='__setup'){onSetup();return}
+      const [coordinator,model]=String(next).split('::')
+      setAutomation({coordinator,model})
+    }}/>
+  </div>
+}
+
 export function OrchestratorControl({catalog,onSetup,compact=false}:{catalog:OrchestratorCatalog;onSetup():void;compact?:boolean}) {
   return <HStack data-orchestrator-control gap={2} vAlign="center" wrap="wrap">
     <StatusDot variant={catalog.ready?'success':'neutral'} label={catalog.loading?'Checking orchestrator':catalog.ready?'Orchestrator configured':'Orchestrator not configured'}/>

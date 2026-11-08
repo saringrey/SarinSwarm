@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppShell, Theme, HStack, VStack, StackItem, Text } from '@astryxdesign/core'
 import { Icons } from './lib/icons'
-const { Minus, Expand, X, FolderOpen, PanelLeft, PanelRight, Search } = Icons
+const { Minus, Expand, X, FolderOpen, PanelLeft, PanelRight } = Icons
 import Button from './components/ui/code-button'
 import IconButton from './components/ui/animated-icon-button'
 import AsciiFlower from './components/ui/ascii-flower'
@@ -425,7 +425,6 @@ export default function App() {
         {project?.path && <Text data-project-path aria-label="Project directory path" type="supporting" color="secondary" style={{minWidth:0,maxWidth:'min(26vw, 360px)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{project.path}</Text>}
         <StackItem size="fill" />
         {recoveryCount > 0 && <Button label={`${recoveryCount} interrupted run${recoveryCount === 1 ? '' : 's'}`} variant="ghost" size="sm" onClick={() => openTool('Recovery')} />}
-        <IconButton label="Search commands" tooltip="Search commands · ⌘⇧P" icon={<Search />} variant="ghost" onClick={() => setPalette(true)} />
         <IconButton data-right-toggle label="Toggle usage and tools sidebar" aria-expanded={rightOpen} tooltip="Usage & tools" icon={<PanelRight />} variant="ghost" onClick={() => setRightOpen(!rightOpen)} />
       </HStack>}
 

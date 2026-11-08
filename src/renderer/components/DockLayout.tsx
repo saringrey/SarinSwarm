@@ -220,6 +220,15 @@ export default forwardRef<DockControls, { project: Project | null; onInitialized
     catch (error) { notify(`Layout save failed: ${String(error)}`) }
   }
   function replaceSequence(next: number): void { sequence.current = next }
+  /** Where a new pane goes: split the roomiest group along its long side, or tab into it once a split would be too cramped. */
+  function roomyPosition(api: DockviewApi): {referenceGroup: string, direction: 'right' | 'below' | 'within'} | undefined {
+    const groups = api.groups
+    if (!groups.length) return undefined
+    const group = groups.reduce((best, item) => item.width * item.height > best.width * best.height ? item : best)
+    const wide = group.width >= group.height * 1.2
+    const room = wide ? group.width / 2 : group.height / 2
+    return {referenceGroup: group.id, direction: room < (wide ? 300 : 200) ? 'within' : wide ? 'right' : 'below'}
+  }
   /** Opens one panel, respecting the same ceilings `validLayout` enforces on load. */
   function addOne(kind: PanelKind, direction: 'right' | 'below' | 'within' = 'right'): boolean {
     if(kind === 'gif') return false
@@ -228,7 +237,7 @@ export default forwardRef<DockControls, { project: Project | null; onInitialized
     if (!api || kind === 'native' || kind === 'workflow') return false
     if (api.panels.length >= 40 || (kind === 'terminal' && api.panels.filter(panel => panel.view.contentComponent === 'terminal').length >= AGENT_LIMIT)) { notify('Workspace panel limit reached.'); return false }
     const number = sequence.current++
-    api.addPanel<DockParams>({ id: `${kind}-${crypto.randomUUID()}`, component: kind, tabComponent: 'pane', title: panelName(kind, kind === 'terminal' ? number : undefined), params: { preset: getPreferences().defaultHarness, custom: getPreferences().defaultCommand, number, ...tabParams(kind, kind === 'terminal' ? number : undefined) }, renderer: 'always', position: api.activePanel ? { referencePanel: api.activePanel.id, direction } : undefined })
+    api.addPanel<DockParams>({ id: `${kind}-${crypto.randomUUID()}`, component: kind, tabComponent: 'pane', title: panelName(kind, kind === 'terminal' ? number : undefined), params: { preset: getPreferences().defaultHarness, custom: getPreferences().defaultCommand, number, ...tabParams(kind, kind === 'terminal' ? number : undefined) }, renderer: 'always', position: direction === 'right' ? roomyPosition(api) : api.activePanel ? { referencePanel: api.activePanel.id, direction } : undefined })
     return true
   }
   function inspectTask(runId: string,taskId: string): boolean {
@@ -261,7 +270,7 @@ export default forwardRef<DockControls, { project: Project | null; onInitialized
       if (!api) return
       if (api.panels.length >= 40 || api.panels.filter(p => p.view.contentComponent === 'terminal').length >= AGENT_LIMIT) {notify('Workspace panel limit reached.');return}
       const number = sequence.current++
-      api.addPanel({id:`agent-${crypto.randomUUID()}`,component:'terminal',tabComponent:'pane',title:`Agent ${number}`,params:{preset,model,number,kind:'terminal'},renderer:'always',position:api.activePanel ? {referencePanel:api.activePanel.id,direction:'right'}:undefined})
+      api.addPanel({id:`agent-${crypto.randomUUID()}`,component:'terminal',tabComponent:'pane',title:`Agent ${number}`,params:{preset,model,number,kind:'terminal'},renderer:'always',position:roomyPosition(api)})
       syncHeaders()
     },
     addCommand(command,title) {
@@ -269,7 +278,7 @@ export default forwardRef<DockControls, { project: Project | null; onInitialized
       if (!api) return
       if (api.panels.length >= 40 || api.panels.filter(p => p.view.contentComponent === 'terminal').length >= AGENT_LIMIT) {notify('Workspace panel limit reached.');return}
       const number = sequence.current++
-      api.addPanel({id:`agent-${crypto.randomUUID()}`,component:'terminal',tabComponent:'pane',title,params:{preset:'custom',custom:command,autostart:true,number,kind:'terminal',appearance:normalizePane({title})},renderer:'always',position:api.activePanel ? {referencePanel:api.activePanel.id,direction:'right'}:undefined})
+      api.addPanel({id:`agent-${crypto.randomUUID()}`,component:'terminal',tabComponent:'pane',title,params:{preset:'custom',custom:command,autostart:true,number,kind:'terminal',appearance:normalizePane({title})},renderer:'always',position:roomyPosition(api)})
       syncHeaders()
     },
     addNative(window) {
@@ -278,7 +287,7 @@ export default forwardRef<DockControls, { project: Project | null; onInitialized
       const id = `native-${window.windowId}`
       const existing = api.panels.find(panel => panel.view.contentComponent === 'native' && panel.params?.window?.windowId === window.windowId)
       if (existing) {existing.api.setActive();return}
-      api.addPanel({id,component:'native',tabComponent:'pane',title:window.appName,params:{window,kind:'native'},renderer:'always',position:api.activePanel ? {referencePanel:api.activePanel.id,direction:'right'}:undefined});syncHeaders()
+      api.addPanel({id,component:'native',tabComponent:'pane',title:window.appName,params:{window,kind:'native'},renderer:'always',position:roomyPosition(api)});syncHeaders()
     },
     replaceProgram(panelId,program) {
       const api = dock.current,panel = api?.getPanel(panelId)

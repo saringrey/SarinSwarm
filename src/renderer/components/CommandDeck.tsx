@@ -3,10 +3,10 @@ import { HStack, StackItem, StatusDot, Text, VStack } from '@astryxdesign/core'
 import Button from './ui/code-button'
 import IconButton from './ui/animated-icon-button'
 import { Icons } from '../lib/icons'
-const { ArrowUpRight, Send, Square, ChevronDown, ChevronUp, Minus } = Icons
+const { ArrowUpRight, ArrowUp, MessageSquare, Send, Square, ChevronDown, ChevronUp } = Icons
 import BroadcastDeck from './BroadcastDeck'
 import SkillsBar from './SkillPicker'
-import OrchestratorSetup,{OrchestratorControl} from './OrchestratorSetup'
+import OrchestratorSetup,{OrchestratorPicker} from './OrchestratorSetup'
 import {useOrchestrator} from '../lib/orchestrator'
 import { selectRunTask, useAutomation, useRun } from '../lib/automation'
 import { useSessions, runtimeLabel } from '../lib/sessions'
@@ -174,25 +174,6 @@ export default function CommandDeck({
     }
   }
 
-  function toggleTarget(target: RunTarget): void {
-    const mention = `@${target.mention ?? missionMention(target.name)}`
-    setPrompt(current => {
-      const parts = current.split(/(\s+)/)
-      const index = parts.findIndex(part => part.toLowerCase() === mention.toLowerCase())
-      if (index >= 0) {
-        parts.splice(index, 1)
-        return parts.join('').replace(/[ \t]+/g, ' ').trim()
-      }
-      const base = current.trimEnd()
-      return `${base}${base ? ' ' : ''}${mention} `
-    })
-    requestAnimationFrame(() => input.current?.focus())
-  }
-
-  function routeToAll(): void {
-    setPrompt(current => current.replace(/(^|\s)@[\w.-]+(?=\s|$)/g, '$1').replace(/[ \t]+/g, ' ').trim())
-    requestAnimationFrame(() => input.current?.focus())
-  }
 
   async function control(action: 'pause' | 'resume' | 'cancel' | 'approve'): Promise<void> {
     if (!run || !window.swarm || busy) return
@@ -259,74 +240,41 @@ export default function CommandDeck({
         <Button id="mission-composer-restore" data-composer-toggle label={collapsed ? 'Expand & steer' : 'Collapse'} icon={collapsed ? <ChevronDown /> : <ChevronUp />} size="sm" variant="secondary" aria-expanded={!collapsed} aria-controls="mission-composer-body" onClick={() => { if (collapsed) restore(); else minimize() }} />
       </HStack>}
       <VStack id="mission-composer-body" gap={2} hidden={collapsed} style={{ display: collapsed ? 'none' : undefined }}>
-      <HStack className="mission-composer-head" vAlign="center" gap={2}>
-        <Text className="mission-composer-kicker" type="label">{running ? 'STEER RUN' : 'TASKING'}</Text>
-        <StackItem size="fill" />
-        <OrchestratorControl catalog={orchestrator} onSetup={()=>setSetupOrchestrator(true)} compact/>
-        <HStack className="mission-mode-switch" role="group" aria-label="Task or message" gap={1}>
-          <Button data-mission-mode="task" label="Task" size="sm" variant={mode === 'Task' ? 'secondary' : 'ghost'} aria-pressed={mode === 'Task'} onClick={() => setMode('Task')} />
-          <Button data-mission-mode="broadcast" label="Message" size="sm" variant={mode === 'Broadcast' ? 'secondary' : 'ghost'} aria-pressed={mode === 'Broadcast'} onClick={() => setMode('Broadcast')} />
-        </HStack>
-        <IconButton id="mission-composer-minimize" label="Minimize tasking" icon={<Minus />} size="sm" variant="ghost" aria-expanded={!collapsed} aria-controls="mission-composer-body" onClick={minimize} />
-      </HStack>
-
       {mode === 'Broadcast' ? (
         <VStack className="mission-broadcast-panel"><BroadcastDeck /></VStack>
       ) : (
-        <>
-          <HStack className="mission-editor-row" vAlign="center" gap={2}>
-          <VStack className="mission-brief-field" style={{flex:1}}>
-            <textarea
-              ref={input}
-              aria-label="Task instructions"
-              aria-describedby={running ? 'mission-instructions-hint' : 'mission-instructions-hint mission-mode-hint'}
-              aria-keyshortcuts="Control+Tab Control+Shift+Tab"
-              rows={1}
-              maxLength={32000}
-              value={prompt}
-              onChange={event => setPrompt(event.target.value)}
-              onKeyDown={onKeyDown}
-              placeholder={running ? 'Describe the next direction for this run…' : 'Describe the task. Add constraints or @mention an agent…'}
-            />
-          </VStack>
-
-            <Text id="mission-instructions-hint" className="sr-only">{running ? '⌘ / Ctrl + Enter to steer' : '⌘ / Ctrl + Enter to launch'}</Text>
-            <Button
-              data-mission-submit
-              label={running ? 'Queue update' : 'Run task'}
-              icon={running ? <Send /> : <ArrowUpRight />}
-              variant="primary"
-              size="md"
-              isLoading={busy}
-              isDisabled={busy || (running ? !canSteer : !canRun)}
-              onClick={submit}
-            />
-          </HStack>
-          {!running && <SkillsBar />}
-          {!running && <HStack gap={2} vAlign="center">
-            <Text type="label" role="status" aria-label="Current task mode" aria-atomic="true" data-mission-current-intent={intent}>{intent[0].toUpperCase() + intent.slice(1)}</Text>
-            <Text id="mission-mode-hint" type="supporting" color="secondary">Ctrl+Tab to change mode</Text>
-          </HStack>}
-          {!running && targets.length > 0 && <HStack className="mission-routing-row" vAlign="center" gap={2} wrap="nowrap" aria-label="Agents">
-            <Text className="mission-row-label" type="label">SEND TO</Text>
-            <HStack className="mission-target-list" gap={1}>
-              <Button data-mission-target="all" label="All agents" size="sm" variant={parsed.value.targetIds.length ? 'ghost' : 'secondary'} aria-pressed={parsed.value.targetIds.length === 0} onClick={routeToAll} />
-              {targets.map(target => {
-                const label = target.name.split(' · ')[0]
-                return <Button key={target.id} data-mission-target={target.id} label={label} size="sm" variant={parsed.value.targetIds.includes(target.id) ? 'secondary' : 'ghost'} aria-label={`Route to ${label}`} aria-pressed={parsed.value.targetIds.includes(target.id)} onClick={() => toggleTarget(target)} />
-              })}
-            </HStack>
-          </HStack>}
-          {(taskError || !orchestrator.ready || !directory || !targets.length) && <HStack className="mission-feedback" vAlign="center" gap={2}>
-            <StatusDot variant={taskError?'warning':'neutral'} label={taskError?'Task needs attention':'Task guidance'}/>
-            {taskError ? (
-              <Text role="alert" className="mission-validation" maxLines={2}>{taskError}</Text>
-            ) : (
-              <Text type="supporting" color="secondary">{emptyHint}</Text>
-            )}
-          </HStack>}
-        </>
+        <VStack data-task-box gap={0}>
+          <textarea
+            ref={input}
+            aria-label={running ? 'Steer the run' : 'Task instructions'}
+            aria-describedby="mission-instructions-hint"
+            rows={4}
+            maxLength={32000}
+            value={prompt}
+            onChange={event => setPrompt(event.target.value)}
+            onKeyDown={onKeyDown}
+            placeholder={running ? 'Describe the next direction for this run…' : 'What should the swarm do? @mention an agent to route it.'}
+          />
+          <Text id="mission-instructions-hint" className="sr-only">{running ? '⌘ / Ctrl + Enter to steer' : '⌘ / Ctrl + Enter to launch'}</Text>
+        </VStack>
       )}
+      <HStack data-task-foot gap={2} vAlign="center">
+        <IconButton data-task-mode label={mode === 'Task' ? 'Message agents directly' : 'Back to tasking'} tooltip={mode === 'Task' ? 'Message agents directly' : 'Back to tasking'} icon={mode === 'Task' ? <MessageSquare /> : <ArrowUpRight />} size="sm" variant="ghost" aria-pressed={mode === 'Broadcast'} onClick={() => setMode(mode === 'Task' ? 'Broadcast' : 'Task')} />
+        {(taskError || (mode === 'Task' && (!orchestrator.ready || !directory || !targets.length))) && <Text data-task-note type="supporting" color="secondary" role={taskError ? 'alert' : undefined} maxLines={1}>{taskError || emptyHint}</Text>}
+        <StackItem size="fill" />
+        <OrchestratorPicker catalog={orchestrator} onSetup={() => setSetupOrchestrator(true)} />
+        {mode === 'Task' && <IconButton
+          data-mission-submit
+          label={running ? 'Queue update · ⌘↵' : 'Run task · ⌘↵'}
+          tooltip={running ? 'Queue update · ⌘↵' : 'Run task · ⌘↵'}
+          icon={running ? <Send /> : <ArrowUp />}
+          variant="primary"
+          size="sm"
+          isDisabled={busy || (running ? !canSteer : !canRun)}
+          onClick={submit}
+        />}
+      </HStack>
+      {mode === 'Task' && !running && <SkillsBar />}
       </VStack>
       {setupOrchestrator&&<OrchestratorSetup catalog={orchestrator} onClose={()=>setSetupOrchestrator(false)} onOpenHarness={onOpenHarness}/>}
     </VStack>

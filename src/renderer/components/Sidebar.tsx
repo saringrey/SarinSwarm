@@ -6,8 +6,7 @@ import { Icons } from '../lib/icons'
 const { Plus, FolderOpen, Terminal, AppWindow, Settings, Trash2, Square } = Icons
 import { agentStatus, runtimeLabel, sessions, useSessions, type AgentSession } from '../lib/sessions'
 import type { Project } from '../lib/projects'
-import { setPreferences, usePreferences, type Preferences } from '../lib/preferences'
-import { useWorkspace } from '../lib/workspace'
+import { usePreferences } from '../lib/preferences'
 import swarmIcon from '../assets/swarm-icon.png'
 import { useMirroredWindows, useRun } from '../lib/automation'
 
@@ -38,18 +37,10 @@ export default function Sidebar({
   const [filter, setFilter] = useState('')
   const [selectedAgentIds, setSelectedAgentIds] = useState<Set<string>>(() => new Set())
   const prefs = usePreferences()
-  const { notify } = useWorkspace()
   const collapsed = prefs.navigation === 'icons'
   const mirrors = useMirroredWindows()
   const run = useRun()
 
-  function patch(value: Partial<Preferences>): void {
-    try {
-      setPreferences(value)
-    } catch (error) {
-      notify(String(error), 'error')
-    }
-  }
 
   useEffect(() => {
     if (selected && !agents.some(agent => agent.id === selected)) setSelected('')
@@ -120,11 +111,6 @@ export default function Sidebar({
         height: '100%',
         background: 'transparent',
         borderRight: '1px solid rgba(255, 255, 255, 0.06)'
-      }}
-      collapsible={{
-        isCollapsed: collapsed,
-        onCollapsedChange: next => patch({ navigation: next ? 'icons' : 'expanded' }),
-        buttonLabel: collapsed ? 'Expand' : 'Collapse'
       }}
       topContent={<VStack gap={2} paddingBlockEnd={2}>
         {collapsed

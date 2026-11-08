@@ -11132,7 +11132,7 @@ button[aria-haspopup="dialog"]:hover:not(:disabled) {
   border-inline-start: var(--border-width) solid var(--color-spring-line);
   transition: width var(--duration-medium) ease;
 }
-[data-right-sidebar][data-open="false"] { width: var(--swarm-icon-rail); }
+[data-right-sidebar][data-open="false"] { width: 0; border-inline-start: 0; overflow: hidden; }
 [data-right-head] { border-block-end: var(--border-width) solid var(--color-spring-line); flex-shrink: 0; }
 [data-right-section] { border-block-end: var(--border-width) solid var(--color-spring-line); padding-block-end: var(--spacing-2); }
 [data-right-trigger] {
@@ -11167,3 +11167,49 @@ button[aria-haspopup="dialog"]:hover:not(:disabled) {
 :root [data-launch-screen] [data-setup-surface] [data-splash-footer] .astryx-button[data-variant="primary"],
 :root [data-launch-screen] [data-setup-surface] [data-splash-footer] .astryx-button[data-metal-variant="primary"] { padding-inline: var(--spacing-5) !important; }
 :root [data-launch-screen] [data-setup-surface] [data-splash-recent] .astryx-button { min-height: 24px !important; padding-inline: var(--spacing-3) !important; }
+
+/* The launcher's valley wallpaper fills the whole left sidebar, darkened toward the bottom so lists stay legible. */
+[data-astryx-theme="swarm"] [data-sidebar-surface] {
+  background-image:
+    linear-gradient(180deg, rgb(0 0 0 / .3) 0%, rgb(0 0 0 / .5) 30%, rgb(0 0 0 / .7) 100%),
+    var(--image-spring-valley) !important;
+  background-size: cover !important;
+  background-position: 40% 60% !important;
+}
+[data-astryx-theme="swarm"] [data-sidebar-surface] [data-spring-photo="brand"] {
+  background: transparent !important;
+  opacity: 1;
+}
+
+/* Tasking: one large box, with the orchestrator picker and send control tucked underneath on the right. */
+[data-task-box] textarea {
+  width: 100%;
+  min-height: 112px;
+  max-height: 40vh;
+  resize: vertical;
+  padding: var(--spacing-3) var(--spacing-4);
+  border-radius: var(--radius-lg, 14px);
+  border: var(--border-width) solid var(--color-spring-line);
+  background: rgb(0 0 0 / .28);
+  color: var(--color-text-primary);
+  font: inherit;
+  line-height: 1.5;
+  outline: none;
+  transition: border-color var(--duration-fast, 120ms) ease, box-shadow var(--duration-fast, 120ms) ease;
+}
+[data-task-box] textarea:focus-visible {
+  border-color: color-mix(in srgb, var(--color-swarm-glow) 55%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-swarm-glow) 14%, transparent);
+}
+[data-task-foot] { min-height: 32px; }
+[data-task-note] { min-width: 0; }
+[data-orchestrator-picker] [role="combobox"],
+[data-orchestrator-picker] button {
+  background: transparent !important;
+  border-color: transparent !important;
+  color: var(--color-text-secondary) !important;
+}
+[data-orchestrator-picker] [role="combobox"]:hover,
+[data-orchestrator-picker] button:hover { color: var(--color-text-primary) !important; background: rgb(255 255 255 / .06) !important; }
+[data-mission-deck] [data-skills-bar] { opacity: .8; }
+[data-astryx-theme="swarm"] [data-sidebar-surface] nav { text-shadow: 0 1px 3px rgb(0 0 0 / .7); }
