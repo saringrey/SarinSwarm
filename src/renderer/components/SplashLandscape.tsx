@@ -78,19 +78,19 @@ void main() {
   color = (color - .5) * 1.035 + .5;
   float glimmer = pow(max(0., sin(p.x * 610. + sin(p.y * 380.) * 3. + time)), 24.);
   color += water * glimmer * (.026 + .022 * wave) * vec3(1., .94, .72);
-  vec2 lean = (pointer - .5) * vec2(.22, .14);
-  float sunlight = exp(-length((uv - vec2(.16, .12) - lean) * vec2(1., 1.3)) * 5.) * (1. + stir * .35);
-  color += sunlight * vec3(.09, .065, .025) * (.85 + .15 * sin(time * .22));
+  vec2 lean = (pointer - .5) * vec2(.42, .3);
+  float sunlight = exp(-length((uv - vec2(.16, .12) - lean) * vec2(1., 1.3)) * 5.) * (1.15 + stir * .6);
+  color += sunlight * vec3(.13, .095, .04) * (.85 + .15 * sin(time * .22));
   if (uv.y > .87) {
     color = grass(color, uv, 145., .07, 13.);
     color = grass(color, uv, 85., .12, 59.);
   }
-  vec2 fromSun = uv - vec2(-.12, -.18) - lean * 1.6;
+  vec2 fromSun = uv - vec2(-.12, -.18) - lean * 1.4;
   float angle = atan(fromSun.x, fromSun.y);
-  float opening = max(pow(max(0., sin(time * .22 - .5)), 4.), .35 + stir * .45);
-  float shafts = pow(max(0., sin(angle * 46. + sin(time * .12) * .6 + (pointer.x - .5) * 1.2)), 18.);
+  float opening = max(pow(max(0., sin(time * .22 - .5)), 4.), .5 + stir * .5);
+  float shafts = pow(max(0., sin(angle * 46. + sin(time * .12) * .6 + (pointer.x - .5) * 2.4 + (pointer.y - .5) * 1.2)), 16.);
   float rays = shafts * opening * smoothstep(.02, .3, uv.y) * exp(-length(fromSun) * .8);
-  color += vec3(1., .87, .58) * rays * .18;
+  color += vec3(1., .87, .58) * rays * .26;
   gl_FragColor = vec4(color, 1.);
 }`
 
@@ -221,7 +221,7 @@ export default function SplashLandscape() {
       gl.uniform2f(cover, Math.min(aspect, 1), Math.min(1 / aspect, 1))
       gl.uniform2f(pixel, 1 / width, 1 / height)
       gl.uniform1f(time, elapsed)
-      eased.x += (target.x - eased.x) * .04; eased.y += (target.y - eased.y) * .04; stir *= .97
+      eased.x += (target.x - eased.x) * .06; eased.y += (target.y - eased.y) * .06; stir *= .985
       gl.uniform2f(pointerAt, eased.x, eased.y)
       gl.uniform1f(stirAt, stir)
       gl.drawArrays(gl.TRIANGLES, 0, 6)

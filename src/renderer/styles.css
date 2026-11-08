@@ -11293,16 +11293,14 @@ button[aria-haspopup="dialog"]:hover:not(:disabled) {
 }
 [data-skill-chip]:hover { background: color-mix(in srgb, var(--color-swarm-glow) 18%, transparent); }
 
-/* Two wordmark columns share the left grid cell: a smaller, fainter echo sits just left of the main one. */
+/* Two identical wordmark columns share the left grid cell; the second sits directly to the left of the main one. */
 [data-splash-main] > [data-splash-visual] { grid-column: 1; grid-row: 1; }
 [data-splash-main] > [data-splash-stage] { grid-column: 2; grid-row: 1; }
-[data-splash-wordmark][data-wordmark-echo] {
-  width: calc(var(--size-wordmark-art) * .36);
-  position: fixed; inset-block-start: 0; inset-inline-start: 24px; translate: none;
-  opacity: .42;
-  filter: blur(.4px);
+[data-splash-wordmark][data-wordmark-echo] { translate: calc(-1 * var(--size-wordmark-art) - var(--spacing-6)) 0; }
+@media (min-width: 1100px) {
+  [data-splash-wordmark]:not([data-wordmark-echo]) { translate: 80px 0; }
+  [data-splash-wordmark][data-wordmark-echo] { translate: calc(80px - var(--size-wordmark-art) - var(--spacing-6)) 0; }
 }
-@media (min-width: 1100px) { [data-splash-wordmark]:not([data-wordmark-echo]) { translate: 80px 0; } }
 @media (max-width: 1099px) { [data-splash-wordmark][data-wordmark-echo] { display: none; } }
 
 /* Splash setup: borrows the wordmark's serif and the boot screen's mono labels so it reads as part of the scene. */
@@ -11344,3 +11342,4 @@ button[aria-haspopup="dialog"]:hover:not(:disabled) {
 :root [data-launch-screen] [data-setup-surface] [data-splash-pair] > [data-splash-field]:first-child { flex: none; }
 :root [data-launch-screen] [data-setup-surface] [data-splash-pair] [data-splash-field] { align-self: stretch; } :root [data-launch-screen] [data-setup-surface] [data-splash-pair] [data-splash-field] > :last-child { flex: 1; display: flex; align-items: center; }
 #mission-composer-body, [data-dispatch-dock] { overflow: visible !important; }
+:root [data-launch-screen] [data-setup-surface] [data-splash-pair] [data-splash-field] > :last-child > * { flex: 1; min-width: 0; }

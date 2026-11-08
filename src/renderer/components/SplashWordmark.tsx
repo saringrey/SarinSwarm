@@ -16,7 +16,7 @@ const hash = (row: number, column: number) => {
   return value - Math.floor(value)
 }
 
-/** `echo` draws a smaller, fainter second column to the left that drifts a little slower, for depth. */
+/** `echo` draws an identical second column (without the orbit ring) to the left of the main one. */
 export default function SplashWordmark({ echo = false }: { echo?: boolean }) {
   const id = useId().replace(/:/g, '')
   const prefs = usePreferences()
@@ -48,7 +48,7 @@ export default function SplashWordmark({ echo = false }: { echo?: boolean }) {
     const scrollers = [...node.querySelectorAll<SVGGElement>('[data-wordmark-scroll]')]
     const letters = scrollers.map(group => [...group.querySelectorAll<SVGTSpanElement>('tspan')])
     const lines = scrollers.map(group => [...group.querySelectorAll<SVGTextElement>('text')])
-    const period = (echo ? 3400 : 2900) / Math.max(prefs.animationSpeed, .1)
+    const period = 2900 / Math.max(prefs.animationSpeed, .1)
     const zone = height * DECAY_ZONE
     let frame = 0, lastTick = -Infinity
     // Which letters are currently scrambled, and the glyph each one shows.
