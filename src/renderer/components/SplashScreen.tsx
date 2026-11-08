@@ -236,6 +236,7 @@ export default function SplashScreen({
         </HStack>
 
         <StackItem data-splash-main size="fill">
+          <SplashWordmark echo />
           <SplashWordmark />
           <div data-splash-stage>
             <BorderBeam className="splash-beam" size="md" colorVariant="forest" theme="dark" active={prefs.splashRim && !prefs.reducedMotion && prefs.animationSpeed > 0} strength={prefs.splashRim ? 1 : 0} brightness={1.6} duration={2.6 / Math.max(prefs.animationSpeed, 0.1)} borderRadius={prefs.panelRadius}>
@@ -273,17 +274,27 @@ export default function SplashScreen({
                   </HStack>
                 )}
 
-                <HStack data-splash-row gap={1.5} vAlign="center">
-                  <TextInput
-                    label="Project directory"
-                    isLabelHidden
-                    value={path}
-                    onChange={setPath}
-                    placeholder={mode === 'create' ? 'Parent folder…' : 'Project folder…'}
-                    width="100%"
-                  />
-                  <IconButton label="Browse" icon={<FolderOpen />} variant="ghost" onClick={() => void browseFolder()} />
+                <HStack data-splash-title vAlign="end" gap={2}>
+                  <Text data-splash-heading>new swarm</Text>
+                  <StackItem size="fill" />
+                  <Text data-splash-step aria-hidden="true">{count} × {harnessChoices.find(choice => 'value' in choice && choice.value === harness)?.label ?? harness}</Text>
                 </HStack>
+
+                <VStack data-splash-field gap={1}>
+                  <Text data-splash-label>PROJECT</Text>
+                  <HStack data-splash-row gap={1.5} vAlign="center">
+                    <TextInput
+                      id="splash-project-path"
+                      label="Project directory"
+                      isLabelHidden
+                      value={path}
+                      onChange={setPath}
+                      placeholder={mode === 'create' ? 'Parent folder…' : 'Project folder…'}
+                      width="100%"
+                    />
+                    <IconButton label="Browse" icon={<FolderOpen />} variant="ghost" onClick={() => void browseFolder()} />
+                  </HStack>
+                </VStack>
 
                 {mode === 'create' && (
                   <TextInput
@@ -295,16 +306,20 @@ export default function SplashScreen({
                   />
                 )}
 
-                <HStack data-splash-row gap={2} vAlign="center">
-                  <div data-splash-count>
-                    <Segments
-                      label="Agent count"
-                      options={SWARM_PRESETS.map(preset => ({ value: preset.count, label: String(preset.count), name: preset.label }))}
-                      value={count}
-                      onChange={setCount}
-                    />
-                  </div>
-                  <VStack style={{ flex: 1, minWidth: 0 }}>
+                <HStack data-splash-pair gap={3} vAlign="start">
+                  <VStack data-splash-field gap={1}>
+                    <Text data-splash-label>AGENTS</Text>
+                    <div data-splash-count>
+                      <Segments
+                        label="Agent count"
+                        options={SWARM_PRESETS.map(preset => ({ value: preset.count, label: String(preset.count), name: preset.label }))}
+                        value={count}
+                        onChange={setCount}
+                      />
+                    </div>
+                  </VStack>
+                  <VStack data-splash-field gap={1} style={{ flex: 1, minWidth: 0 }}>
+                    <Text data-splash-label>HARNESS</Text>
                     <Selector
                       label="Primary Agent Runtime"
                       isLabelHidden
@@ -314,32 +329,11 @@ export default function SplashScreen({
                       onChange={val => chooseHarness(val as AgentPreset)}
                     />
                   </VStack>
-                  <IconButton
-                    data-splash-customize
-                    label="More options"
-                    icon={<SlidersHorizontal />}
-                    variant="ghost"
-                    aria-expanded={showAdvanced}
-                    aria-controls="splash-agent-setup"
-                    aria-pressed={showAdvanced}
-                    onClick={() => setShowAdvanced(value => !value)}
-                  />
                 </HStack>
 
                 {showAdvanced && (
-                  <VStack id="splash-agent-setup" gap={2}>
-                    <HStack data-splash-row gap={2} vAlign="center">
-                      <Text data-splash-label>PROJECT</Text>
-                      <Segments
-                        label="Project source"
-                        options={[{ value: 'open', label: 'Existing' }, { value: 'create', label: 'New' }]}
-                        value={mode}
-                        onChange={next => {
-                          setMode(next)
-                          if (next === 'create') setPath('')
-                        }}
-                      />
-                    </HStack>
+                  <VStack id="splash-agent-setup" data-splash-advanced gap={2}>
+                    <Text data-splash-label>EACH AGENT</Text>
                     <SplashAgentSetup
                       id="splash-agent-options"
                       agents={agents}
@@ -357,6 +351,18 @@ export default function SplashScreen({
                       onLook={updateAppearance}
                       onIsolated={isolated => setAgents(prev => prev.map(agent => ({ ...agent, isolated })))}
                     />
+                    <HStack data-splash-row gap={2} vAlign="center">
+                      <Text data-splash-label>SOURCE</Text>
+                      <Segments
+                        label="Project source"
+                        options={[{ value: 'open', label: 'Existing' }, { value: 'create', label: 'New' }]}
+                        value={mode}
+                        onChange={next => {
+                          setMode(next)
+                          if (next === 'create') setPath('')
+                        }}
+                      />
+                    </HStack>
                     <SplashTemplates templates={templates} onApply={applyTemplate} onDelete={templateName => setTemplates(deleteTemplate(templateName))} onSave={saveCurrentTemplate} />
                     <SplashDetected state={providerScan} busy={providerScan.busy} rescan={providerScan.rescan} runtime={harness} onRuntime={chooseHarness} />
                   </VStack>
@@ -364,7 +370,19 @@ export default function SplashScreen({
 
                 {problem && <Text role="alert" data-splash-problem>{problem}</Text>}
 
-                <HStack data-splash-footer hAlign="end" vAlign="center">
+                <HStack data-splash-footer vAlign="center" gap={2}>
+                  <Button
+                    data-splash-customize
+                    label="Advanced"
+                    icon={<SlidersHorizontal />}
+                    variant="ghost"
+                    size="sm"
+                    aria-expanded={showAdvanced}
+                    aria-controls="splash-agent-setup"
+                    aria-pressed={showAdvanced}
+                    onClick={() => setShowAdvanced(value => !value)}
+                  />
+                  <StackItem size="fill" />
                   <Button label="Skip" variant="ghost" size="sm" isDisabled={busy} onClick={onSkip} />
                   <Button label="Start" variant="primary" size="sm" icon={<ArrowRight />} isLoading={busy} onClick={() => void launch()} />
                 </HStack>

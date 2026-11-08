@@ -61,3 +61,27 @@ export default function SkillsBar() {
     </VStack>}
   </VStack>
 }
+
+export const skillSlug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+
+/** The "/" menu under the task box: lists matching skills while a /word is being typed at the caret. */
+export function SlashSkills({ skills, query, active, onActive, onPick }: { skills: SkillRecord[]; query: string; active: number; onActive(index: number): void; onPick(skill: SkillRecord): void }) {
+  const prefs = useAutomation()
+  const shown = slashMatches(skills, query)
+  if (!shown.length) return <VStack data-slash-menu role="listbox" aria-label="Skills" padding={2}><Text type="supporting" color="secondary">No skill matches /{query}</Text></VStack>
+  return <VStack data-slash-menu role="listbox" aria-label="Skills" gap={0}>
+    {shown.map((item, index) => <HStack key={item.id} data-slash-item role="option" aria-selected={index === active} data-active={index === active} gap={3} vAlign="center"
+      onPointerEnter={() => onActive(index)} onPointerDown={event => { event.preventDefault(); onPick(item) }}>
+      <Text data-slash-name>/{skillSlug(item.name)}</Text>
+      <Text type="supporting" color="secondary" maxLines={1} style={{ minWidth: 0, flex: 1 }}>{item.description || item.source}</Text>
+      {prefs.skillIds.includes(item.id) && <Text type="supporting" color="secondary">on</Text>}
+    </HStack>)}
+  </VStack>
+}
+export function slashMatches(skills: SkillRecord[], query: string): SkillRecord[] {
+  const q = query.toLowerCase()
+  return skills.filter(item => skillSlug(item.name).includes(q) || item.description?.toLowerCase().includes(q)).slice(0, 8)
+}
+export function toggleSkill(id: string, ids: string[]): string[] {
+  return ids.includes(id) ? ids.filter(item => item !== id) : ids.length >= LIMIT ? ids : [...ids, id]
+}

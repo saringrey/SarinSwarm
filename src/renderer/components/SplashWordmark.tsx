@@ -16,7 +16,8 @@ const hash = (row: number, column: number) => {
   return value - Math.floor(value)
 }
 
-export default function SplashWordmark() {
+/** `echo` draws a smaller, fainter second column to the left that drifts a little slower, for depth. */
+export default function SplashWordmark({ echo = false }: { echo?: boolean }) {
   const id = useId().replace(/:/g, '')
   const prefs = usePreferences()
   const systemReduced = useSystemReducedMotion()
@@ -47,11 +48,13 @@ export default function SplashWordmark() {
     const scrollers = [...node.querySelectorAll<SVGGElement>('[data-wordmark-scroll]')]
     const letters = scrollers.map(group => [...group.querySelectorAll<SVGTSpanElement>('tspan')])
     const lines = scrollers.map(group => [...group.querySelectorAll<SVGTextElement>('text')])
-    const period = 3600 / Math.max(prefs.animationSpeed, .1)
+    const period = (echo ? 3400 : 2900) / Math.max(prefs.animationSpeed, .1)
     const zone = height * DECAY_ZONE
     let frame = 0, lastTick = -Infinity
     // Which letters are currently scrambled, and the glyph each one shows.
     const shown: (string | null)[] = Array(rows * NAME.length).fill(null)
+    // A re-run (after a resize) starts clean, so no letter stays stuck on a glyph from the last run.
+    letters.forEach(layer => layer.forEach((node, index) => { node.textContent = NAME[index % NAME.length]; node.style.opacity = '1' }))
     const paint = (now: number) => {
       const offset = still ? 0 : -((now % period) / period) * LINE
       const tick = !still && now - lastTick >= FLICKER_MS
@@ -91,7 +94,7 @@ export default function SplashWordmark() {
     }
     frame = requestAnimationFrame(paint)
     return () => cancelAnimationFrame(frame)
-  }, [height, rows, still, prefs.animationSpeed])
+  }, [height, rows, still, prefs.animationSpeed, echo])
 
   // Drawn twice rather than <use>d: CSS animations don't reach <use> instances.
   const ring = (fill: string) => (
@@ -114,14 +117,14 @@ export default function SplashWordmark() {
   )
   return (
     <VStack data-splash-visual hAlign="center" vAlign="center">
-      <Heading data-splash-wordmark data-wordmark-motion={still ? 'still' : 'orbit'} data-wordmark-reveal={reveal ? '' : undefined} style={reveal ? { '--wordmark-reveal-delay': reveal } as CSSProperties : undefined} level={1} aria-label="SarinSwarm">
+      <Heading data-splash-wordmark data-wordmark-echo={echo ? '' : undefined} data-wordmark-motion={still ? 'still' : 'orbit'} data-wordmark-reveal={reveal ? '' : undefined} style={reveal ? { '--wordmark-reveal-delay': reveal } as CSSProperties : undefined} level={echo ? 2 : 1} aria-label={echo ? undefined : 'SarinSwarm'} aria-hidden={echo ? true : undefined}>
         <svg ref={svg} viewBox={`0 0 600 ${height}`} aria-hidden="true" focusable="false">
-          <defs>
+          {!echo && <defs>
             <mask id={`${id}-mask`}>{ring('white')}</mask>
-          </defs>
-          {ring('var(--color-wordmark-diamond)')}
+          </defs>}
+          {!echo && ring('var(--color-wordmark-diamond)')}
           {lettering('ink')}
-          <g mask={`url(#${id}-mask)`}>{lettering('intersection')}</g>
+          {!echo && <g mask={`url(#${id}-mask)`}>{lettering('intersection')}</g>}
         </svg>
       </Heading>
     </VStack>

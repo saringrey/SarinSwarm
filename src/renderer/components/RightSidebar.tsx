@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { HStack, StackItem, Text, VStack } from '@astryxdesign/core'
 import Button from './ui/code-button'
+import AsciiFlower from './ui/ascii-flower'
 import { Icons } from '../lib/icons'
 import Segments from './Segments'
 import UsagePanel from './UsagePanel'
@@ -29,6 +30,7 @@ export default function RightSidebar({ open, panel, onPanel, section, onSection,
   const [actionsOpen, setActionsOpen] = useState(true)
   const groups = [...new Set(actions.map(action => action.group))]
   return <VStack as="aside" data-right-sidebar data-open={open} aria-label="Usage and workspace tools" height="100%">
+    {open && prefs.flowerEnabled && <AsciiFlower />}
     {/* Stays mounted while collapsed so the spectrum keeps playing. */}
     <VStack data-right-body hidden={!open} style={{ display: open ? 'flex' : 'none' }} height="100%">
       <HStack data-right-head gap={2} vAlign="center" paddingInline={3} paddingBlock={2}>

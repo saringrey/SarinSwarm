@@ -74,10 +74,11 @@ export default function AppLauncher({onClose,onAgent,onMirror,initialTab='Apps'}
           <TriangleAlert aria-hidden="true" />
           <VStack gap={0.5} style={{flex:1,minWidth:200}}><Text weight="medium">Screen Recording is off for SarinSwarm</Text><Text type="supporting" color="secondary">Apps can still open, but showing them in a pane needs it. Turn it on in Privacy &amp; Security → Screen &amp; System Audio Recording, then quit and reopen SarinSwarm.</Text></VStack>
           <Button label="Open Screen Recording settings" size="sm" variant="secondary" onClick={() => void window.swarm?.native.settings('screen')} />
+          <Button label="Already on? Fix access" size="sm" variant="ghost" onClick={() => void window.swarm?.native.repair()} />
           <Button label="Check again" size="sm" variant="ghost" onClick={() => { void checkScreen(); void refresh() }} />
         </HStack>}
         {window.swarm?.platform === 'darwin' && screen === 'granted' && wasOff && <HStack data-permission-banner data-permission-ready role="status" gap={3} padding={3} vAlign="center" wrap="wrap">
-          <VStack gap={0.5} style={{flex:1,minWidth:200}}><Text weight="medium">Screen Recording is on</Text><Text type="supporting" color="secondary">Relaunch SarinSwarm to start showing apps in panes.</Text></VStack>
+          <VStack gap={0.5} style={{flex:1,minWidth:200}}><Text weight="medium">Screen Recording is on</Text><Text type="supporting" color="secondary">Relaunch SarinSwarm to start showing apps in panes.</Text></VStack><Button label="Relaunch now" size="sm" variant="secondary" onClick={() => void window.swarm?.native.relaunch()} />
           <Button label="Relaunch now" size="sm" variant="primary" onClick={() => window.swarm?.app.relaunch()} />
         </HStack>}
         {error && <Text role="alert" style={{color:'var(--color-error)'}}>{error}</Text>}

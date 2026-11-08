@@ -11155,7 +11155,7 @@ button[aria-haspopup="dialog"]:hover:not(:disabled) {
 @media (max-width: 900px) { [data-right-sidebar][data-open="true"] { position: absolute; inset-block: 0; inset-inline-end: 0; z-index: 5; } }
 
 /* Condensed launcher: one field, one row of choices, two short buttons. */
-[data-splash-count] { flex: 0 0 128px; min-width: 0; }
+[data-splash-count] { flex: none; width: 128px; min-width: 0; }
 :root [data-launch-screen] [data-setup-surface] [data-splash-count] [data-splash-segment] { width: 100%; }
 :root [data-launch-screen] [data-setup-surface] [data-splash-footer] { gap: var(--spacing-2); padding-block-start: var(--spacing-2); }
 :root [data-launch-screen] [data-setup-surface] [data-splash-footer] .astryx-button {
@@ -11213,3 +11213,134 @@ button[aria-haspopup="dialog"]:hover:not(:disabled) {
 [data-orchestrator-picker] button:hover { color: var(--color-text-primary) !important; background: rgb(255 255 255 / .06) !important; }
 [data-mission-deck] [data-skills-bar] { opacity: .8; }
 [data-astryx-theme="swarm"] [data-sidebar-surface] nav { text-shadow: 0 1px 3px rgb(0 0 0 / .7); }
+
+/* Left sidebar: the valley photo, softly blurred, ordered-dithered and drifting very slowly. */
+[data-astryx-theme="swarm"] [data-sidebar-surface] {
+  position: relative;
+  isolation: isolate;
+  background: #050806 !important;
+}
+[data-astryx-theme="swarm"] [data-sidebar-surface]::before,
+[data-astryx-theme="swarm"] [data-sidebar-surface]::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: 0;
+}
+[data-astryx-theme="swarm"] [data-sidebar-surface]::before {
+  inset: -24px;
+  background:
+    linear-gradient(180deg, rgb(0 0 0 / .3) 0%, rgb(0 0 0 / .5) 30%, rgb(0 0 0 / .7) 100%),
+    var(--image-spring-valley) 40% 60% / cover no-repeat;
+  filter: blur(1.6px) saturate(1.05);
+  animation: sidebar-drift 38s ease-in-out infinite alternate;
+}
+[data-astryx-theme="swarm"] [data-sidebar-surface]::after {
+  inset: 0;
+  /* A 2px checker plus a 4px offset grid reads as an ordered dither over the photo. */
+  background:
+    repeating-conic-gradient(rgb(0 0 0 / .32) 0 25%, transparent 0 50%) 0 0 / 2px 2px,
+    repeating-conic-gradient(rgb(255 255 255 / .035) 0 25%, transparent 0 50%) 1px 1px / 4px 4px;
+  mix-blend-mode: multiply;
+  animation: sidebar-dither 1.6s steps(2) infinite;
+  opacity: .9;
+}
+[data-astryx-theme="swarm"] [data-sidebar-surface] > * { position: relative; z-index: 1; }
+@keyframes sidebar-drift {
+  from { transform: scale(1.04) translate3d(-6px, 4px, 0); }
+  to { transform: scale(1.09) translate3d(6px, -8px, 0); }
+}
+@keyframes sidebar-dither {
+  from { background-position: 0 0, 1px 1px; }
+  to { background-position: 1px 0, 0 1px; }
+}
+
+/* ASCII flower behind the right sidebar and the task composer. */
+[data-right-sidebar] { position: relative; isolation: isolate; overflow: hidden; }
+[data-right-sidebar] > [data-ascii-flower],
+[data-mission-deck] > [data-ascii-flower] { position: absolute; inset: 0; z-index: 0; opacity: calc(var(--opacity-botanical) * .9); }
+[data-right-sidebar] > :not([data-ascii-flower]),
+[data-mission-deck] > :not([data-ascii-flower]) { position: relative; z-index: 1; }
+[data-right-body] { background: rgb(0 0 0 / .35); }
+[data-mission-deck][data-spring-photo] { background-color: transparent !important; overflow: visible !important; }
+[data-task-box] textarea { background: rgb(0 0 0 / .45); backdrop-filter: blur(2px); }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-astryx-theme="swarm"] [data-sidebar-surface]::before,
+  [data-astryx-theme="swarm"] [data-sidebar-surface]::after { animation: none; }
+}
+
+/* "/" skills menu: floats above the task box, since the composer sits at the bottom of the window. */
+[data-task-box] { position: relative; }
+[data-slash-menu] {
+  position: absolute; inset-inline: var(--spacing-2); bottom: calc(100% + 6px); z-index: 20;
+  max-height: 280px; overflow-y: auto; padding: var(--spacing-1);
+  border-radius: 12px; border: var(--border-width) solid var(--color-spring-line);
+  background: rgb(6 10 8 / .92); backdrop-filter: blur(14px) saturate(1.3);
+  box-shadow: 0 18px 40px rgb(0 0 0 / .45);
+  animation: slash-in 140ms ease-out;
+}
+[data-slash-item] { padding: 6px 10px; border-radius: 8px; cursor: pointer; }
+[data-slash-item][data-active="true"] { background: color-mix(in srgb, var(--color-swarm-glow) 12%, transparent); }
+[data-slash-name] { font-family: var(--font-family-code) !important; color: var(--color-swarm-glow) !important; white-space: nowrap; }
+@keyframes slash-in { from { opacity: 0; transform: translateY(4px); } }
+[data-skill-chip] {
+  font: 500 11px/1 var(--font-family-code); color: var(--color-swarm-glow);
+  padding: 5px 8px; border-radius: 999px; cursor: pointer;
+  border: var(--border-width) solid color-mix(in srgb, var(--color-swarm-glow) 30%, transparent);
+  background: color-mix(in srgb, var(--color-swarm-glow) 8%, transparent);
+  transition: background 120ms ease;
+}
+[data-skill-chip]:hover { background: color-mix(in srgb, var(--color-swarm-glow) 18%, transparent); }
+
+/* Two wordmark columns share the left grid cell: a smaller, fainter echo sits just left of the main one. */
+[data-splash-main] > [data-splash-visual] { grid-column: 1; grid-row: 1; }
+[data-splash-main] > [data-splash-stage] { grid-column: 2; grid-row: 1; }
+[data-splash-wordmark][data-wordmark-echo] {
+  width: calc(var(--size-wordmark-art) * .36);
+  position: fixed; inset-block-start: 0; inset-inline-start: 24px; translate: none;
+  opacity: .42;
+  filter: blur(.4px);
+}
+@media (min-width: 1100px) { [data-splash-wordmark]:not([data-wordmark-echo]) { translate: 80px 0; } }
+@media (max-width: 1099px) { [data-splash-wordmark][data-wordmark-echo] { display: none; } }
+
+/* Splash setup: borrows the wordmark's serif and the boot screen's mono labels so it reads as part of the scene. */
+:root [data-launch-screen] [data-setup-surface] { padding: 18px 18px 14px !important; gap: 14px !important; }
+[data-splash-title] { padding-bottom: 10px; border-bottom: var(--border-width) solid rgb(255 255 255 / .1); }
+[data-splash-heading] {
+  font-family: var(--font-family-splash) !important;
+  font-style: italic;
+  font-size: 26px !important;
+  line-height: 1 !important;
+  letter-spacing: -.03em;
+  color: var(--color-wordmark-ink) !important;
+}
+[data-splash-step] {
+  font-family: var(--font-family-code) !important;
+  font-size: 10px !important;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--color-wordmark-ink) 60%, transparent) !important;
+}
+[data-setup-surface] [data-splash-field] [data-splash-label] { min-width: 0; padding-inline-start: 2px; }
+[data-setup-surface] [data-splash-field] [data-splash-label]::before {
+  content: ""; display: inline-block; width: 5px; height: 5px; margin-inline-end: 6px; vertical-align: 1px;
+  border-radius: 1px; transform: rotate(45deg);
+  background: color-mix(in srgb, var(--color-swarm-glow) 70%, transparent);
+}
+[data-splash-pair] { width: 100%; }
+[data-splash-advanced] {
+  padding-top: 12px;
+  border-top: var(--border-width) dashed rgb(255 255 255 / .12);
+  animation: splash-advanced-in 220ms ease-out;
+}
+@keyframes splash-advanced-in { from { opacity: 0; transform: translateY(-4px); } }
+[data-splash-footer] { padding-top: 4px; }
+[data-splash-customize][aria-pressed="true"] { color: var(--color-swarm-glow) !important; }
+:root [data-launch-screen] [data-setup-surface] [data-splash-heading] { font-size: 28px !important; font-family: var(--font-family-splash) !important; color: var(--color-wordmark-ink) !important; }
+:root [data-launch-screen] [data-setup-surface] [data-splash-step] { font-size: 10px !important; font-family: var(--font-family-code) !important; }
+:root [data-launch-screen] [data-setup-surface] [data-splash-pair] { flex-wrap: nowrap !important; display: flex; }
+:root [data-launch-screen] [data-setup-surface] [data-splash-pair] > [data-splash-field]:first-child { flex: none; }
+:root [data-launch-screen] [data-setup-surface] [data-splash-pair] [data-splash-field] { align-self: stretch; } :root [data-launch-screen] [data-setup-surface] [data-splash-pair] [data-splash-field] > :last-child { flex: 1; display: flex; align-items: center; }
+#mission-composer-body, [data-dispatch-dock] { overflow: visible !important; }

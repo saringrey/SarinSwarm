@@ -5,10 +5,12 @@ import IconButton from './ui/animated-icon-button'
 import { Icons } from '../lib/icons'
 const { ArrowUpRight, ArrowUp, MessageSquare, Send, Square, ChevronDown, ChevronUp } = Icons
 import BroadcastDeck from './BroadcastDeck'
-import SkillsBar from './SkillPicker'
+import AsciiFlower from './ui/ascii-flower'
+import { usePreferences } from '../lib/preferences'
+import { SlashSkills, skillSlug, slashMatches, toggleSkill, useSkills } from './SkillPicker'
 import OrchestratorSetup,{OrchestratorPicker} from './OrchestratorSetup'
 import {useOrchestrator} from '../lib/orchestrator'
-import { selectRunTask, useAutomation, useRun } from '../lib/automation'
+import { selectRunTask, setAutomation, useAutomation, useRun } from '../lib/automation'
 import { useSessions, runtimeLabel } from '../lib/sessions'
 import { useWorkspace } from '../lib/workspace'
 import { connectedProviders } from '../lib/providers'
@@ -41,6 +43,11 @@ export default function CommandDeck({
   const run = useRun()
   const sessions = useSessions()
   const { directory, notify } = useWorkspace()
+  const look = usePreferences()
+  const { skills } = useSkills()
+  const [caret, setCaret] = useState(0)
+  const [slashIndex, setSlashIndex] = useState(0)
+  const [slashClosed, setSlashClosed] = useState(false)
 
   const targets: RunTarget[] = [
     ...sessions
@@ -64,6 +71,20 @@ export default function CommandDeck({
   }, [prompt, targets, intent])
 
   const running = activeRun(run)
+  const slashMatch = mode === 'Task' && !running && !slashClosed ? /(^|\s)\/([\w-]*)$/.exec(prompt.slice(0, caret)) : null
+  const slashQuery = slashMatch?.[2] ?? ''
+  const slashList = slashMatch ? slashMatches(skills, slashQuery) : []
+  const chosenSkills = skills.filter(item => prefs.skillIds.includes(item.id))
+  function pickSkill(skill: { id: string }): void {
+    setAutomation({ skillIds: toggleSkill(skill.id, prefs.skillIds) })
+    if (slashMatch) {
+      const start = caret - slashQuery.length - 1
+      const next = prompt.slice(0, start) + prompt.slice(caret).replace(/^ /, '')
+      setPrompt(next); setCaret(start)
+      requestAnimationFrame(() => { input.current?.focus(); input.current?.setSelectionRange(start, start) })
+    }
+    setSlashIndex(0)
+  }
   const collapsed = minimized || (running && expandedRun !== run?.id)
   const canRun = Boolean(window.swarm && orchestrator.ready && directory && targets.length && parsed.value.prompt.trim() && !parsed.error)
   const canSteer = Boolean(window.swarm && parsed.value.prompt.trim() && !parsed.error && run?.status !== 'awaiting_approval')
@@ -158,6 +179,18 @@ export default function CommandDeck({
 
   function onKeyDown(event: ReactKeyboardEvent<HTMLTextAreaElement>): void {
     if (event.nativeEvent.isComposing) return
+    if (slashMatch) {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault()
+        const count = Math.max(1, slashList.length)
+        setSlashIndex(index => (index + (event.key === 'ArrowDown' ? 1 : count - 1)) % count)
+        return
+      }
+      if ((event.key === 'Enter' && !event.metaKey && !event.ctrlKey) || event.key === 'Tab') {
+        if (slashList[slashIndex]) { event.preventDefault(); pickSkill(slashList[slashIndex]); return }
+      }
+      if (event.key === 'Escape') { event.preventDefault(); setSlashClosed(true); return }
+    }
     if (event.key === 'Tab' && event.ctrlKey && !event.metaKey && !event.altKey) {
       event.preventDefault()
       event.stopPropagation()
@@ -222,6 +255,7 @@ export default function CommandDeck({
       paddingBlock={2}
       style={{ maxWidth: 'none', marginInline: 0, width: '100%', position: 'relative', isolation: 'isolate' }}
     >
+      {look.flowerEnabled && <AsciiFlower />}
       {minimized && !running && <HStack gap={2} vAlign="center">
         <Text type="label" color="secondary">Tasking</Text>
         <StackItem size="fill" />
@@ -251,15 +285,22 @@ export default function CommandDeck({
             rows={4}
             maxLength={32000}
             value={prompt}
-            onChange={event => setPrompt(event.target.value)}
+            onChange={event => { setPrompt(event.target.value); setCaret(event.target.selectionStart); setSlashClosed(false); setSlashIndex(0) }}
+            onSelect={event => setCaret(event.currentTarget.selectionStart)}
+            onBlur={() => setSlashClosed(true)}
+            onFocus={() => setSlashClosed(false)}
+            aria-autocomplete="list"
+            aria-expanded={Boolean(slashMatch)}
             onKeyDown={onKeyDown}
-            placeholder={running ? 'Describe the next direction for this run…' : 'What should the swarm do? @mention an agent to route it.'}
+            placeholder={running ? 'Describe the next direction for this run…' : 'What should the swarm do? Type / for skills, @ to route to an agent.'}
           />
+          {slashMatch && <SlashSkills skills={skills} query={slashQuery} active={slashIndex} onActive={setSlashIndex} onPick={pickSkill} />}
           <Text id="mission-instructions-hint" className="sr-only">{running ? '⌘ / Ctrl + Enter to steer' : '⌘ / Ctrl + Enter to launch'}</Text>
         </VStack>
       )}
       <HStack data-task-foot gap={2} vAlign="center">
         <IconButton data-task-mode label={mode === 'Task' ? 'Message agents directly' : 'Back to tasking'} tooltip={mode === 'Task' ? 'Message agents directly' : 'Back to tasking'} icon={mode === 'Task' ? <MessageSquare /> : <ArrowUpRight />} size="sm" variant="ghost" aria-pressed={mode === 'Broadcast'} onClick={() => setMode(mode === 'Task' ? 'Broadcast' : 'Task')} />
+        {mode === 'Task' && chosenSkills.map(item => <button key={item.id} type="button" data-skill-chip aria-label={`Remove skill ${item.name}`} onClick={() => setAutomation({ skillIds: prefs.skillIds.filter(id => id !== item.id) })}>/{skillSlug(item.name)} <span aria-hidden="true">×</span></button>)}
         {(taskError || (mode === 'Task' && (!orchestrator.ready || !directory || !targets.length))) && <Text data-task-note type="supporting" color="secondary" role={taskError ? 'alert' : undefined} maxLines={1}>{taskError || emptyHint}</Text>}
         <StackItem size="fill" />
         <OrchestratorPicker catalog={orchestrator} onSetup={() => setSetupOrchestrator(true)} />
@@ -274,7 +315,6 @@ export default function CommandDeck({
           onClick={submit}
         />}
       </HStack>
-      {mode === 'Task' && !running && <SkillsBar />}
       </VStack>
       {setupOrchestrator&&<OrchestratorSetup catalog={orchestrator} onClose={()=>setSetupOrchestrator(false)} onOpenHarness={onOpenHarness}/>}
     </VStack>

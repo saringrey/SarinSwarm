@@ -159,6 +159,8 @@ function installIPC(): void {
   ipcMain.handle('native:input', (event,request) => { trusted(event); return native.input(request,process.pid) })
   ipcMain.handle('native:permissions', event => { trusted(event); return native.permissions() })
   ipcMain.handle('native:settings', (event,kind) => { trusted(event); return native.settings(kind) })
+  ipcMain.handle('native:repair', event => { trusted(event); return native.repair() })
+  ipcMain.handle('app:relaunch', event => { trusted(event); app.relaunch(); app.exit(0) })
   ipcMain.handle('usage:summary', event => { trusted(event); return usageSummary() })
   ipcMain.handle('skills:list', (event,cwd) => { trusted(event); if (cwd !== undefined && (typeof cwd !== 'string' || cwd.length > 4096)) throw new Error('Invalid project path'); return skills.list(cwd) })
   ipcMain.handle('skills:add', async event => {

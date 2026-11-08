@@ -84,7 +84,8 @@
       "extendInfo": {
         "NSAppleEventsUsageDescription": "SarinSwarm reads now playing details and controls Spotify when you connect the sidebar widget.",
         "NSMicrophoneUsageDescription": "SarinSwarm uses microphone audio only for your local spectrum visualizer.",
-        "NSAudioCaptureUsageDescription": "SarinSwarm captures desktop audio only when you choose the desktop visualizer source."
+        "NSAudioCaptureUsageDescription": "SarinSwarm captures desktop audio only when you choose the desktop visualizer source.",
+        "NSScreenCaptureUsageDescription": "SarinSwarm shows the Mac app windows you choose inside its panes."
       }
     },
     "win": {

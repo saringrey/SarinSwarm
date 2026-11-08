@@ -23,6 +23,8 @@ uniform sampler2D landscape;
 uniform vec2 cover;
 uniform float time;
 uniform vec2 pixel;
+uniform vec2 pointer;
+uniform float stir;
 float random(float seed) { return fract(sin(seed * 127.1) * 43758.5453); }
 vec3 grass(vec3 color, vec2 point, float density, float height, float seed) {
   float cell = floor(point.x * density);
@@ -60,9 +62,12 @@ void main() {
   p.y += water * .00065 * wave;
   float meadow = smoothstep(.74, 1., p.y);
   meadow *= smoothstep(.005, .06, original.g - original.r);
-  float wind = sin(p.x * 27. - time * 1.15) * .65 + sin(p.x * 59. + p.y * 31. - time * 1.8) * .35;
-  p.x += meadow * .0045 * wind;
-  p.y += meadow * .0012 * sin(p.x * 42. + time * 1.15);
+  // A slow gust rolls across the meadow; blades higher in the frame (their tips) move most.
+  float gustEnvelope = .55 + .45 * sin(time * .35 - p.x * 3.);
+  float wind = sin(p.x * 18. - time * 1.05) * .6 + sin(p.x * 41. + p.y * 23. - time * 1.6) * .4;
+  float sway = meadow * (1.15 - smoothstep(.8, 1., p.y) * .6);
+  p.x += sway * .0075 * wind * gustEnvelope;
+  p.y += sway * .0016 * sin(p.x * 30. + time * 1.05);
   vec3 color = texture2D(landscape, p).rgb;
   vec3 neighbours = (texture2D(landscape, p + vec2(pixel.x, 0.)).rgb
     + texture2D(landscape, p - vec2(pixel.x, 0.)).rgb
@@ -73,16 +78,17 @@ void main() {
   color = (color - .5) * 1.035 + .5;
   float glimmer = pow(max(0., sin(p.x * 610. + sin(p.y * 380.) * 3. + time)), 24.);
   color += water * glimmer * (.026 + .022 * wave) * vec3(1., .94, .72);
-  float sunlight = exp(-length((uv - vec2(.16, .12)) * vec2(1., 1.3)) * 5.);
+  vec2 lean = (pointer - .5) * vec2(.22, .14);
+  float sunlight = exp(-length((uv - vec2(.16, .12) - lean) * vec2(1., 1.3)) * 5.) * (1. + stir * .35);
   color += sunlight * vec3(.09, .065, .025) * (.85 + .15 * sin(time * .22));
   if (uv.y > .87) {
     color = grass(color, uv, 145., .07, 13.);
     color = grass(color, uv, 85., .12, 59.);
   }
-  vec2 fromSun = uv - vec2(-.12, -.18);
+  vec2 fromSun = uv - vec2(-.12, -.18) - lean * 1.6;
   float angle = atan(fromSun.x, fromSun.y);
-  float opening = pow(max(0., sin(time * .22 - .5)), 4.);
-  float shafts = pow(max(0., sin(angle * 46. + sin(time * .12) * .6)), 18.);
+  float opening = max(pow(max(0., sin(time * .22 - .5)), 4.), .35 + stir * .45);
+  float shafts = pow(max(0., sin(angle * 46. + sin(time * .12) * .6 + (pointer.x - .5) * 1.2)), 18.);
   float rays = shafts * opening * smoothstep(.02, .3, uv.y) * exp(-length(fromSun) * .8);
   color += vec3(1., .87, .58) * rays * .18;
   gl_FragColor = vec4(color, 1.);
@@ -182,6 +188,17 @@ export default function SplashLandscape() {
     const cover = gl.getUniformLocation(program, 'cover')
     const time = gl.getUniformLocation(program, 'time')
     const pixel = gl.getUniformLocation(program, 'pixel')
+    const pointerAt = gl.getUniformLocation(program, 'pointer')
+    const stirAt = gl.getUniformLocation(program, 'stir')
+    // The sun leans toward the cursor and the rays brighten while it moves; both ease rather than snap.
+    const target = { x: .3, y: .25 }, eased = { x: .3, y: .25 }
+    let stir = 0
+    const follow = (event: PointerEvent) => {
+      const x = event.clientX / Math.max(1, innerWidth), y = event.clientY / Math.max(1, innerHeight)
+      stir = Math.min(1, stir + Math.hypot(x - target.x, y - target.y) * 3)
+      target.x = x; target.y = y
+    }
+    window.addEventListener('pointermove', follow)
     let frame = 0
     let elapsed = 0
     let previous = 0
@@ -204,6 +221,9 @@ export default function SplashLandscape() {
       gl.uniform2f(cover, Math.min(aspect, 1), Math.min(1 / aspect, 1))
       gl.uniform2f(pixel, 1 / width, 1 / height)
       gl.uniform1f(time, elapsed)
+      eased.x += (target.x - eased.x) * .04; eased.y += (target.y - eased.y) * .04; stir *= .97
+      gl.uniform2f(pointerAt, eased.x, eased.y)
+      gl.uniform1f(stirAt, stir)
       gl.drawArrays(gl.TRIANGLES, 0, 6)
       canvas.dataset.sceneFrame = String(Number(canvas.dataset.sceneFrame || 0) + 1)
       frame = requestAnimationFrame(draw)
@@ -239,6 +259,7 @@ export default function SplashLandscape() {
       canvas.removeEventListener('webglcontextlost', lost)
       canvas.removeEventListener('webglcontextrestored', restored)
       document.removeEventListener('visibilitychange', restart)
+      window.removeEventListener('pointermove', follow)
       release()
     }
   }, [still, setupSpeed, generation])

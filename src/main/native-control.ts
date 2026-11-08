@@ -236,5 +236,21 @@ export class NativeControl {
     if (!['screen','accessibility'].includes(kind)) throw new Error('Invalid permission')
     await shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?${kind === 'screen' ? 'Privacy_ScreenCapture' : 'Privacy_Accessibility'}`)
   }
+  /**
+   * macOS keys each privacy grant to the app's code signature. A grant made for an
+   * earlier build (an older name, or a differently signed copy) still shows as on in
+   * System Settings but no longer applies, so the toggle seems not to stick. Clearing
+   * this app's own entries and asking again creates fresh ones for the installed build.
+   */
+  async repair(): Promise<void> {
+    if (process.platform !== 'darwin') return
+    const id = app.isPackaged ? 'dev.sarin.swarm' : 'com.github.Electron'
+    const { execFile } = await import('node:child_process')
+    for (const service of ['ScreenCapture', 'Accessibility']) await new Promise<void>(resolve => execFile('/usr/bin/tccutil', ['reset', service, id], () => resolve()))
+    this.sourceCache.clear(); this.metadataCache = undefined
+    systemPreferences.isTrustedAccessibilityClient(true)
+    await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1, height: 1 } }).catch(() => undefined)
+    await this.settings('screen')
+  }
   dispose(): void { this.stop('Native app control stopped.'); this.selected = undefined; this.allowed.clear(); this.owners.clear(); this.manualButtons.clear(); this.held.clear(); this.metadataCache = undefined; this.sourceCache.clear() }
 }
