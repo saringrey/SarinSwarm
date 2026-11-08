@@ -15,3 +15,13 @@ playwright-report/
 swarm/
 build/native/
 __pycache__/
+
+# Local agent and tooling files
+AGENTS.md*
+CLAUDE.md
+.claude/
+.codex/
+.superdesign/
+.trail/
+graft/
+docs/superpowers/

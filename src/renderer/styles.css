@@ -11233,7 +11233,7 @@ button[aria-haspopup="dialog"]:hover:not(:disabled) {
     linear-gradient(180deg, rgb(0 0 0 / .3) 0%, rgb(0 0 0 / .5) 30%, rgb(0 0 0 / .7) 100%),
     var(--image-spring-valley) 40% 60% / cover no-repeat;
   filter: blur(1.6px) saturate(1.05);
-  animation: sidebar-drift 38s ease-in-out infinite alternate;
+  animation: sidebar-drift 14s ease-in-out infinite alternate;
 }
 [data-astryx-theme="swarm"] [data-sidebar-surface]::after {
   inset: 0;
@@ -11242,13 +11242,13 @@ button[aria-haspopup="dialog"]:hover:not(:disabled) {
     repeating-conic-gradient(rgb(0 0 0 / .32) 0 25%, transparent 0 50%) 0 0 / 2px 2px,
     repeating-conic-gradient(rgb(255 255 255 / .035) 0 25%, transparent 0 50%) 1px 1px / 4px 4px;
   mix-blend-mode: multiply;
-  animation: sidebar-dither 1.6s steps(2) infinite;
+  animation: sidebar-dither .7s steps(2) infinite;
   opacity: .9;
 }
 [data-astryx-theme="swarm"] [data-sidebar-surface] > * { position: relative; z-index: 1; }
 @keyframes sidebar-drift {
-  from { transform: scale(1.04) translate3d(-6px, 4px, 0); }
-  to { transform: scale(1.09) translate3d(6px, -8px, 0); }
+  from { transform: scale(1.06) translate3d(-18px, 10px, 0); }
+  to { transform: scale(1.16) translate3d(18px, -22px, 0); }
 }
 @keyframes sidebar-dither {
   from { background-position: 0 0, 1px 1px; }
@@ -11296,10 +11296,10 @@ button[aria-haspopup="dialog"]:hover:not(:disabled) {
 /* Two identical wordmark columns share the left grid cell; the second sits directly to the left of the main one. */
 [data-splash-main] > [data-splash-visual] { grid-column: 1; grid-row: 1; }
 [data-splash-main] > [data-splash-stage] { grid-column: 2; grid-row: 1; }
-[data-splash-wordmark][data-wordmark-echo] { translate: calc(-1 * var(--size-wordmark-art) - var(--spacing-6)) 0; }
+[data-splash-wordmark][data-wordmark-echo] { translate: calc(-1 * var(--size-wordmark-art)) 0; }
 @media (min-width: 1100px) {
   [data-splash-wordmark]:not([data-wordmark-echo]) { translate: 80px 0; }
-  [data-splash-wordmark][data-wordmark-echo] { translate: calc(80px - var(--size-wordmark-art) - var(--spacing-6)) 0; }
+  [data-splash-wordmark][data-wordmark-echo] { translate: calc(80px - var(--size-wordmark-art)) 0; }
 }
 @media (max-width: 1099px) { [data-splash-wordmark][data-wordmark-echo] { display: none; } }
 

@@ -64,13 +64,13 @@ export default function AsciiFlower({paused=false}:{paused?:boolean}) {
       const light=spot.getContext('2d')!
       paint=time=>{
         ctx.globalAlpha=1;ctx.fillStyle=style.backgroundColor;ctx.fillRect(0,0,width,height)
-        const wind=still?0:Math.sin(time*.38)*2.5
+        const wind=still?0:Math.sin(time*.45)*7
         lit.x+=(pointer.x-lit.x)*.12;lit.y+=(pointer.y-lit.y)*.12;lit.on+=((hovering&&flowerPointer?1:0)-lit.on)*.08
         ctx.globalAlpha=.16*(1+flowerGlow*(still?.6:.6+.4*Math.sin(time*.9)))
         ctx.drawImage(glow,wind+lit.x*3,lit.y*2)
         ctx.globalAlpha=.88+(still?0:Math.sin(time*.6)*.05)
         for(let y=0;y<height;y+=8){
-          const sway=still?0:Math.sin(time*.55+y/height*2.5)*(1-y/height)*3+wind
+          const sway=still?0:Math.sin(time*.7+y/height*2.5)*(1-y/height)*9+wind
           const strip=Math.min(8,height-y)
           ctx.drawImage(raster,0,y,width,strip,sway+lit.x*3,y+lit.y*2,width,strip)
         }

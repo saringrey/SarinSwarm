@@ -48,9 +48,10 @@ vec3 grass(vec3 color, vec2 point, float density, float height, float seed) {
   return color;
 }
 void main() {
-  float breath = .5 - .5 * cos(time * .12);
-  vec2 p = (uv - .5) * cover * (.985 - breath * .012) + .5;
-  p.x += sin(time * .09) * .0025;
+  float breath = .5 - .5 * cos(time * .16);
+  vec2 p = (uv - .5) * cover * (.975 - breath * .025) + .5;
+  p.x += sin(time * .11) * .006;
+  p.y += cos(time * .09) * .003;
   vec3 original = texture2D(landscape, p).rgb;
   float sky = 1. - smoothstep(.24, .34, p.y);
   p.x += sin(time * .08) * .006 * sky;
@@ -66,7 +67,7 @@ void main() {
   float gustEnvelope = .55 + .45 * sin(time * .35 - p.x * 3.);
   float wind = sin(p.x * 18. - time * 1.05) * .6 + sin(p.x * 41. + p.y * 23. - time * 1.6) * .4;
   float sway = meadow * (1.15 - smoothstep(.8, 1., p.y) * .6);
-  p.x += sway * .0075 * wind * gustEnvelope;
+  p.x += sway * .011 * wind * gustEnvelope;
   p.y += sway * .0016 * sin(p.x * 30. + time * 1.05);
   vec3 color = texture2D(landscape, p).rgb;
   vec3 neighbours = (texture2D(landscape, p + vec2(pixel.x, 0.)).rgb
@@ -88,9 +89,9 @@ void main() {
   vec2 fromSun = uv - vec2(-.12, -.18) - lean * 1.4;
   float angle = atan(fromSun.x, fromSun.y);
   float opening = max(pow(max(0., sin(time * .22 - .5)), 4.), .5 + stir * .5);
-  float shafts = pow(max(0., sin(angle * 46. + sin(time * .12) * .6 + (pointer.x - .5) * 2.4 + (pointer.y - .5) * 1.2)), 16.);
+  float shafts = pow(max(0., sin(angle * 17. + sin(time * .12) * .6 + (pointer.x - .5) * 2.4 + (pointer.y - .5) * 1.2)), 26.);
   float rays = shafts * opening * smoothstep(.02, .3, uv.y) * exp(-length(fromSun) * .8);
-  color += vec3(1., .87, .58) * rays * .26;
+  color += vec3(1., .9, .62) * rays * .62;
   gl_FragColor = vec4(color, 1.);
 }`
 

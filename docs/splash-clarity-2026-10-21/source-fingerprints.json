@@ -1,9 +1,0 @@
-{
-  "src/renderer/components/SplashWordmark.tsx": "f7479406749bd87b5e2c5d31a9a3d092c46f37b3e4019cefca4b80ffec987007",
-  "src/renderer/components/SplashLandscape.tsx": "4c114200a4401703376fafdb5baeedb83ce2ab96dffe20eb17f68f5a40d2996b",
-  "src/renderer/swarm-theme.ts": "a89f750e6e93755198aa8b14ee4a81926197817d895374e994472455cfa2d9b4",
-  "src/renderer/styles.css": "585efd9b0e6d74877e4d0c737457a8a54e34c95340f8c52d63d26469dbfc59cf",
-  "tests/splash-wordmark.electron.spec.ts": "2c7b48e021548953e5c9e2aa49a2c09f70adbf8588ecc4ba537bba8158724ebd",
-  "tests/agent-status.test.ts": "46c45a670561c26fae5b123ff84c3c659508867abe999a5283985c68803f4b1d",
-  "tests/spring-theme-current.electron.spec.ts": "23ec4d5567196469c357b93968f2f38c490d7b032549195f704a6685058ae32e"
-}

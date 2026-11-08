@@ -1,7 +1,0 @@
-{
-  "src/renderer/components/SplashScreen.tsx": "0f2b31e6954a198839723e45dc6f81259ce08b89afabb13920f3cf618863b9cb",
-  "src/renderer/swarm-theme.ts": "a87b1ff017a0113b12208aecff2ac25248d95305d72d4c6dc7b6c27ae19e3673",
-  "src/renderer/styles.css": "126db41d0a7c140fced97d5a68a2e35e837816ae9504d9a071edc33ad52743b9",
-  "tests/splash-panel.electron.spec.ts": "ff0ba9c2dcee9f543558a2115a439bec3d9559aa67380b0f548dee5d5a74b78a",
-  "tests/typography-hover.electron.spec.ts": "a15d3cfe0573bb2ab780f6015582004415a39de9068b8a93225b5f1e097c64f6"
-}
