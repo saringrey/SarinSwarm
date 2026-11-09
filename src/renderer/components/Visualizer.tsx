@@ -8,6 +8,7 @@ import { useWorkspace } from '../lib/workspace'
 import { publishSpectrum } from '../lib/audio'
 import { onThemeChange } from '../lib/theme'
 import { isMotionReduced } from '../lib/effects'
+import { InlineMessage } from './ui/feedback'
 
 type Source = 'track' | 'mic' | 'desktop'
 
@@ -410,7 +411,7 @@ export default function Visualizer({ onCollapse }: { onCollapse: () => void }) {
       />
 
       {error ? (
-        <Text role="alert" type="supporting" style={{ color: 'var(--color-error)' }}>{error}</Text>
+        <InlineMessage type="supporting">{error}</InlineMessage>
       ) : (
         <HStack gap={1} style={{ flexShrink: 0 }}>
           <Upload size={12} />

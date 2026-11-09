@@ -17,7 +17,12 @@ function order(list: AgentSession[]): AgentSession[] {
 }
 export const sessions = {
   register(session: AgentSession): void { snapshot = order([...snapshot.filter(item => item.id !== session.id), session]); notify() },
-  update(id: string, patch: Partial<AgentSession>): void { snapshot = snapshot.map(item => item.id === id ? { ...item, ...patch } : item); notify() },
+  /** Applies a patch; a patch that changes nothing leaves the snapshot alone and wakes no listeners. */
+  update(id: string, patch: Partial<AgentSession>): void {
+    const current = snapshot.find(item => item.id === id)
+    if (!current || (Object.keys(patch) as (keyof AgentSession)[]).every(key => Object.is(current[key], patch[key]))) return
+    snapshot = snapshot.map(item => item === current ? { ...item, ...patch } : item); notify()
+  },
   remove(id: string): void { snapshot = snapshot.filter(item => item.id !== id); if (focused === id) focused = undefined; notify() },
   focus(id: string): void { if (focused !== id) { focused = id; notify() } },
   focused(): string | undefined { return focused },

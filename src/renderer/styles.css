@@ -11525,3 +11525,98 @@ button[aria-haspopup="dialog"]:hover:not(:disabled) {
 }
 [data-twilight-workspace] [data-mission-deck] { background-color: transparent !important; backdrop-filter: none; }
 [data-twilight-workspace] [data-task-box] textarea { background: rgb(8 7 20 / 58%); }
+
+/* ── Polish pass ──────────────────────────────────────────────────────────────
+   Refinements on top of the existing design: no new surfaces, colours or layout,
+   only states, alignment, legibility and feedback. Each rule is scoped to what it fixes. */
+
+/* Numbers that tick (timers, counters, token totals) keep their width instead of jittering. */
+:is([data-pane-elapsed], [data-stat-value], [data-splash-step], [data-usage-panel] [data-type="code"], .key-cap) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Headings break into even lines; body copy avoids a lone last word. */
+:is(h1, h2, h3, [data-splash-heading], .astryx-heading) { text-wrap: balance; }
+:is(p, [data-type="supporting"]) { text-wrap: pretty; }
+
+/* Disabled controls read as disabled everywhere, not only where a component remembered to say so. */
+:where(button, [role="button"], [role="tab"], [role="option"], input, select, textarea):is(:disabled, [aria-disabled="true"]) { cursor: not-allowed; }
+
+/* A pressed button gives way slightly, so a click lands with a tactile response. */
+@media (prefers-reduced-motion: no-preference) {
+  .astryx-button:not([data-metal-button]):not([data-metal-icon-button]) { transition-property: background-color, border-color, color, box-shadow, transform, opacity; }
+  .astryx-button:not([data-metal-button]):not([data-metal-icon-button]):active:not(:disabled):not([aria-disabled="true"]) { transform: translateY(0.5px) scale(0.985); }
+}
+
+/* Text fields show focus with the accent ring the buttons use, instead of only a border tint. */
+:where(.astryx-field, .astryx-text-input, [data-splash-row]) :is(input, textarea):focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent, var(--color-accent)) 70%, transparent);
+  outline-offset: 1px;
+}
+
+/* Launcher card: the project path no longer touches the field edge, and the harness picker lines up
+   under its label and fills the column like the project field above it. */
+[data-setup-surface] [data-splash-row] input { padding-inline: 6px; }
+:root [data-launch-screen] [data-setup-surface] [data-splash-pair] [data-splash-field] > .astryx-field:last-child { align-items: stretch; justify-content: center; }
+:root [data-launch-screen] [data-setup-surface] [data-splash-pair] [data-splash-field] .astryx-selector { width: 100%; }
+/* The small caps labels sit on moving glass; give them a hair more weight and a soft halo to stay legible. */
+[data-launch-screen] [data-setup-surface] [data-splash-label] { font-weight: 600; text-shadow: 0 1px 6px rgb(0 0 0 / 35%); }
+
+/* The launcher's "pick a folder first" message was red text on translucent red over a painting.
+   It is now a tinted plate with legible text, and it slides in instead of appearing abruptly. */
+:root [data-launch-screen] [data-setup-surface] [data-splash-problem] {
+  background: color-mix(in srgb, var(--color-error) 78%, rgb(20 4 8)) !important;
+  border-color: color-mix(in srgb, var(--color-error) 70%, white) !important;
+  color: #fff !important;
+  font-weight: 500;
+  text-shadow: none;
+}
+
+/* Inline error and success lines (ui/feedback.tsx). */
+[data-inline-message] {
+  display: inline-flex !important;
+  align-items: flex-start;
+  gap: 6px;
+  max-width: 100%;
+  padding: 6px 10px;
+  border-radius: var(--radius-spring-control, 8px);
+  border: var(--border-width, 1px) solid;
+  overflow-wrap: anywhere;
+}
+/* Tints are mixed toward the theme's own text colour, so they stay legible on light, dark and night surfaces. */
+[data-inline-message="error"] {
+  color: color-mix(in srgb, var(--color-error) 45%, var(--color-text-primary)) !important;
+  background: color-mix(in srgb, var(--color-error) 14%, transparent);
+  border-color: color-mix(in srgb, var(--color-error) 45%, transparent);
+}
+[data-inline-message="success"] {
+  color: color-mix(in srgb, var(--color-success) 45%, var(--color-text-primary)) !important;
+  background: color-mix(in srgb, var(--color-success) 16%, transparent);
+  border-color: color-mix(in srgb, var(--color-success) 45%, transparent);
+}
+[data-inline-message-icon] { flex: none; margin-block-start: 0.2em; }
+
+/* Loading placeholders (ui/feedback.tsx). */
+[data-skeleton] { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+[data-skeleton-tiles] { display: flex; gap: var(--spacing-2, 8px); }
+[data-skeleton-block] {
+  display: block;
+  border-radius: 6px;
+  background-color: color-mix(in srgb, var(--color-text-primary) 9%, transparent);
+  background-image: linear-gradient(100deg, transparent 20%, color-mix(in srgb, var(--color-text-primary) 10%, transparent) 50%, transparent 80%);
+  background-size: 220% 100%;
+  background-repeat: no-repeat;
+}
+[data-skeleton-block="line"] { height: 10px; }
+[data-skeleton-block="tile"] { flex: 1; height: 58px; }
+[data-skeleton-block="chart"] { height: 48px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-inline-message], [data-launch-screen] [data-setup-surface] [data-splash-problem] { animation: swarm-feedback-in var(--duration-fast, 160ms) ease-out both; }
+  [data-skeleton-block] { animation: swarm-skeleton 1.4s ease-in-out infinite; }
+}
+@keyframes swarm-feedback-in { from { opacity: 0; transform: translateY(-3px); } }
+@keyframes swarm-skeleton { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+
+/* Long names and paths truncate inside their row rather than pushing controls out of it. */
+:is([data-pane-branch], [data-orchestrator-summary], [data-splash-step]) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -150,9 +150,14 @@ export default function AgentTerminal({ api, params }: IDockviewPanelProps<Termi
       sessions.update(id, { pid: undefined, endedAt: Date.now() })
       term.writeln(`\r\n\x1b[2m[session exited · code ${event.exitCode}]\x1b[0m`)
     })
+    // Publish activity only when it changed: an idle pane no longer re-renders every session listener every two seconds.
+    let published = ''
     const interval = setInterval(() => {
       if (!running.current) return
       if (Date.now() - lastOutput.current > 4000 && currentState.current !== 'idle') status('idle')
+      const activity = `${lastActivityAt.current}:${lastOutputAt.current}:${outputChars.current}`
+      if (activity === published) return
+      published = activity
       sessions.update(id, { lastActivityAt: lastActivityAt.current, lastOutputAt: lastOutputAt.current, outputChars: outputChars.current })
     }, 2000)
     // The palette lives in CSS, so a theme or glass change has to be pushed in.

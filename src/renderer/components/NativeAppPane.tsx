@@ -12,6 +12,7 @@ import type { AppProgram } from '../lib/projects'
 import { appWindows, captureWindow, mirroredWindows, useRun } from '../lib/automation'
 import { workspaceChord } from '../lib/shortcuts'
 import { contentInsets, darkInsets, mapPointer, noInsets, transparentInsets, type FrameInsets } from '../../shared/pointer-mapping'
+import { InlineMessage } from './ui/feedback'
 export interface NativeParams { window?: NativeWindow; app?: AppProgram;appearance?:PaneAppearance }
 export default function NativeAppPane(props: IDockviewPanelProps<NativeParams>) {
   const {api,params} = props
@@ -52,7 +53,7 @@ export default function NativeAppPane(props: IDockviewPanelProps<NativeParams>) 
     {choices.map(window => <Button key={window.id} label={`Use ${window.title}`} variant="secondary" onClick={() => api.updateParameters({...params,window})} />)}
     {!busy && <Button label="Launch app in pane" onClick={() => void launch()} />}
     <Button label="Change program" variant="ghost" onClick={() => globalThis.window.dispatchEvent(new CustomEvent('swarm:program',{detail:api.id}))} />
-    {error && <Text role="alert" style={{color:'var(--color-error)'}}>{error}</Text>}
+    {error && <InlineMessage>{error}</InlineMessage>}
   </VStack>
 }
 type VideoFrameCallback = {
@@ -364,7 +365,7 @@ function NativeWindowPane({ api,containerApi,params }: IDockviewPanelProps<Nativ
       </VStack>
     </Dialog>}
     {assignment && <HStack padding={2} gap={2}><StatusDot variant={assignment.status === 'failed' ? 'error':assignment.status === 'completed' ? 'success':'neutral'} label={assignment.status} /><Text type="supporting">{assignment.title}</Text><Text type="supporting" color="secondary" style={{overflow:'hidden',whiteSpace:'nowrap',textOverflow:'ellipsis'}}>{assignment.error ?? assignment.output.trim().split('\n').at(-1)}</Text></HStack>}
-    {error && <Text role="alert" style={{padding:'var(--spacing-2)',color:'var(--color-error)'}}>{error}</Text>}
+    {error && <InlineMessage style={{margin:'var(--spacing-2)'}}>{error}</InlineMessage>}
     <HStack padding={2} gap={2} style={{flexShrink:0}}>{controlsCollapsed && <HStack gap={1} vAlign="center"><Text type="supporting">{window.appName}</Text><StatusDot variant={captureState === 'Live' ? 'success':captureState === 'Stalled' ? 'warning':'neutral'} label={captureState} /><Text type="supporting" color="secondary">{captureState}</Text></HStack>}<Text type="supporting" color="secondary" maxLines={1}>{owner ? `Agent owns input · ${owner.status}`:inputEnabled ? 'Mouse · keyboard · paste':inputGranted ? 'Live view · input paused':'Live view · input requires Accessibility'}</Text>{connected&&!owner&&<Text type="supporting" color={selected?'primary':'secondary'}>{selected?(keyboardFocused?'Keyboard focused':'Selected target'):'Input inactive'}</Text>}<StackItem size="fill" /><IconButton size="sm" variant="ghost" label={`${window.appName} app menu`} tooltip="App menu · File, Edit, View and more" icon={<Menu />} isDisabled={!connected || !inputEnabled || Boolean(owner)} onClick={() => {setMenuQuery('');void globalThis.window.swarm!.native.menu(window.windowId).then(items => {if(alive.current) setMenu(items)}).catch(failure => {if(alive.current) setError(String(failure))})}} />{!controlsCollapsed && <Text type="supporting" color="secondary" aria-label="Capture resolution" style={{flexShrink:0}}>{resolution}</Text>}
       <DropdownMenu menuWidth={256} alignment="end" hasChevron={false} button={{label:`${window.appName} pane options`,isIconOnly:true,icon:<Ellipsis/>,variant:'ghost',size:'sm'}} items={[
         {label:'Agent customization',icon:SlidersHorizontal,onClick:()=>setCustomizing(true)},

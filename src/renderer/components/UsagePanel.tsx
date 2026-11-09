@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { HStack, Text, VStack } from '@astryxdesign/core'
 import type { UsageRange, UsageSummary, UsageTotals } from '../../shared/bridge'
 import Segments from './Segments'
+import { InlineMessage, Skeleton } from './ui/feedback'
 
 type View = 'live' | '7d' | '30d' | 'all'
 const VIEWS: { value: View; label: string; name: string }[] = [
@@ -56,8 +57,8 @@ export default function UsagePanel({ active }: { active: boolean }) {
   const range = view === 'live' ? null : usage?.ranges[view]
   return <VStack data-usage-panel gap={3}>
     <Segments label="Usage period" options={VIEWS} value={view} onChange={setView} />
-    {error && <Text role="alert" style={{ color: 'var(--color-error)' }}>{error}</Text>}
-    {!usage && <Text role="status" color="secondary">{error ? '' : 'Reading agent logs…'}</Text>}
+    {error && <InlineMessage>{error}</InlineMessage>}
+    {!usage && !error && <Skeleton label="Reading agent logs" tiles={3} chart lines={1} />}
     {usage?.scanning && <Text type="supporting" color="secondary" role="status">Still reading your history; numbers will grow.</Text>}
     {usage && view === 'live' && <>
       <Tiles items={[{ label: 'LAST MINUTE', value: compact(usage.live.lastMinute) }, { label: 'LAST 5 MIN', value: compact(usage.live.lastFive) }, { label: 'TODAY', value: compact(spent(usage.live.today)) }]} />

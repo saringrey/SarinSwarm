@@ -8,6 +8,7 @@ import { connectedProviders } from '../lib/providers'
 import Button from './ui/code-button'
 import DialogHeader from './ui/dialog-header'
 import SwarmStats from './SwarmStats'
+import { InlineMessage, Skeleton } from './ui/feedback'
 
 export type WorkspaceToolsSection = 'Resources' | 'Recovery' | 'Changes' | 'Connections' | 'Stats'
 export interface WorkspaceToolsProps { initialSection: WorkspaceToolsSection; onClose(): void; onSettings(section: string): void }
@@ -37,7 +38,7 @@ function useAction() {
   return { busy, error, notice, perform }
 }
 function Feedback({ error, notice, loading }: { error?: string; notice?: string; loading?: boolean }) {
-  return <>{loading && <Text role="status" color="secondary">Loading…</Text>}{error && <Text role="alert" style={{ color: 'var(--color-error)' }}>{error}</Text>}{notice && <Text role="status">{notice}</Text>}</>
+  return <>{loading && <Skeleton label="Loading" lines={2} />}{error && <InlineMessage>{error}</InlineMessage>}{notice && <InlineMessage tone="success">{notice}</InlineMessage>}</>
 }
 
 function Resources({ api }: { api: SwarmBridge }) {
