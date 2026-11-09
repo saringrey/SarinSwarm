@@ -14,8 +14,10 @@
     "test": "vitest run",
     "test:electron": "npm run build && playwright test",
     "rebuild": "electron-rebuild -f -w node-pty",
-    "postinstall": "npm run rebuild",
-    "package": "npm run build && electron-builder --dir"
+    "postinstall": "node -e \"process.platform==='win32'||require('node:child_process').execSync('npm run rebuild',{stdio:'inherit'})\"",
+    "package": "npm run build && electron-builder --dir",
+    "package:win": "node scripts/patch-node-pty.mjs && npm run build && electron-builder --win nsis --x64 -c.npmRebuild=false --publish never",
+    "build:native:win": "node scripts/build-native-win.mjs"
   },
   "dependencies": {
     "@astryxdesign/core": "^0.6.5",
@@ -27,7 +29,7 @@
     "dockview-react": "^8.4.0",
     "lucide-react": "^0.468.0",
     "motion": "^14.0.0",
-    "node-pty": "^1.1.0",
+    "node-pty": "1.2.0-beta.18",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "tailwind-merge": "^3.7.0"
@@ -62,15 +64,6 @@
       "node_modules/node-pty/**/*"
     ],
     "npmRebuild": true,
-    "extraResources": [
-      {
-        "from": "build/native",
-        "to": "native",
-        "filter": [
-          "swarm-control"
-        ]
-      }
-    ],
     "mac": {
       "category": "public.app-category.developer-tools",
       "icon": "build/icon.icns",
@@ -86,10 +79,38 @@
         "NSMicrophoneUsageDescription": "SarinSwarm uses microphone audio only for your local spectrum visualizer.",
         "NSAudioCaptureUsageDescription": "SarinSwarm captures desktop audio only when you choose the desktop visualizer source.",
         "NSScreenCaptureUsageDescription": "SarinSwarm shows the Mac app windows you choose inside its panes."
-      }
+      },
+      "extraResources": [
+        {
+          "from": "build/native",
+          "to": "native",
+          "filter": [
+            "swarm-control"
+          ]
+        }
+      ]
     },
     "win": {
-      "target": "nsis"
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "executableName": "SarinsSwarm",
+      "publish": null,
+      "extraResources": [
+        {
+          "from": "build/native",
+          "to": "native",
+          "filter": [
+            "swarm-control.exe"
+          ]
+        }
+      ]
     },
     "linux": {
       "target": "AppImage",
@@ -116,6 +137,15 @@
           "path": "/Applications"
         }
       ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "shortcutName": "Sarin’s Swarm",
+      "artifactName": "SarinsSwarm-Setup-${version}-x64.${ext}"
     }
   }
 }

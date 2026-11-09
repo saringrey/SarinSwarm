@@ -28,6 +28,7 @@ import { readProjects, saveProject, type Project } from './lib/projects'
 import { usePreferences, useSystemReducedMotion } from './lib/preferences'
 import { swarmTheme } from './swarm-theme'
 import { applyBody, emitThemeChange } from './lib/theme'
+import { isWindows } from './lib/platform'
 // Dialogs that only open on demand load on demand, keeping them out of the startup bundle.
 // The launcher carries its own WebGL scenes; load it only when it is shown.
 const SplashScreen = lazy(() => import('./components/SplashScreen'))
@@ -386,7 +387,7 @@ export default function App() {
   const commands = [
     {id:'task',label:'Write or steer a task',run:() => window.dispatchEvent(new Event('swarm:mission-focus')),group:'Workspace'},
     {id:'local-shell',label:'Add local shell',run:() => dock.current?.addAgent('zsh'),group:'Agents'},
-    {id:'launchpad',label:'Open agent and macOS app launcher',run:() => launchpad(),group:'Agents & apps'},
+    {id:'launchpad',label:isWindows() ? 'Open agent and window launcher' : 'Open agent and macOS app launcher',run:() => launchpad(),group:'Agents & apps'},
     {id:'screensaver',label:'Start screensaver',run:() => setScreensaver(true),group:'View'},
     {id:'snapshot',label:'Save workspace snapshot…',run:() => void window.swarm?.app.snapshot().then(path => { if (path) notify(`Snapshot saved to ${path}`) }).catch(error => notify(String(error),'error')),group:'View'},
     {id:'project',label:'Open or create project',run:setup,group:'Workspace'},
@@ -404,7 +405,7 @@ export default function App() {
   const commandSource = useMemo(() => createStaticSource(commands.map(command => ({id:command.id,label:command.label,auxiliaryData:{group:command.group}}))),[commandKey])
   const quickActions: QuickAction[] = [
     ...presets.map(item => ({ group: 'Agents', label: item.label, onSelect: () => dock.current?.addAgent(item.id) })),
-    { group: 'Programs', label: 'Mac Apps', onSelect: () => launchpad() },
+    { group: 'Programs', label: isWindows() ? 'Launchpad' : 'Mac Apps', onSelect: () => launchpad() },
     { group: 'Programs', label: 'Models', onSelect: () => { setProgramTarget(null); setLauncherTab('Models'); setAppLauncher(true) } },
     { group: 'Workspace', label: 'Open or create project…', onSelect: setup },
     { group: 'Workspace', label: 'Remove workspace setup…', destructive: true, onSelect: () => setDeleteRequest({ kind: 'swarm' }) }

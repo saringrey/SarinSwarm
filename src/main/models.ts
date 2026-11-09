@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import {readFileSync,statSync} from 'node:fs'
 import {homedir} from 'node:os'
 import {join} from 'node:path'
-import { which,scanProviders,holdsAccess } from './provider-scan'
+import { which,scanProviders,holdsAccess,launchCommand } from './provider-scan'
 import {listSavedProviders} from './providers'
 import {activeProviders,filterConfiguredModels} from '../shared/orchestrator-options'
 import type { ModelRecord } from '../shared/bridge'
@@ -37,7 +37,9 @@ export async function listModels(providerIds:unknown=null): Promise<ModelRecord[
   const configured=(models:ModelRecord[])=>[...new Map(filterConfiguredModels(models,providers,accounts).map(model=>[model.id,model])).values()].slice(0,1000)
   if(!command)return configured(local)
   return new Promise(resolve => {
-    execFile(command,['models'],{ timeout:20000, maxBuffer:1024*1024 },(error,output) => {
+    let launch: ReturnType<typeof launchCommand>
+    try { launch = launchCommand(command,['models']) } catch { resolve(configured(local)); return }
+    execFile(launch.command,launch.args,{ timeout:20000, maxBuffer:1024*1024, windowsHide:true },(error,output) => {
       if (error) { resolve(configured(local)); return }
       const ids = [...new Set(output.replace(/\x1b\[[0-9;]*m/g,'').split(/\r?\n/).map(line => line.trim()).filter(line => line.length<=200&&/^[a-zA-Z0-9._-]+\/[^\s]+$/.test(line)))]
       resolve(configured([...local,...ids.map(id => ({ id,provider:id.split('/')[0],name:id.slice(id.indexOf('/')+1) }))]))

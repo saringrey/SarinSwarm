@@ -325,6 +325,8 @@ app.setName("SarinSwarm")
   const legacy = join(app.getPath("appData"), "Sarin's Swarm"), current = app.getPath("userData")
   if (!existsSync(current) && existsSync(legacy)) app.setPath("userData", legacy)
 }
+// Windows only shows toasts for an app with an AppUserModelID; the installer's shortcut carries the same id.
+if (process.platform === 'win32') app.setAppUserModelId('dev.sarin.swarm')
 if (process.env.SWARM_TEST_USER_DATA) app.setPath('userData', process.env.SWARM_TEST_USER_DATA)
 app.whenReady().then(async () => {
   void adoptShellPath()

@@ -14,7 +14,8 @@ import SettingsServices from './SettingsServices'
 import SettingsAppearance from './SettingsAppearance'
 import { useAutomation, setAutomation } from '../lib/automation'
 import DialogHeader from './ui/dialog-header'
-const sections = [
+import { isWindows, thisMachine } from '../lib/platform'
+const allSections = [
   {name:'Interface',group:'Personalization',icon:SlidersHorizontal,description:'Size, density, notifications and the menu bar.',keywords:'scale zoom control size font text density toolbar labels icons notifications menu bar dock badge tray'},
   {name:'Appearance',group:'Personalization',icon:Palette,description:'Themes, surfaces, background, motion and effects.',keywords:'theme colors borders corners contrast brightness shader dithering noise palette accent font glass blur flower glow particles intro experimental panes'},
   {name:'Sidebar & widgets',group:'Personalization',icon:PanelLeft,description:'Navigation and optional widgets.',keywords:'navigation rail icons expand collapse spectrum audio notes spotify tools'},
@@ -33,6 +34,8 @@ const sections = [
   {name:'Keyboard shortcuts',group:'System',icon:Keyboard,description:'Move through the workspace from your keyboard.',keywords:'hotkeys commands focus navigation'},
   {name:'About',group:'System',icon:Info,description:'Version, platform, and local storage.',keywords:'version platform storage privacy'}
 ]
+// Native app mirroring is macOS-only until the Windows helper exists.
+const sections = allSections.filter(s => !(isWindows() && s.name === 'macOS apps'))
 
 const layoutPresets: { id: LayoutPreset; name: string; hint: string }[] = [
   { id: 'matrix', name: 'Agent grid', hint: 'Four agents with widgets' },
@@ -115,7 +118,7 @@ export default function Settings(p: SettingsProps) {
             <Text type="supporting" color="secondary">Collapse the rail to icons.</Text>
             <Switch label="Expand Spectrum" labelPosition="start" labelSpacing="spread" width="100%" description="Show the audio tool when navigation is expanded." value={prefs.spectrumExpanded} onChange={spectrumExpanded => patch({spectrumExpanded})} />
             <Switch label="Show notes" value={prefs.scratchpadVisible} onChange={scratchpadVisible=>patch({scratchpadVisible})}/>
-            <Switch label="Show Spotify" value={prefs.spotifyVisible} onChange={spotifyVisible=>patch({spotifyVisible})}/>
+            {!isWindows() && <Switch label="Show Spotify" value={prefs.spotifyVisible} onChange={spotifyVisible=>patch({spotifyVisible})}/>}
             <Switch label="Sidebar sections collapsible" value={prefs.collapsibleSidebar ?? true} onChange={collapsibleSidebar => patch({collapsibleSidebar})} description="Allow collapsing Projects and Apps sections in the sidebar." />
             <Button label="Reset sidebar" icon={<RotateCcw />} variant="ghost" onClick={() => patch({navigation:preferenceDefaults.navigation,spectrumExpanded:preferenceDefaults.spectrumExpanded,scratchpadVisible:preferenceDefaults.scratchpadVisible,spotifyVisible:preferenceDefaults.spotifyVisible, collapsibleSidebar: preferenceDefaults.collapsibleSidebar})} />
           </>}
@@ -132,7 +135,7 @@ export default function Settings(p: SettingsProps) {
             <Switch label="Show project setup on launch" value={prefs.startup === 'setup'} onChange={enabled => patch({startup:enabled ? 'setup':'project'})} description="Open project setup at launch." />
             <Button label="Open setup" onClick={p.onSetup} />
           </>}
-          {section === 'About' && <><Text type="code">Version · {version || (window.swarm ? 'Loading…' : 'Browser preview')}</Text><Text type="code">Platform · {window.swarm?.platform ?? 'Browser'}</Text><Text color="secondary">Projects stay on this Mac. Provider discovery shows fingerprints, not keys.</Text><HStack gap={2}><Button label="Providers" onClick={() => setSection('Connections')} /><Button label="macOS access" onClick={() => setSection('macOS apps')} /></HStack></>}
+          {section === 'About' && <><Text type="code">Version · {version || (window.swarm ? 'Loading…' : 'Browser preview')}</Text><Text type="code">Platform · {window.swarm?.platform ?? 'Browser'}</Text><Text color="secondary">Projects stay on {thisMachine()}. Provider discovery shows fingerprints, not keys.</Text><HStack gap={2}><Button label="Providers" onClick={() => setSection('Connections')} />{!isWindows() && <Button label="macOS access" onClick={() => setSection('macOS apps')} />}</HStack></>}
           {section === 'Keyboard shortcuts' && <><Text>⌘ K · Launchpad</Text><Text>⌘ , · Settings</Text><Text>⌘ B · Sidebar</Text><Text>⌘ ] · Add agent</Text><Text>⌘ \ · Focus pane</Text><Text>⌘ ⇧ F · Focus mode</Text></>}
           {section === 'Appearance' && <SettingsAppearance prefs={prefs} patch={patch} />}
           {section === 'Terminal' && <><Text color="secondary">Applies immediately.</Text><Selector label="Font family" value={prefs.fontFamily} options={[{value:'system',label:'System monospace'},{value:'menlo',label:'Menlo'},{value:'consolas',label:'Consolas'}]} onChange={v => patch({fontFamily:v as Preferences['fontFamily']})} /><HStack gap={4}><NumberInput label="Font size" min={10} max={24} value={prefs.fontSize} onChange={v => patch({fontSize:v})} units="px" hasNumberSteppers /><NumberInput label="Line height" min={1} max={2} step={0.05} value={prefs.lineHeight} onChange={v => patch({lineHeight:v})} /></HStack><Selector label="Cursor style" value={prefs.cursorStyle} options={['bar','block','underline']} onChange={v => patch({cursorStyle:v as Preferences['cursorStyle']})} /><Switch label="Blinking cursor" value={prefs.cursorBlink} onChange={v => patch({cursorBlink:v})} /><NumberInput label="Scrollback lines" value={prefs.scrollback} min={100} max={50000} step={100} onChange={v => patch({scrollback:v})} /><Button label="Reset terminal settings" onClick={() => patch({fontFamily:'system',fontSize:13,lineHeight:1.4,cursorStyle:'bar',cursorBlink:true,scrollback:5000})} /></>}

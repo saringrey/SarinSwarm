@@ -10,6 +10,9 @@ import { presets, type AgentPreset } from '../lib/sessions'
 import { useProviderScan,connectedProviders } from '../lib/providers'
 import { appWindows } from '../lib/automation'
 import DialogHeader from './ui/dialog-header'
+import { isWindows } from '../lib/platform'
+// Launching apps by bundle is macOS-only; Windows mirrors any open window.
+const launcherTabs = () => isWindows() ? ['Agents','Models','Windows'] : ['Apps','Agents','Models','Windows']
 /** Electron prefixes every IPC failure; the user only needs the reason. */
 const reason = (failure: unknown) => String(failure).replace(/^Error: /, '').replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
 interface Props { initialTab?:string; onClose(): void; onAgent(preset: AgentPreset,model?: string): void; onMirror(window: NativeWindow): void }
@@ -17,7 +20,7 @@ export default function AppLauncher({onClose,onAgent,onMirror,initialTab='Apps'}
   const [apps,setApps] = useState<NativeAppRecord[]>([])
   const [windows,setWindows] = useState<NativeWindow[]>([])
   const [models,setModels] = useState<ModelRecord[]>([])
-  const [tab,setTab] = useState(initialTab)
+  const [tab,setTab] = useState(launcherTabs().includes(initialTab) ? initialTab : 'Agents')
   const [query,setQuery] = useState('')
   const [selected,setSelected] = useState<NativeAppRecord | null>(null)
   const [busy,setBusy] = useState(false)
@@ -66,7 +69,7 @@ export default function AppLauncher({onClose,onAgent,onMirror,initialTab='Apps'}
   return <Dialog data-spring-dialog isOpen onOpenChange={open => { if (!open) onClose() }} width={900} maxHeight="88dvh" padding={0} aria-label="Open macOS app">
     <VStack height="min(720px, 84dvh)">
       <DialogHeader title="Launchpad" closeLabel="Close app launcher" onClose={onClose}><IconButton label="Refresh launchpad" tooltip="Refresh" icon={<RefreshCw />} variant="ghost" onClick={() => void refresh()} isDisabled={busy} /></DialogHeader>
-      <HStack paddingInline={5} paddingBlockEnd={4} gap={4} wrap="wrap"><SegmentedControl label="Launcher category" value={tab} onChange={next => {operation.current++;setBusy(false);setTab(next);setSelected(null);setQuery('')}}>{['Apps','Agents','Models','Windows'].map(name => <SegmentedControlItem key={name} label={name === 'Apps' ? 'Mac Apps':name} value={name} />)}</SegmentedControl><StackItem size="fill" /><TextInput label="Find an app" isLabelHidden value={query} onChange={setQuery} hasClear hasAutoFocus placeholder={`Search ${tab.toLowerCase()}`} /></HStack>
+      <HStack paddingInline={5} paddingBlockEnd={4} gap={4} wrap="wrap"><SegmentedControl label="Launcher category" value={tab} onChange={next => {operation.current++;setBusy(false);setTab(next);setSelected(null);setQuery('')}}>{launcherTabs().map(name => <SegmentedControlItem key={name} label={name === 'Apps' ? 'Mac Apps':name} value={name} />)}</SegmentedControl><StackItem size="fill" /><TextInput label="Find an app" isLabelHidden value={query} onChange={setQuery} hasClear hasAutoFocus placeholder={`Search ${tab.toLowerCase()}`} /></HStack>
       <StackItem size="fill" isScrollable><VStack paddingInline={5} paddingBlockEnd={5} gap={4}>
         {selected && <HStack gap={2}><IconButton label="All windows" icon={<ArrowLeft />} variant="ghost" onClick={() => setSelected(null)} /><Text weight="medium">Choose a {selected.name} window</Text><StackItem size="fill" /><Button label="Open separately" size="sm" variant="ghost" onClick={() => void open(selected,true)} /></HStack>}
         {busy && <Text role="status" color="secondary">{selected ? `Opening ${selected.name} in a pane…`:'Loading…'}</Text>}
@@ -87,7 +90,7 @@ export default function AppLauncher({onClose,onAgent,onMirror,initialTab='Apps'}
         {tab === 'Models' && <><Grid className="launcher-list" columns={{minWidth:250,max:2}} gap={0}>{models.filter(item => matches(`${item.provider} ${item.name}`)).map(item => <Button key={item.id} className="launcher-item" label={`Use ${item.id}`} variant="ghost" onClick={() => {onAgent('opencode',item.id);onClose()}} style={{height:'auto',minHeight:'var(--size-element-lg)',padding:'var(--spacing-2) var(--spacing-3)',borderRadius:0,borderBottom:'var(--border-width) solid var(--color-border)'}}><HStack width="100%" gap={3} vAlign="center"><BrainCircuit size={18} /><StackItem size="fill"><VStack gap={0}><Text weight="medium" style={{whiteSpace:'normal',overflowWrap:'anywhere'}}>{item.name}</Text><Text type="supporting" color="secondary">{item.provider}</Text></VStack></StackItem></HStack></Button>)}</Grid>{!models.length && !busy && <Text color="secondary">No models · Configure OpenCode in Connections.</Text>}</>}
         {tab === 'Windows' && <Grid className="launcher-list" columns={{minWidth:300,max:2}} gap={0}>{windowList.map(item => <Button key={item.id} className="launcher-item" label={`Mirror ${item.appName}: ${item.title}`} variant="ghost" onClick={() => {onMirror(item);onClose()}} style={{height:'auto',minHeight:'var(--size-element-lg)',padding:'var(--spacing-2) var(--spacing-3)',borderRadius:0,borderBottom:'var(--border-width) solid var(--color-border)'}}><HStack width="100%" gap={3} vAlign="center">{item.preview && <img src={item.preview} alt={`${item.appName} window preview`} style={{width:78,height:48,objectFit:'cover',borderRadius:'var(--radius-sm)'}} />}<StackItem size="fill"><VStack gap={0}><Text weight="medium">{item.appName}</Text><Text type="supporting" color="secondary" style={{whiteSpace:'normal',overflowWrap:'anywhere'}}>{item.title}</Text></VStack></StackItem></HStack></Button>)}</Grid>}
         {tab === 'Apps' && !appList.length && !busy && <Text type="supporting" color="secondary">No matching apps.</Text>}
-        {tab === 'Windows' && !windowList.length && !busy && <VStack gap={2} hAlign="center" padding={4}><AppWindow /><Text>No open windows.</Text><Button label="Screen Recording settings" variant="ghost" onClick={() => void window.swarm?.native.settings('screen')} /></VStack>}
+        {tab === 'Windows' && !windowList.length && !busy && <VStack gap={2} hAlign="center" padding={4}><AppWindow /><Text>No open windows.</Text>{!isWindows() && <Button label="Screen Recording settings" variant="ghost" onClick={() => void window.swarm?.native.settings('screen')} />}</VStack>}
         {!window.swarm && <Text color="secondary">Apps and live windows are available in the macOS desktop app.</Text>}
       </VStack></StackItem>
     </VStack>

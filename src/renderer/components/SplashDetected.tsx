@@ -6,6 +6,7 @@ import { connectedProviders, signIn, SIGN_INS, type ScanState } from '../lib/pro
 import { coordinatorChoices } from '../../shared/orchestrator-options'
 import type { AgentPreset } from '../lib/sessions'
 import { presets } from '../lib/sessions'
+import { thisMachine } from '../lib/platform'
 const { Check, RefreshCw, LogIn, ScanSearch } = Icons
 
 /**
@@ -28,11 +29,11 @@ export default function SplashDetected({ state, busy, rescan, runtime, onRuntime
   const summary = state.status === 'error'
     ? `Scan failed: ${state.error}`
     : !scan
-      ? 'Scanning this Mac…'
+      ? `Scanning ${thisMachine()}…`
       : [`${scan.agents.length} agent CLI${scan.agents.length === 1 ? '' : 's'}`, `${accounts} account${accounts === 1 ? '' : 's'}`, ...servers.map(name => `${name} running`)].join(' · ')
 
   return (
-    <VStack data-splash-detected gap={1.5} aria-label="Detected on this Mac">
+    <VStack data-splash-detected gap={1.5} aria-label={`Detected on ${thisMachine()}`}>
       <HStack gap={1.5} vAlign="center">
         <ScanSearch aria-hidden="true" />
         <Text data-splash-label>DETECTED</Text>

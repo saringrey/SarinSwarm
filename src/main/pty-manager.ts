@@ -12,6 +12,13 @@ export function defaultShell(platform = process.platform, env = process.env): st
   }
   return env.SHELL || (existsSync('/bin/zsh') ? '/bin/zsh' : '/bin/sh')
 }
+/** LTSC ships PowerShell with scripts disabled, and npm puts a .ps1 shim ahead of each .cmd,
+ * so `claude` or `codex` would fail to start. RemoteSigned for this process only runs local
+ * shims and still refuses unsigned downloaded scripts; a Group Policy setting still wins. */
+export function defaultShellArgs(shell: string, platform = process.platform): string[] {
+  if (platform !== 'win32') return ['-l']
+  return /(^|[\\/])powershell\.exe$/i.test(shell) ? ['-NoLogo', '-ExecutionPolicy', 'RemoteSigned'] : []
+}
 type Entry = { process: pty.IPty; owner: number; pending: string; timer?: ReturnType<typeof setTimeout>; subscriptions: pty.IDisposable[] }
 export class PtyManager {
   private sessions = new Map<string, Entry>()
@@ -26,7 +33,7 @@ export class PtyManager {
     const env: Record<string, string> = {}
     for (const [key, value] of Object.entries(process.env)) if (value !== undefined) env[key] = value
     Object.assign(env, req.env, { TERM: 'xterm-256color', COLORTERM: 'truecolor' })
-    const child = pty.spawn(shell, req.args || (process.platform === 'win32' ? [] : ['-l']), { name: 'xterm-256color', cwd, env, cols: req.cols || 80, rows: req.rows || 24 })
+    const child = pty.spawn(shell, req.args || defaultShellArgs(shell), { name: 'xterm-256color', cwd, env, cols: req.cols || 80, rows: req.rows || 24 })
     const entry: Entry = { process: child, owner, pending: '', subscriptions: [] }
     this.sessions.set(req.id, entry)
     const flush = () => {

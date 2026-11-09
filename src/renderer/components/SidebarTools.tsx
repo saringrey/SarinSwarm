@@ -9,6 +9,7 @@ import {setPreferences,usePreferences} from '../lib/preferences'
 import {useWorkspace} from '../lib/workspace'
 import type {SpotifyState} from '../../shared/bridge'
 import {setNowPlayingColor} from '../lib/now-playing'
+import {isWindows} from '../lib/platform'
 const clock=(seconds:number)=>`${Math.floor(seconds/60).toString().padStart(2,'0')}:${Math.floor(seconds%60).toString().padStart(2,'0')}`
 export default function SidebarTools() {
   const {directory,notify}=useWorkspace(),prefs=usePreferences()
@@ -25,7 +26,7 @@ export default function SidebarTools() {
         </VStack>
       </Collapsible>
     </VStack>}
-    {prefs.spotifyVisible && <SpotifyWidget/>}
+    {prefs.spotifyVisible && !isWindows() && <SpotifyWidget/>}
   </VStack>
 }
 function SpotifyWidget() {
