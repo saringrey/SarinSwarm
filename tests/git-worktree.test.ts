@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createWorktree } from '../src/main/git-worktree'
+import { createWorktree, repoStatus } from '../src/main/git-worktree'
 
 const repo = () => {
   const dir = mkdtempSync(join(tmpdir(), 'swarm-tree-'))
@@ -36,5 +36,21 @@ describe('a separate branch per agent', () => {
       const made = await createWorktree(dir, 'agent-2', '/tmp')
       expect(made.path).not.toBe('/tmp')
     } finally { rmSync(dir, { recursive: true, force: true }) }
+  })
+})
+
+describe('project status for the sidebar', () => {
+  it('reports the branch and how many files changed', async () => {
+    const dir = repo()
+    try {
+      execFileSync('git', ['-C', dir, 'checkout', '-qb', 'feature/moon'])
+      expect(await repoStatus(dir)).toEqual({ branch: 'feature/moon', changed: 0 })
+      writeFileSync(join(dir, 'README.md'), 'changed'); writeFileSync(join(dir, 'new.txt'), 'new')
+      expect(await repoStatus(dir)).toEqual({ branch: 'feature/moon', changed: 2 })
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  })
+  it('is null outside a repository', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'swarm-plain-'))
+    try { expect(await repoStatus(dir)).toBeNull() } finally { rmSync(dir, { recursive: true, force: true }) }
   })
 })

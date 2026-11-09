@@ -164,13 +164,6 @@ function Connections({ api, onSettings }: { api: SwarmBridge; onSettings(section
   </VStack>
 }
 
-/** One tool's contents, for embedding in the right sidebar. */
-export function ToolSection({ section, onSettings }: { section: WorkspaceToolsSection; onSettings(section: string): void }) {
-  const api = window.swarm
-  if (!api || !api.runtime || !api.changes) return <Text>Open the current desktop app to use workspace tools.</Text>
-  return section === 'Resources' ? <Resources api={api} /> : section === 'Stats' ? <SwarmStats api={api} /> : section === 'Recovery' ? <Recovery api={api} /> : section === 'Changes' ? <Changes api={api} /> : <Connections api={api} onSettings={onSettings} />
-}
-
 export default function WorkspaceTools({ initialSection, onClose, onSettings }: WorkspaceToolsProps) {
   const [section, setSection] = useState(initialSection)
   useEffect(() => { setSection(initialSection) }, [initialSection])

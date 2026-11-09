@@ -45,3 +45,15 @@ export async function removeWorktree(cwd: string, worktreePath: string): Promise
     await rm(worktreePath, { recursive: true, force: true }).catch(() => undefined)
   }
 }
+
+/** The checked-out branch and how many files differ from it, or null when the folder is not a repository. */
+export async function repoStatus(cwd: string): Promise<{ branch: string; changed: number } | null> {
+  if (!isAbsolute(cwd)) return null
+  try {
+    const { stdout } = await exec('git', ['-C', cwd, 'status', '--porcelain', '--branch'], { timeout: 5000, maxBuffer: 4 * 1024 * 1024 })
+    const [head = '', ...files] = stdout.split('\n').filter(Boolean)
+    return { branch: head.replace(/^## (?:No commits yet on )?/, '').split('...')[0], changed: files.length }
+  } catch {
+    return null
+  }
+}

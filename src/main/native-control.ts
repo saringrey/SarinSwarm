@@ -240,6 +240,9 @@ export class NativeControl {
   async settings(kind: string): Promise<void> {
     if (!['screen','accessibility'].includes(kind)) throw new Error('Invalid permission')
     if (process.platform !== 'darwin') return
+    // Asking macOS is what puts this app in the list that pane shows; without it there is nothing to switch on.
+    if (kind === 'accessibility') systemPreferences.isTrustedAccessibilityClient(true)
+    else if (systemPreferences.getMediaAccessStatus('screen') !== 'granted') await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1, height: 1 } }).catch(() => undefined)
     await shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?${kind === 'screen' ? 'Privacy_ScreenCapture' : 'Privacy_Accessibility'}`)
   }
   /**

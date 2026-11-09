@@ -25,6 +25,7 @@ import SplashWordmark from './SplashWordmark'
 import Segments from './Segments'
 import SplashDetected from './SplashDetected'
 import SplashAgentSetup from './SplashAgentSetup'
+import SplashPermissions from './SplashPermissions'
 import SplashTemplates from './SplashTemplates'
 import { deleteTemplate, readTemplates, saveTemplate, type SwarmTemplate } from '../lib/templates'
 import { BorderBeam } from '@/components/ui/border-beam'
@@ -335,6 +336,8 @@ export default function SplashScreen({
                     />
                   </VStack>
                 </HStack>
+
+                <SplashPermissions />
 
                 {showAdvanced && (
                   <VStack id="splash-agent-setup" data-splash-advanced gap={2}>

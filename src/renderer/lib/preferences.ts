@@ -48,6 +48,7 @@ export interface Preferences {
   startupVersion: 1
   metricsVersion: 1
   paletteVersion: 1
+  widgetsVersion: 1
   splashNightMode: boolean
   setupAnimation: boolean
   setupSpeed: number
@@ -86,13 +87,13 @@ export interface Preferences {
 }
 export const preferenceDefaults: Preferences = {
   uiScale: 0.95, interfaceFontSize: 13, navigation: 'expanded', toolbarLabels: false,
-  spectrumExpanded: false, audioDisplay: 'spectrum', scratchpadVisible:true,checklistVisible:true,timerVisible:true,spotifyVisible:true,spotifyConnected:false, iconAnimation: false,
+  spectrumExpanded: false, audioDisplay: 'spectrum', scratchpadVisible:false,checklistVisible:true,timerVisible:true,spotifyVisible:false,spotifyConnected:false, iconAnimation: false,
   density: 'compact', reducedMotion: false, effects: false, borderContrast: 0.08, radius: 6,
   terminalBrightness: 3, backgroundColor:'#050907',surfaceColor:'#0c1410',accentColor:'#4f9567',shaderColor:'#77b68f',
   shaderEnabled:true,shaderStyle:'spectral',shaderSource:defaultShaderSource,shaderIntensity:0.72,shaderSpeed:1,shaderPointer:true,dithering:false,ditherStrength:0.1,animationSpeed:1,
   fontFamily: 'system', fontSize: 13, lineHeight: 1.4,
   cursorStyle: 'bar', cursorBlink: true, scrollback: 5000,
-  defaultCount: 4, defaultHarness: 'zsh', defaultCommand: '', startup: 'setup', startupVersion: 1, metricsVersion: 1, paletteVersion: 1,
+  defaultCount: 4, defaultHarness: 'zsh', defaultCommand: '', startup: 'setup', startupVersion: 1, metricsVersion: 1, paletteVersion: 1, widgetsVersion: 1,
   splashNightMode: false,
   setupAnimation: true, setupSpeed: 1, setupDetail: 36,
   paneArrangement: 'balanced', textColor: '#f1f3f9', inkColor: '#d0e0b2', bodyFont: 'system',
@@ -113,7 +114,10 @@ const hex = (value: unknown, fallback: string) => typeof value === 'string' && /
  *  face value even when it happens to equal an old default. */
 const legacyMetrics = { uiScale: 1.1, interfaceFontSize: 14, density: 'comfortable', borderContrast: 0.12, radius: 8 } as const
 export function normalizePreferences(value: unknown): Preferences {
-  const stored = value && typeof value === 'object' ? value as Partial<Preferences> : {}
+  const saved = value && typeof value === 'object' ? value as Partial<Preferences> : {}
+  // The right sidebar became project and usage only. Widgets that were merely on by default step
+  // back once; Spotify stays if it was actually connected. Later choices are taken at face value.
+  const stored = saved.widgetsVersion === 1 ? saved : { ...saved, scratchpadVisible: false, spectrumExpanded: false, spotifyVisible: saved.spotifyConnected === true }
   const p = stored.metricsVersion === 1 ? stored : {
     ...stored,
     uiScale: stored.uiScale === legacyMetrics.uiScale ? undefined : stored.uiScale,
@@ -168,6 +172,7 @@ export function normalizePreferences(value: unknown): Preferences {
     startupVersion: 1,
     metricsVersion: 1,
     paletteVersion: 1,
+    widgetsVersion: 1,
     splashNightMode: p.splashNightMode === true,
     setupAnimation: typeof p.setupAnimation === 'boolean' ? p.setupAnimation : d.setupAnimation,
     setupSpeed: clamp(p.setupSpeed, d.setupSpeed, 0.25, 2),

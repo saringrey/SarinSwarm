@@ -85,7 +85,7 @@ export interface SwarmBridge {
   app: { info(): Promise<{ home: string; version: string }>; chooseDirectory(): Promise<string | null>; openProject(path: string): Promise<string>; createProject(request: { parent: string; name: string }): Promise<string>; relaunch(): void; reportStatus(report: import('./status').StatusReport): void; snapshot(): Promise<string | null>; onTrayCommand(callback: (command: import('./status').TrayCommand) => void): () => void }
   apps: { list(): Promise<NativeAppRecord[]>; choose(replaceId?: string): Promise<NativeAppRecord | null>; open(id: string, background?: boolean): Promise<NativeAppRecord> }
   native: { windows(): Promise<NativeWindow[]>; prepare(id: string): Promise<void>; input(request: NativeInput): Promise<void>; resize(request: NativeSize): Promise<void>; menu(windowId: number): Promise<NativeMenuItem[]>; caret(windowId: number): Promise<NativeCaret>; permissions(): Promise<NativePermissions>; settings(kind: 'screen' | 'accessibility'): Promise<void>; repair(): Promise<void>; relaunch(): Promise<void> }
-  git: { worktree(request: { cwd: string; name: string; existing?: string }): Promise<{ path: string; branch: string }> }
+  git: { worktree(request: { cwd: string; name: string; existing?: string }): Promise<{ path: string; branch: string }>; status(cwd: string): Promise<{ branch: string; changed: number } | null> }
   usage: { summary(): Promise<UsageSummary> }
   skills: { list(cwd?: string): Promise<SkillRecord[]>; add(): Promise<SkillRecord | null> }
   runtime: { snapshot(): Promise<RuntimeSnapshot>; setLimits(limits: RuntimeLimits): Promise<RuntimeSnapshot> }

@@ -27,7 +27,7 @@ import { sampleResources } from './resource-sample'
 import type { RuntimeResourceSample } from './runtime-controls'
 import type { RunRequest, SwarmRun, ProviderScan } from '../shared/bridge'
 import { adoptShellPath } from './shell-path'
-import { createWorktree } from './git-worktree'
+import { createWorktree, repoStatus } from './git-worktree'
 import { StatusSurface } from './status-surface'
 import { validStatusReport } from '../shared/status'
 
@@ -134,6 +134,7 @@ function installIPC(): void {
     return result.filePath
   })
   ipcMain.on('app:status', (event, report) => { trusted(event); if (validStatusReport(report)) statusSurface.update(report) })
+  ipcMain.handle('git:status', (event, cwd) => { trusted(event); if (typeof cwd !== 'string') throw new Error('Invalid project folder.'); return repoStatus(cwd) })
   ipcMain.handle('git:worktree', (event, request) => {
     trusted(event)
     const input = record(request)
