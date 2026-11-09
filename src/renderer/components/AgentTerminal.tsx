@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import PaneWallpaper from './PaneWallpaper'
@@ -30,7 +30,8 @@ export interface TerminalParams { preset?: AgentPreset; number?: number; custom?
 
 /** xterm cannot read the cascade, so its palette is sampled from the live tokens. */
 function terminalTheme(appearance: PaneAppearance) {
-  const background = paneBackground(appearance) || cssVar('--bg', '#060606')
+  // At night an uncoloured pane takes the moonlit indigo of the glass around it.
+  const background = paneBackground(appearance) || (getPreferences().splashNightMode ? '#0d0b1d' : cssVar('--bg', '#060606'))
   const rgb = /^#([0-9a-f]{6})$/i.exec(background)?.[1]
   const luminance = rgb ? [0, 2, 4].map(index => parseInt(rgb.slice(index, index + 2), 16) / 255).map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4).reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0) : 0
   const wallpaper = appearance.wallpaper !== 'none'
@@ -48,6 +49,7 @@ export type TerminalTheme = ReturnType<typeof terminalTheme>
 
 export default function AgentTerminal({ api, params }: IDockviewPanelProps<TerminalParams>) {
   const host = useRef<HTMLDivElement>(null)
+  const night = useSyncExternalStore(subscribePreferences, () => getPreferences().splashNightMode)
   const terminal = useRef<Terminal | null>(null)
   const fit = useRef<FitAddon | null>(null)
   const running = useRef(false)
@@ -272,7 +274,7 @@ export default function AgentTerminal({ api, params }: IDockviewPanelProps<Termi
   function kill(): void {
     queue.current = queue.current.then(() => window.swarm?.pty.kill({ id })).catch(error => notify(String(error)))
   }
-  return <VStack as="section" data-agent-pane={api.id} height="100%" aria-label={`${name} terminal`} style={{ background: paneBackground(appearance) || 'var(--well)', minWidth: 0,borderInlineStart:`var(--border-width) solid ${paneAccent(appearance)}`,boxShadow:appearance.glow ? `inset 0 0 ${appearance.glow}px color-mix(in srgb, ${paneGlow(appearance)} 24%, transparent)` : undefined }}>
+  return <VStack as="section" data-agent-pane={api.id} height="100%" aria-label={`${name} terminal`} style={{ background: paneBackground(appearance) || (night ? 'var(--twilight-pane)' : 'var(--well)'), minWidth: 0,borderInlineStart:`var(--border-width) solid ${paneAccent(appearance)}`,boxShadow:appearance.glow ? `inset 0 0 ${appearance.glow}px color-mix(in srgb, ${paneGlow(appearance)} 24%, transparent)` : undefined }}>
     <VStack id={`${id}-controls`} style={{ display: controlsCollapsed ? 'none' : 'flex', flexShrink: 0 }}>
     <HStack padding={2} gap={2} data-pane-drag={api.id} style={{ cursor: 'grab', borderBottom: 'var(--border-width) solid var(--color-border)' }}>
       <Text type="code" color="secondary">{String(number).padStart(2,'0')}</Text>

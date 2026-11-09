@@ -77,6 +77,8 @@ import {
   X,
   type LucideIcon,
   type LucideProps,
+  Moon,
+  Sun,
 } from 'lucide-react'
 import { usePreferences } from './preferences'
 
@@ -106,6 +108,8 @@ const glyph =
   }
 
 export const Icons = {
+  Moon: glyph(Moon),
+  Sun: glyph(Sun),
   Accessibility: glyph(Accessibility),
   AppWindow: glyph(AppWindow),
   ArrowLeft: glyph(ArrowLeft),

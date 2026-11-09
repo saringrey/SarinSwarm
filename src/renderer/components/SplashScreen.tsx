@@ -6,12 +6,11 @@ import {
   Text,
   HStack,
   VStack,
-  TextInput,
-  Switch
+  TextInput
 } from '@astryxdesign/core'
 import Button from './ui/code-button'
 import { Icons } from '../lib/icons'
-const { X, ArrowRight, FolderOpen, RotateCcw, TerminalSquare, SlidersHorizontal } = Icons
+const { X, ArrowRight, FolderOpen, RotateCcw, TerminalSquare, SlidersHorizontal, Moon, Sun } = Icons
 import IconButton from './ui/animated-icon-button'
 import { runtimesFor, useProviderScan } from '../lib/providers'
 import { usePreferences, setPreferences } from '../lib/preferences'
@@ -236,9 +235,7 @@ export default function SplashScreen({
       <VStack data-splash-frame height="100%" width="100%" style={{ minWidth: 0, minHeight: 0, position: 'relative', zIndex: 1 }}>
         <HStack data-window-drag data-splash-header height="var(--size-splash-header)" hAlign="end" vAlign="center" style={{ flexShrink: 0 }}>
           <HStack gap={2} vAlign="center">
-            <div data-splash-night-switch>
-              <Switch label="Night mode" value={prefs.splashNightMode} onChange={splashNightMode => setPreferences({ splashNightMode })} />
-            </div>
+            <IconButton data-splash-night-switch label="Night mode" aria-pressed={prefs.splashNightMode} icon={prefs.splashNightMode ? <Sun /> : <Moon />} variant="ghost" onClick={() => setPreferences({ splashNightMode: !prefs.splashNightMode })} />
             <IconButton label="Quit SarinSwarm" icon={<X />} variant="ghost" isDisabled={busy} onClick={() => window.swarm?.window.quit()} />
           </HStack>
         </HStack>

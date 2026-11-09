@@ -210,6 +210,33 @@ export function previewPreferences(patch: Partial<Preferences> | null): void {
   listeners.forEach(fn => fn())
 }
 export function usePreferences(): Preferences { return useSyncExternalStore(subscribePreferences, getPreferences) }
+
+/**
+ * Night mode swaps the user's day palette for a moonlit one everywhere colour is
+ * read straight from preferences: the theme tokens, the header shader and the
+ * ASCII botanicals. Their saved day colours are left untouched.
+ */
+export function nightPalette(preferences: Preferences): Preferences {
+  if (!preferences.splashNightMode) return preferences
+  return {
+    ...preferences,
+    backgroundColor: '#080710',
+    surfaceColor: '#12101c',
+    accentColor: '#b4a5ed',
+    shaderColor: '#8f86d6',
+    textColor: '#f1efff',
+    inkColor: '#dfd6ff'
+  }
+}
+let themedSource: Preferences | undefined
+let themed: Preferences | undefined
+const getThemedPreferences = () => {
+  const current = getPreferences()
+  if (current !== themedSource) { themedSource = current; themed = nightPalette(current) }
+  return themed!
+}
+/** Preferences as they should be painted, with night mode's palette applied. */
+export function useThemedPreferences(): Preferences { return useSyncExternalStore(subscribePreferences, getThemedPreferences) }
 const motionQuery = '(prefers-reduced-motion: reduce)'
 const subscribeSystemMotion = (notify: () => void) => {
   const media = window.matchMedia(motionQuery)

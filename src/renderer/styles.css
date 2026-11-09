@@ -11362,14 +11362,11 @@ button[aria-haspopup="dialog"]:hover:not(:disabled) {
 [data-astryx-theme="swarm"] [data-twilight-workspace] [data-sidebar-surface]::after { display: none; }
 [data-twilight-workspace] [data-widget-rail] { background: rgb(9 7 17 / 76%); }
 
-[data-splash-night-switch] {
-  -webkit-app-region: no-drag;
-  padding: 4px 10px;
-  border: 1px solid rgb(206 199 255 / 24%);
-  border-radius: var(--radius-full);
-  background: #141629;
-  color: #f1efff;
-}
+[data-splash-night-switch] { -webkit-app-region: no-drag; }
+[data-splash-night="true"] [data-splash-night-switch] { color: #e6dfff; }
+
+/* The night valley lives in the twilight backdrop behind the launcher, so the launcher's own surface must let it through. */
+[data-launch-screen][data-splash-night="true"] .astryx-layout-content { background: transparent !important; }
 
 [data-splash-night="true"] {
   --color-splash-panel: rgb(10 11 26 / 74%);
@@ -11504,3 +11501,27 @@ button[aria-haspopup="dialog"]:hover:not(:disabled) {
     radial-gradient(ellipse at 65% -18%, transparent 35%, #52876e70 50%, transparent 66%),
     radial-gradient(ellipse at 16% 12%, #332b57, #09171a 67%);
 }
+
+/* ── Night mode workspace: every surface is moonlit glass over the night valley ──
+   No backdrop-filter here: these panels sit inside isolated stacking contexts, so a
+   blur would sample an empty backdrop and paint the panels black. */
+[data-twilight-workspace] {
+  --twilight-glass: rgb(12 10 26 / 58%);
+  --twilight-glass-strong: rgb(11 9 24 / 72%);
+  --twilight-pane: rgb(13 10 30 / 76%);
+}
+[data-astryx-theme="swarm"] [data-twilight-workspace] .swarm-dock { --dv-group-view-background-color: transparent; }
+[data-twilight-workspace] .swarm-dock .dv-tabs-and-actions-container { background-color: var(--twilight-glass-strong) !important; }
+[data-astryx-theme="swarm"] [data-twilight-workspace] [data-workspace-header] {
+  background: var(--twilight-glass-strong) !important;
+}
+[data-twilight-workspace] [data-right-sidebar] {
+  background: var(--twilight-glass);
+}
+[data-twilight-workspace] [data-right-body] { background: transparent; }
+[data-twilight-workspace] [data-widget-rail] { background: var(--twilight-glass-strong); }
+[data-twilight-workspace] [data-dispatch-dock] {
+  background: var(--twilight-glass);
+}
+[data-twilight-workspace] [data-mission-deck] { background-color: transparent !important; backdrop-filter: none; }
+[data-twilight-workspace] [data-task-box] textarea { background: rgb(8 7 20 / 58%); }

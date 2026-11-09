@@ -93,17 +93,11 @@ void main() {
   float shafts = pow(max(0., sin(angle * 17. + sin(time * .12) * .6 + (pointer.x - .5) * 2.4 + (pointer.y - .5) * 1.2)), 26.);
   float rays = shafts * opening * smoothstep(.02, .3, uv.y) * exp(-length(fromSun) * .8);
   if (night > .5) {
-    float value = clamp(dot(color, vec3(.2126, .7152, .0722)), 0., 1.) * 4.;
-    vec3 midnight = vec3(.009, .010, .025);
-    vec3 deepBlue = vec3(.028, .031, .075);
-    vec3 indigo = vec3(.085, .075, .16);
-    vec3 twilight = vec3(.20, .146, .29);
-    vec3 moonlight = vec3(.43, .37, .57);
-    color = mix(midnight, deepBlue, clamp(value, 0., 1.))
-      + (indigo - deepBlue) * clamp(value - 1., 0., 1.)
-      + (twilight - indigo) * clamp(value - 2., 0., 1.)
-      + (moonlight - twilight) * clamp(value - 3., 0., 1.);
-    color += vec3(.56, .57, .87) * rays * .36;
+    // Day-for-night: the same painting, cooled and dimmed so every ridge, tree and the river still read.
+    float value = clamp(dot(color, vec3(.2126, .7152, .0722)), 0., 1.);
+    vec3 moonlit = pow(mix(vec3(value), color, .3), vec3(1.4));
+    color = vec3(.02, .018, .06) + moonlit * vec3(.52, .54, .92);
+    color += vec3(.62, .62, .95) * rays * .4;
   } else {
     color += vec3(1., .9, .62) * rays * .62;
   }
@@ -286,12 +280,8 @@ export default function SplashLandscape({ night = false }: { night?: boolean }) 
     <StackItem data-splash-landscape data-landscape-light={night ? 'moon' : 'sun'} data-scene-state={still ? 'still' : status} aria-hidden="true">
       {night && <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute' }}>
         <filter id="twilight-valley-grade" colorInterpolationFilters="sRGB">
-          <feColorMatrix type="saturate" values="0" />
-          <feComponentTransfer>
-            <feFuncR type="table" tableValues=".009 .028 .085 .20 .43" />
-            <feFuncG type="table" tableValues=".010 .031 .075 .146 .37" />
-            <feFuncB type="table" tableValues=".025 .075 .16 .29 .57" />
-          </feComponentTransfer>
+          {/* Linear stand-in for the shader's night grade, for the moment before the canvas paints. */}
+          <feColorMatrix type="matrix" values=".233 .260 .026 0 .020  .080 .432 .027 0 .018  .137 .461 .322 0 .060  0 0 0 1 0" />
         </filter>
       </svg>}
       <img src={valley} alt="" fetchPriority="high" draggable={false} />

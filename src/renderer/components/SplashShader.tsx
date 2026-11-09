@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { spectrumFeed } from '../lib/audio'
 import { isReactiveShader, shaderStyles } from '../lib/live-shaders'
-import { usePreferences } from '../lib/preferences'
+import { useThemedPreferences } from '../lib/preferences'
 
 const vertexSource = `#version 300 es
 precision highp float;
@@ -189,7 +189,7 @@ function compileShader(gl: WebGL2RenderingContext, type: number, source: string)
 
 export default function SplashShader({ variant = 'splash', previewSource }: { variant?: 'splash' | 'chrome' | 'preview'; previewSource?: string }) {
   const host = useRef<HTMLDivElement>(null)
-  const prefs = usePreferences()
+  const prefs = useThemedPreferences()
   const [generation, setGeneration] = useState(0)
   const enabled = variant === 'preview' || prefs.shaderEnabled
   const source = previewSource ?? prefs.shaderSource
