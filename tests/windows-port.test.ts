@@ -92,3 +92,13 @@ describe('Windows tray glyph', () => {
     expect([...whitenBgra(Buffer.from([0, 0, 0, 200, 0, 0, 0, 0]))]).toEqual([255, 255, 255, 200, 255, 255, 255, 0])
   })
 })
+
+describe('Windows terminal shell', () => {
+  it('lets PowerShell run local npm shims, and leaves cmd and Unix shells alone', async () => {
+    vi.mock('node-pty', () => ({}))
+    const { defaultShellArgs } = await import('../src/main/pty-manager')
+    expect(defaultShellArgs('C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', 'win32')).toEqual(['-NoLogo', '-ExecutionPolicy', 'RemoteSigned'])
+    expect(defaultShellArgs('C:\\Windows\\system32\\cmd.exe', 'win32')).toEqual([])
+    expect(defaultShellArgs('/bin/zsh', 'darwin')).toEqual(['-l'])
+  })
+})
