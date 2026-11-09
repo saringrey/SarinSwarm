@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
+import PaneWallpaper from './PaneWallpaper'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { Icons } from '../lib/icons'
 const {Play, RotateCcw, Eraser, Square, AppWindow, X, ChevronDown, ChevronUp, Ellipsis, SlidersHorizontal, Trash2} = Icons
@@ -32,9 +33,10 @@ function terminalTheme(appearance: PaneAppearance) {
   const background = paneBackground(appearance) || cssVar('--bg', '#060606')
   const rgb = /^#([0-9a-f]{6})$/i.exec(background)?.[1]
   const luminance = rgb ? [0, 2, 4].map(index => parseInt(rgb.slice(index, index + 2), 16) / 255).map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4).reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0) : 0
+  const wallpaper = appearance.wallpaper !== 'none'
   return {
-    background,
-    foreground: rgb ? luminance > 0.48 ? '#161616' : '#f5f5f5' : cssVar('--fg', '#f5f5f5'),
+    background: wallpaper ? '#00000000' : background,
+    foreground: wallpaper ? '#f5f5f5' : rgb ? luminance > 0.48 ? '#161616' : '#f5f5f5' : cssVar('--fg', '#f5f5f5'),
     cursor: appearance.accent === 'custom' ? appearance.accentColor : cssVar('--accent', '#f5f5f5'),
     selectionBackground: cssVar('--accent-line', 'rgb(56 189 248 / 0.46)'),
     black: '#0d1a22', red: '#f4796b', green: '#5fce9a', yellow: '#e5bd63',
@@ -89,6 +91,7 @@ export default function AgentTerminal({ api, params }: IDockviewPanelProps<Termi
     const term = new Terminal({
       cursorBlink: (appearance.cursorBlink ?? prefs.cursorBlink) && !prefs.reducedMotion, cursorStyle: appearance.cursorStyle ?? prefs.cursorStyle, fontSize: appearance.fontSize ?? prefs.fontSize, lineHeight: appearance.lineHeight ?? prefs.lineHeight,
       fontFamily: terminalFonts[appearance.fontFamily === 'inherit' ? prefs.fontFamily:appearance.fontFamily], scrollback: appearance.scrollback ?? prefs.scrollback,
+      allowTransparency: true,
       theme: terminalTheme(appearance)
     })
     terminal.current = term
@@ -183,7 +186,7 @@ export default function AgentTerminal({ api, params }: IDockviewPanelProps<Termi
       fit.current?.fit()
     }
     api.setTitle(title);sessions.update(id,{name:title,number})
-  },[appearance.accent,appearance.accentColor,appearance.backgroundColor,appearance.cursorBlink,appearance.cursorStyle,appearance.fontFamily,appearance.fontSize,appearance.lineHeight,appearance.scrollback,title,name,number])
+  },[appearance.accent,appearance.accentColor,appearance.backgroundColor,appearance.backgroundOpacity,appearance.wallpaper,appearance.cursorBlink,appearance.cursorStyle,appearance.fontFamily,appearance.fontSize,appearance.lineHeight,appearance.scrollback,title,name,number])
   useEffect(()=>{
     const start=()=>{if(!running.current && !starting.current) launch()}
     window.addEventListener('swarm:start',start)
@@ -285,7 +288,12 @@ export default function AgentTerminal({ api, params }: IDockviewPanelProps<Termi
       {preset === 'custom' && <TextInput size="sm" label={`${name} custom command`} value={custom} onChange={v => api.updateParameters({...params,custom:v.slice(0,8192)})} />}
     </VStack>
     </VStack>
-    <StackItem size="fill" style={{ minHeight: 0, overflow: 'hidden', padding: `var(--spacing-${appearance.padding==='tight' ? '1':appearance.padding==='roomy' ? '4':'2'})` }}><VStack height="100%" ref={host} /></StackItem>
+    <StackItem size="fill" style={{ minHeight: 0, overflow: 'hidden', padding: `var(--spacing-${appearance.padding==='tight' ? '1':appearance.padding==='roomy' ? '4':'2'})` }}>
+      <div className="pane-terminal-surface">
+        {appearance.wallpaper !== 'none' && <PaneWallpaper wallpaper={appearance.wallpaper} strength={appearance.wallpaperStrength} />}
+        <VStack height="100%" ref={host} style={{ position: 'relative' }} />
+      </div>
+    </StackItem>
     <HStack paddingInline={3} paddingBlock={1} gap={2} style={{ flexShrink: 0 }}>
       {controlsCollapsed && <><Text type="code" color="secondary">{String(number).padStart(2,'0')}</Text><HStack data-agent-status={presentation.label} gap={1} vAlign="center"><StatusDot variant={presentation.variant} icon={<StatusIcon />} label={presentation.label} /><Text type="supporting" color="secondary">{presentation.label}</Text></HStack></>}
       <StackItem size="fill" /><PaneStatusStrip startedAt={startedAt} running={state === 'active' || state === 'idle' || state === 'starting'} branch={params.branch} />

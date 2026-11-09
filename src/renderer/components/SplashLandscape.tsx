@@ -25,6 +25,7 @@ uniform float time;
 uniform vec2 pixel;
 uniform vec2 pointer;
 uniform float stir;
+uniform float night;
 float random(float seed) { return fract(sin(seed * 127.1) * 43758.5453); }
 vec3 grass(vec3 color, vec2 point, float density, float height, float seed) {
   float cell = floor(point.x * density);
@@ -91,11 +92,25 @@ void main() {
   float opening = max(pow(max(0., sin(time * .22 - .5)), 4.), .5 + stir * .5);
   float shafts = pow(max(0., sin(angle * 17. + sin(time * .12) * .6 + (pointer.x - .5) * 2.4 + (pointer.y - .5) * 1.2)), 26.);
   float rays = shafts * opening * smoothstep(.02, .3, uv.y) * exp(-length(fromSun) * .8);
-  color += vec3(1., .9, .62) * rays * .62;
+  if (night > .5) {
+    float value = clamp(dot(color, vec3(.2126, .7152, .0722)), 0., 1.) * 4.;
+    vec3 midnight = vec3(.009, .010, .025);
+    vec3 deepBlue = vec3(.028, .031, .075);
+    vec3 indigo = vec3(.085, .075, .16);
+    vec3 twilight = vec3(.20, .146, .29);
+    vec3 moonlight = vec3(.43, .37, .57);
+    color = mix(midnight, deepBlue, clamp(value, 0., 1.))
+      + (indigo - deepBlue) * clamp(value - 1., 0., 1.)
+      + (twilight - indigo) * clamp(value - 2., 0., 1.)
+      + (moonlight - twilight) * clamp(value - 3., 0., 1.);
+    color += vec3(.56, .57, .87) * rays * .36;
+  } else {
+    color += vec3(1., .9, .62) * rays * .62;
+  }
   gl_FragColor = vec4(color, 1.);
 }`
 
-export default function SplashLandscape() {
+export default function SplashLandscape({ night = false }: { night?: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const { reducedMotion, setupAnimation, setupSpeed } = usePreferences()
   const [systemReduced, setSystemReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -104,6 +119,7 @@ export default function SplashLandscape() {
   const still = reducedMotion || systemReduced || !setupAnimation || setupSpeed === 0
 
   useEffect(() => {
+    if (night) return
     const scene = canvasRef.current?.parentElement
     const launch = scene?.closest<HTMLElement>('[data-launch-screen]')
     if (!scene || !launch) return
@@ -131,7 +147,7 @@ export default function SplashLandscape() {
     image.onload = measure
     image.src = valley
     return () => { observer.disconnect(); image.onload = null; launch.style.removeProperty('--color-splash-panel') }
-  }, [])
+  }, [night])
 
   useEffect(() => {
     const query = matchMedia('(prefers-reduced-motion: reduce)')
@@ -186,6 +202,7 @@ export default function SplashLandscape() {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
     gl.uniform1i(gl.getUniformLocation(program, 'landscape'), 0)
+    gl.uniform1f(gl.getUniformLocation(program, 'night'), Number(night))
     const cover = gl.getUniformLocation(program, 'cover')
     const time = gl.getUniformLocation(program, 'time')
     const pixel = gl.getUniformLocation(program, 'pixel')
@@ -211,7 +228,7 @@ export default function SplashLandscape() {
       const editing = document.activeElement?.matches('input, textarea, [contenteditable="true"]')
       elapsed += previous ? Math.min(now - previous, 50) * .001 * setupSpeed * (editing ? .15 : 1) : 0
       previous = now
-      const ratio = Math.min(devicePixelRatio || 1, 2)
+      const ratio = Math.min(devicePixelRatio || 1, night ? 1 : 2)
       const width = Math.max(1, Math.round(canvas.clientWidth * ratio))
       const height = Math.max(1, Math.round(canvas.clientHeight * ratio))
       if (canvas.width !== width || canvas.height !== height) {
@@ -263,10 +280,20 @@ export default function SplashLandscape() {
       window.removeEventListener('pointermove', follow)
       release()
     }
-  }, [still, setupSpeed, generation])
+  }, [still, setupSpeed, generation, night])
 
   return (
-    <StackItem data-splash-landscape data-scene-state={still ? 'still' : status} aria-hidden="true">
+    <StackItem data-splash-landscape data-landscape-light={night ? 'moon' : 'sun'} data-scene-state={still ? 'still' : status} aria-hidden="true">
+      {night && <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute' }}>
+        <filter id="twilight-valley-grade" colorInterpolationFilters="sRGB">
+          <feColorMatrix type="saturate" values="0" />
+          <feComponentTransfer>
+            <feFuncR type="table" tableValues=".009 .028 .085 .20 .43" />
+            <feFuncG type="table" tableValues=".010 .031 .075 .146 .37" />
+            <feFuncB type="table" tableValues=".025 .075 .16 .29 .57" />
+          </feComponentTransfer>
+        </filter>
+      </svg>}
       <img src={valley} alt="" fetchPriority="high" draggable={false} />
       <canvas ref={canvasRef} data-scene-frame="0" />
     </StackItem>

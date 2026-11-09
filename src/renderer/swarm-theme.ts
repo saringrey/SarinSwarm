@@ -6,8 +6,18 @@ import { bodyFonts, type Preferences } from './lib/preferences'
 import { INTRO_MS } from './components/LaunchIntro'
 import { readableInk } from './lib/theme'
 
-export function swarmTheme(p: Preferences) {
-  const windowSurface = `color-mix(in srgb, ${p.surfaceColor} 96%, #153226)`
+export function swarmTheme(preferences: Preferences) {
+  const twilight = preferences.splashNightMode
+  const p = twilight ? {
+    ...preferences,
+    backgroundColor: '#080710',
+    surfaceColor: '#12101c',
+    accentColor: '#b4a5ed',
+    textColor: '#f1efff',
+    inkColor: '#dfd6ff'
+  } : preferences
+  const surfaceTint = twilight ? '#20182f' : '#153226'
+  const windowSurface = `color-mix(in srgb, ${p.surfaceColor} 96%, ${surfaceTint})`
   const controlScale = p.uiScale * (p.density === 'compact' ? 0.9 : 1)
   const spacing = Object.fromEntries(
     [0, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(step => [
@@ -47,12 +57,12 @@ export function swarmTheme(p: Preferences) {
       '--color-background-popover': windowSurface,
       '--color-background-muted': `color-mix(in srgb, ${p.surfaceColor} 84%, white 3%)`,
       '--color-text-primary': p.textColor,
-      '--color-text-secondary': '#b6cbc4',
+      '--color-text-secondary': twilight ? '#bfbed8' : '#b6cbc4',
       '--color-text-disabled': '#5e6678',
       '--color-border': `rgba(255, 255, 255, ${p.borderContrast})`,
       '--color-border-emphasized': `rgba(255, 255, 255, ${Math.min(0.5,p.borderContrast * 2)})`,
       '--color-icon-primary': p.textColor,
-      '--color-icon-secondary': '#b6cbc4'
+      '--color-icon-secondary': twilight ? '#bfbed8' : '#b6cbc4'
     },
     localTokens: {
       '--image-spring-valley': `url("${valley}")`,
@@ -60,13 +70,13 @@ export function swarmTheme(p: Preferences) {
       '--size-spring-flowers': '136px',
       '--size-spring-flowers-header': '92px',
       '--opacity-spring-flowers': '.22',
-      '--color-spring-forest': '#06120d',
+      '--color-spring-forest': twilight ? '#0a0c1d' : '#06120d',
       '--color-spring-mint': p.accentColor,
       '--color-spring-sky': '#77b68f',
       '--color-spring-sun': '#5fae7c',
       '--color-spring-glass': windowSurface,
-      '--color-spring-well': `color-mix(in srgb, ${p.backgroundColor} 96%, #153226)`,
-      '--color-spring-line': 'rgba(141, 190, 160, .13)',
+      '--color-spring-well': `color-mix(in srgb, ${p.backgroundColor} 96%, ${surfaceTint})`,
+      '--color-spring-line': twilight ? 'rgba(169, 159, 232, .20)' : 'rgba(141, 190, 160, .13)',
       '--color-spring-haze': 'rgba(100, 191, 135, .12)',
       '--size-spring-brand': '96px',
       '--size-spring-dialog-header': '100px',
@@ -120,8 +130,8 @@ export function swarmTheme(p: Preferences) {
       '--shadow-splash-action-hover': 'inset 0 1px 0 color-mix(in srgb, var(--color-wordmark-ink) 24%, transparent), 0 6px 20px rgba(6, 24, 13, .2), 0 0 22px color-mix(in srgb, var(--color-wordmark-ink) 13%, transparent)',
       '--distance-splash-hover': '-2px',
       '--scale-splash-press': '.975',
-      '--color-swarm-glow': '#a8f5bf',
-      '--color-swarm-glow-deep': '#0b1f12',
+      '--color-swarm-glow': twilight ? '#b8b3ff' : '#a8f5bf',
+      '--color-swarm-glow-deep': twilight ? '#12112a' : '#0b1f12',
       '--color-splash-shade': 'color-mix(in srgb, var(--color-spring-forest) 28%, transparent)',
       '--radius-splash-panel': `${p.panelRadius}px`,
       '--size-splash-blur': `${p.glassBlur}px`,

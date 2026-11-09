@@ -5,6 +5,9 @@ const { Minus, Expand, X, FolderOpen, PanelLeft, PanelRight } = Icons
 import Button from './components/ui/code-button'
 import IconButton from './components/ui/animated-icon-button'
 import AsciiFlower from './components/ui/ascii-flower'
+import SplashShader from './components/SplashShader'
+import SplashLandscape from './components/SplashLandscape'
+import { isReactiveShader } from './lib/live-shaders'
 
 import DockLayout, { type DockControls } from './components/DockLayout'
 import { CommandPalette } from '@astryxdesign/core/CommandPalette'
@@ -410,12 +413,19 @@ export default function App() {
     { group: 'Workspace', label: 'Open or create project…', onSelect: setup },
     { group: 'Workspace', label: 'Remove workspace setup…', destructive: true, onSelect: () => setDeleteRequest({ kind: 'swarm' }) }
   ]
+  const liveShader = isReactiveShader(prefs.shaderStyle)
+  const twilight = prefs.splashNightMode
   return <Theme theme={theme} mode="dark"><WorkspaceContext.Provider value={{ directory: project?.path ?? '', notify }}>
+    {twilight && <div data-twilight-backdrop aria-hidden="true">
+      <SplashLandscape night />
+      {liveShader && <SplashShader />}
+    </div>}
     {/* Dockview stays mounted so a staged project can finish initializing. */}
-    <VStack inert={splash} aria-hidden={splash} style={{position:'absolute',inset:0,visibility:splash ? 'hidden':'visible',opacity:splash ? 0:1}}>
+    <VStack data-twilight-workspace={twilight ? 'true' : undefined} inert={splash} aria-hidden={splash} style={{position:'absolute',inset:0,visibility:splash ? 'hidden':'visible',opacity:splash ? 0:1}}>
     <a className="skip-link" href="#swarm-workspace">Skip to workspace</a>
-    <AppShell height="fill" variant="surface" contentPadding={0} mobileNav={{ breakpoint: 'none' }}
+    <AppShell height="fill" variant={twilight ? 'section' : 'surface'} style={twilight ? { background: 'transparent' } : undefined} contentPadding={0} mobileNav={{ breakpoint: 'none' }}
       topNav={<HStack data-window-drag data-workspace-header height="var(--swarm-header-height)" paddingInline={2} gap={1.5} vAlign="center" style={{ borderBottom: 'var(--border-width) solid var(--color-border)',background:'var(--color-spring-glass)',minWidth:0 }}>
+        {!splash && (!liveShader || (!twilight && panelCount > 0)) && <SplashShader variant="chrome" />}
         <HStack data-window-controls gap={1} paddingInlineEnd={1} style={{flexShrink:0}}>
           <IconButton label="Close window" variant="ghost" size="sm" icon={<X />} onClick={() => window.swarm?.window.close()} />
           <IconButton label="Minimize window" variant="ghost" size="sm" icon={<Minus />} onClick={() => window.swarm?.window.minimize()} />
@@ -432,11 +442,12 @@ export default function App() {
       sideNav={<VStack height="100%" style={{display:rail && !focusMode ? 'flex':'none'}}><Sidebar project={project} projects={[...(project ? [project]:[]),...projects.recent.filter(item => item.path !== project?.path)]} opening={openingProject} onOpenProject={next => void openKnownProject(next)} onSetup={setup} onSettings={(section='Interface')=>{setSettingsSection(section);setSettings(true)}} onDeleteSelectedAgents={requestDeleteSelectedAgents} onReveal={id => dock.current?.reveal(id) ?? false} onMoveBefore={(panelId, targetId) => dock.current?.moveBefore(panelId, targetId) ?? false} /></VStack>}>
       <HStack height="100%" width="100%" style={{position:'relative',minWidth:0}} vAlign="stretch">
       <VStack as="section" aria-label="Workspace" id="swarm-workspace" tabIndex={-1} height="100%" style={{flex:1,minWidth:0,position:'relative',isolation:'isolate',overflow:'hidden',background:'var(--color-background-body)'}} data-swarm-workspace>
-        {!splash && prefs.flowerEnabled && <AsciiFlower paused={panelCount > 0} />}
+        {!splash && !twilight && liveShader && panelCount === 0 && <SplashShader variant="chrome" />}
+        {!splash && !twilight && prefs.flowerEnabled && <AsciiFlower paused={panelCount > 0} />}
         <StackItem size="fill" style={{ minHeight: 0, overflow: 'hidden',position:'relative',zIndex:1 }}><DockLayout key={project ? `${project.path}:${project.updatedAt}` : 'scratch'} ref={dock} project={project} onInitialized={initialized} onPanelCount={setPanelCount} onOpenProject={setup} onAddAgent={() => dock.current?.addAgent(prefs.defaultHarness)} /></StackItem>
         {!focusMode && <VStack as="section" aria-label="Task composer" data-dispatch-dock><CommandDeck onAssignments={run => dock.current?.assignments(run)} onOpenHarness={command=>dock.current?.addAgent(command as AgentPreset)}/></VStack>}
       </VStack>
-      <RightSidebar open={rightOpen && !focusMode} onOpenChange={setRightOpen} panel={rightPanel} onPanel={setRightPanel} section={tools} onSection={setTools} onSettings={section => {setSettingsSection(section);setSettings(true)}} actions={quickActions} />
+      <RightSidebar showRail={!focusMode} open={rightOpen && !focusMode} onOpenChange={setRightOpen} panel={rightPanel} onPanel={setRightPanel} section={tools} onSection={setTools} onSettings={section => {setSettingsSection(section);setSettings(true)}} actions={quickActions} />
       </HStack>
     </AppShell>
     </VStack>

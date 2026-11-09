@@ -3,6 +3,16 @@ import type { DockviewPanelApi } from 'dockview-react'
 import { readSetting, saveSetting } from './storage'
 import { useWorkspace } from './workspace'
 
+export const paneWallpapers = [
+  { value: 'none', label: 'Solid color' },
+  { value: 'stars', label: 'Starscape' },
+  { value: 'aurora', label: 'Polar Aurora' },
+  { value: 'sunset', label: 'Sunset Valley' },
+  { value: 'grid', label: 'Moonlit Grid' },
+  { value: 'fog', label: 'Violet Fog' }
+] as const
+type PaneWallpaper = typeof paneWallpapers[number]['value']
+
 export type PaneAccent = 'neutral' | 'success' | 'warning' | 'info' | 'custom'
 export interface PaneAppearance {
   title: string
@@ -10,6 +20,8 @@ export interface PaneAppearance {
   accentColor: string
   backgroundColor: string
   backgroundOpacity: number
+  wallpaper: PaneWallpaper
+  wallpaperStrength: number
   glow: number
   glowColor: string
   fontSize: number | null
@@ -27,7 +39,7 @@ export interface PaneLook { id: string; label: string; appearance: PaneLookValue
 
 export const paneDefaults: PaneAppearance = {
   title: '', accent: 'neutral', accentColor: '#d8d8d8', backgroundColor: '',
-  backgroundOpacity: 100, glow: 0, glowColor: '', fontSize: null,
+  backgroundOpacity: 100, wallpaper: 'none', wallpaperStrength: 100, glow: 0, glowColor: '', fontSize: null,
   fontFamily: 'inherit', lineHeight: null, cursorStyle: null,
   cursorBlink: null, scrollback: null, padding: 'normal', collapsed: false
 }
@@ -53,6 +65,8 @@ export function normalizePane(raw: unknown): PaneAppearance {
     accentColor: hexColor(p.accentColor) ? p.accentColor : paneDefaults.accentColor,
     backgroundColor: hexColor(p.backgroundColor) ? p.backgroundColor : '',
     backgroundOpacity: Math.round(clamp(p.backgroundOpacity, 20, 100) ?? paneDefaults.backgroundOpacity),
+    wallpaper: paneWallpapers.find(option => option.value === p.wallpaper)?.value ?? paneDefaults.wallpaper,
+    wallpaperStrength: Math.round(clamp(p.wallpaperStrength, 0, 100) ?? paneDefaults.wallpaperStrength),
     glow: Math.round(clamp(p.glow, 0, 48) ?? paneDefaults.glow),
     glowColor: hexColor(p.glowColor) ? p.glowColor : '',
     fontSize: size === null ? null : Math.round(size),

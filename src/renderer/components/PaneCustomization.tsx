@@ -1,8 +1,9 @@
 import { useEffect, useId, useState } from 'react'
 import { Dialog, VStack, HStack, StackItem, Text, TextInput, Selector, NumberInput, Switch } from '@astryxdesign/core'
 import type { PaneAppearance } from '../lib/pane-appearance'
-import { paneDefaults, paneLooks } from '../lib/pane-appearance'
+import { paneDefaults, paneLooks, paneWallpapers } from '../lib/pane-appearance'
 import Button from './ui/code-button'
+import PaneWallpaper from './PaneWallpaper'
 import DialogHeader from './ui/dialog-header'
 
 export default function PaneCustomization({ name, native, appearance, onChange, onSave, onClose }: { name: string; native?: boolean; appearance: PaneAppearance; onChange: (value: Partial<PaneAppearance>) => void; onSave: () => void; onClose: () => void }) {
@@ -70,6 +71,20 @@ export default function PaneCustomization({ name, native, appearance, onChange, 
 
           <VStack gap={3} aria-label="Pane background">
             <Text type="label">BACKGROUND</Text>
+            {!native && <>
+              <div data-wallpaper-picker role="group" aria-label="Pane wallpaper">
+                {paneWallpapers.map(({ value, label }) => <button key={value} type="button" aria-pressed={appearance.wallpaper === value} onClick={() => onChange({ wallpaper: value })}>
+                  <span data-wallpaper-thumbnail aria-hidden="true" style={value === 'none' ? { backgroundColor: backgroundHex } : undefined}>
+                    <PaneWallpaper wallpaper={value} />
+                  </span>
+                  <span>{label}</span>
+                </button>)}
+              </div>
+              {appearance.wallpaper !== 'none' && <label className="pane-range">
+                <span>Wallpaper visibility · {appearance.wallpaperStrength}%</span>
+                <input type="range" aria-label="Wallpaper visibility" min="0" max="100" step="5" value={appearance.wallpaperStrength} onChange={event => onChange({ wallpaperStrength: Number(event.currentTarget.value) })} />
+              </label>}
+            </>}
             <Switch label="Tint this pane" value={Boolean(appearance.backgroundColor)} onChange={enabled => onChange({ backgroundColor: enabled ? backgroundHex : '' })} />
             {appearance.backgroundColor && <>
               <HStack gap={3} vAlign="end" wrap="wrap">
