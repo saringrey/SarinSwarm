@@ -102,3 +102,20 @@ describe('Windows terminal shell', () => {
     expect(defaultShellArgs('/bin/zsh', 'darwin')).toEqual(['-l'])
   })
 })
+
+describe('Windows window mirroring', () => {
+  it('runs the Windows helper and needs no OS permission grants', async () => {
+    vi.mock('electron', () => ({ app: {}, Menu: {}, nativeImage: {}, Notification: class {}, Tray: class {}, desktopCapturer: {}, shell: {}, systemPreferences: {} }))
+    const { helperName, NativeControl } = await import('../src/main/native-control')
+    expect(helperName('win32')).toBe('swarm-control.exe')
+    expect(helperName('darwin')).toBe('swarm-control')
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
+    Object.defineProperty(process, 'platform', { value: 'win32' })
+    try { expect(await new NativeControl().permissions()).toEqual({ screen: 'granted', accessibility: true }) }
+    finally { Object.defineProperty(process, 'platform', platform) }
+  })
+  it('packages the Windows helper', () => {
+    const build = pkg.build as Record<string, any>
+    expect(build.win.extraResources).toEqual([{ from: 'build/native', to: 'native', filter: ['swarm-control.exe'] }])
+  })
+})

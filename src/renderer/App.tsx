@@ -387,7 +387,7 @@ export default function App() {
   const commands = [
     {id:'task',label:'Write or steer a task',run:() => window.dispatchEvent(new Event('swarm:mission-focus')),group:'Workspace'},
     {id:'local-shell',label:'Add local shell',run:() => dock.current?.addAgent('zsh'),group:'Agents'},
-    {id:'launchpad',label:isWindows() ? 'Open agent launcher' : 'Open agent and macOS app launcher',run:() => launchpad(),group:'Agents & apps'},
+    {id:'launchpad',label:isWindows() ? 'Open agent and window launcher' : 'Open agent and macOS app launcher',run:() => launchpad(),group:'Agents & apps'},
     {id:'screensaver',label:'Start screensaver',run:() => setScreensaver(true),group:'View'},
     {id:'snapshot',label:'Save workspace snapshot…',run:() => void window.swarm?.app.snapshot().then(path => { if (path) notify(`Snapshot saved to ${path}`) }).catch(error => notify(String(error),'error')),group:'View'},
     {id:'project',label:'Open or create project',run:setup,group:'Workspace'},

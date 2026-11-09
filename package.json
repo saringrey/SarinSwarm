@@ -16,7 +16,8 @@
     "rebuild": "electron-rebuild -f -w node-pty",
     "postinstall": "node -e \"process.platform==='win32'||require('node:child_process').execSync('npm run rebuild',{stdio:'inherit'})\"",
     "package": "npm run build && electron-builder --dir",
-    "package:win": "node scripts/patch-node-pty.mjs && npm run build && electron-builder --win nsis --x64 -c.npmRebuild=false --publish never"
+    "package:win": "node scripts/patch-node-pty.mjs && npm run build && electron-builder --win nsis --x64 -c.npmRebuild=false --publish never",
+    "build:native:win": "node scripts/build-native-win.mjs"
   },
   "dependencies": {
     "@astryxdesign/core": "^0.6.5",
@@ -100,7 +101,16 @@
       ],
       "icon": "build/icon.ico",
       "executableName": "SarinsSwarm",
-      "publish": null
+      "publish": null,
+      "extraResources": [
+        {
+          "from": "build/native",
+          "to": "native",
+          "filter": [
+            "swarm-control.exe"
+          ]
+        }
+      ]
     },
     "linux": {
       "target": "AppImage",

@@ -11,8 +11,8 @@ import { useProviderScan,connectedProviders } from '../lib/providers'
 import { appWindows } from '../lib/automation'
 import DialogHeader from './ui/dialog-header'
 import { isWindows } from '../lib/platform'
-// Native apps and live windows need the macOS helper; Windows gets agents and models only.
-const launcherTabs = () => isWindows() ? ['Agents','Models'] : ['Apps','Agents','Models','Windows']
+// Launching apps by bundle is macOS-only; Windows mirrors any open window.
+const launcherTabs = () => isWindows() ? ['Agents','Models','Windows'] : ['Apps','Agents','Models','Windows']
 /** Electron prefixes every IPC failure; the user only needs the reason. */
 const reason = (failure: unknown) => String(failure).replace(/^Error: /, '').replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
 interface Props { initialTab?:string; onClose(): void; onAgent(preset: AgentPreset,model?: string): void; onMirror(window: NativeWindow): void }
@@ -90,7 +90,7 @@ export default function AppLauncher({onClose,onAgent,onMirror,initialTab='Apps'}
         {tab === 'Models' && <><Grid className="launcher-list" columns={{minWidth:250,max:2}} gap={0}>{models.filter(item => matches(`${item.provider} ${item.name}`)).map(item => <Button key={item.id} className="launcher-item" label={`Use ${item.id}`} variant="ghost" onClick={() => {onAgent('opencode',item.id);onClose()}} style={{height:'auto',minHeight:'var(--size-element-lg)',padding:'var(--spacing-2) var(--spacing-3)',borderRadius:0,borderBottom:'var(--border-width) solid var(--color-border)'}}><HStack width="100%" gap={3} vAlign="center"><BrainCircuit size={18} /><StackItem size="fill"><VStack gap={0}><Text weight="medium" style={{whiteSpace:'normal',overflowWrap:'anywhere'}}>{item.name}</Text><Text type="supporting" color="secondary">{item.provider}</Text></VStack></StackItem></HStack></Button>)}</Grid>{!models.length && !busy && <Text color="secondary">No models · Configure OpenCode in Connections.</Text>}</>}
         {tab === 'Windows' && <Grid className="launcher-list" columns={{minWidth:300,max:2}} gap={0}>{windowList.map(item => <Button key={item.id} className="launcher-item" label={`Mirror ${item.appName}: ${item.title}`} variant="ghost" onClick={() => {onMirror(item);onClose()}} style={{height:'auto',minHeight:'var(--size-element-lg)',padding:'var(--spacing-2) var(--spacing-3)',borderRadius:0,borderBottom:'var(--border-width) solid var(--color-border)'}}><HStack width="100%" gap={3} vAlign="center">{item.preview && <img src={item.preview} alt={`${item.appName} window preview`} style={{width:78,height:48,objectFit:'cover',borderRadius:'var(--radius-sm)'}} />}<StackItem size="fill"><VStack gap={0}><Text weight="medium">{item.appName}</Text><Text type="supporting" color="secondary" style={{whiteSpace:'normal',overflowWrap:'anywhere'}}>{item.title}</Text></VStack></StackItem></HStack></Button>)}</Grid>}
         {tab === 'Apps' && !appList.length && !busy && <Text type="supporting" color="secondary">No matching apps.</Text>}
-        {tab === 'Windows' && !windowList.length && !busy && <VStack gap={2} hAlign="center" padding={4}><AppWindow /><Text>No open windows.</Text><Button label="Screen Recording settings" variant="ghost" onClick={() => void window.swarm?.native.settings('screen')} /></VStack>}
+        {tab === 'Windows' && !windowList.length && !busy && <VStack gap={2} hAlign="center" padding={4}><AppWindow /><Text>No open windows.</Text>{!isWindows() && <Button label="Screen Recording settings" variant="ghost" onClick={() => void window.swarm?.native.settings('screen')} />}</VStack>}
         {!window.swarm && <Text color="secondary">Apps and live windows are available in the macOS desktop app.</Text>}
       </VStack></StackItem>
     </VStack>

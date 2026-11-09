@@ -19,6 +19,9 @@ export function validateNativeInput(raw: unknown): NativeInput {
   return input
 }
 
+/** native/SwarmControl.swift on macOS, native/swarm-control-win.c on Windows; same line protocol. */
+export function helperName(platform: string = process.platform): string { return platform === 'win32' ? 'swarm-control.exe' : 'swarm-control' }
+
 export class NativeControl {
   private child?: ChildProcessWithoutNullStreams
   private sequence = 0
@@ -29,9 +32,9 @@ export class NativeControl {
   private held = new Map<string,Map<string,NativeInput>>()
   private selected?: string
   private start(): ChildProcessWithoutNullStreams {
-    if (process.platform !== 'darwin') throw new Error('Native app control requires macOS.')
+    if (process.platform !== 'darwin' && process.platform !== 'win32') throw new Error('Native app control requires macOS or Windows.')
     if (this.child) return this.child
-    const binary = app.isPackaged ? join(process.resourcesPath, 'native/swarm-control') : join(import.meta.dirname, '../../build/native/swarm-control')
+    const binary = app.isPackaged ? join(process.resourcesPath, 'native', helperName()) : join(import.meta.dirname, '../../build/native', helperName())
     const child = spawn(binary, [], { stdio: ['pipe','pipe','pipe'] })
     this.child = child
     createInterface({ input: child.stdout }).on('line', line => {
@@ -93,6 +96,8 @@ export class NativeControl {
   }
   static readonly screenRecordingMessage = "Screen Recording is off for SarinSwarm. Turn it on in System Settings → Privacy & Security → Screen & System Audio Recording, then quit and reopen the app."
   async permissions(): Promise<NativePermissions> {
+    // Windows has no capture or input permission to grant; elevated apps are refused per input instead.
+    if (process.platform === 'win32') return { screen: 'granted', accessibility: true }
     if (process.platform !== 'darwin') return { screen: 'unavailable', accessibility: false }
     const result = await this.request<{ accessibility: boolean }>({ mode: 'permissions' })
     return { screen: systemPreferences.getMediaAccessStatus('screen'), accessibility: result.accessibility }
@@ -234,6 +239,7 @@ export class NativeControl {
   }
   async settings(kind: string): Promise<void> {
     if (!['screen','accessibility'].includes(kind)) throw new Error('Invalid permission')
+    if (process.platform !== 'darwin') return
     await shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?${kind === 'screen' ? 'Privacy_ScreenCapture' : 'Privacy_Accessibility'}`)
   }
   /**

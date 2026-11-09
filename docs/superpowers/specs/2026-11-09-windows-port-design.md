@@ -31,7 +31,7 @@ Sarin's Swarm runs on macOS only. This work makes the core cockpit run and insta
 
 ## Out of scope
 
-- Window mirroring, input injection, app menus and the launchpad's native apps on Windows (next sub-project: a Win32 helper replacing `native/SwarmControl.swift`).
+- Launching apps from the launchpad's Apps tab on Windows. (Window mirroring was added to this build afterwards; see `2026-11-09-windows-mirroring-design.md`.)
 - A Windows media-session replacement for the Spotify widget.
 - Code signing. The installer is unsigned, so SmartScreen will warn on first run.
 - Auto-update, MSIX/AppX and the Store (unavailable on LTSC anyway).
