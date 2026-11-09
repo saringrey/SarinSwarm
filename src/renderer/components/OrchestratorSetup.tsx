@@ -4,7 +4,7 @@ import Button from './ui/code-button'
 import ConnectPanel from './ConnectPanel'
 import {setAutomation,useAutomation} from '../lib/automation'
 import {useOrchestrator,type OrchestratorCatalog} from '../lib/orchestrator'
-import {COORDINATORS,coordinatorModels} from '../../shared/orchestrator-options'
+import {COORDINATORS,EFFORT_OPTIONS,coordinatorModels,type EffortChoice} from '../../shared/orchestrator-options'
 import DialogHeader from './ui/dialog-header'
 
 /** The orchestrator in use, as a quiet caret menu: every signed-in orchestrator and its models, plus setup. */
@@ -34,7 +34,7 @@ export function OrchestratorControl({catalog,onSetup,compact=false}:{catalog:Orc
 
 export default function OrchestratorSetup({catalog,onClose,onOpenHarness}:{catalog:OrchestratorCatalog;onClose():void;onOpenHarness?(command:string):void}) {
   const prefs=useAutomation()
-  const [step,setStep]=useState(0),[command,setCommand]=useState(prefs.coordinator),[model,setModel]=useState(prefs.model),[workers,setWorkers]=useState(prefs.concurrency),[error,setError]=useState('')
+  const [step,setStep]=useState(0),[command,setCommand]=useState(prefs.coordinator),[model,setModel]=useState(prefs.model),[workers,setWorkers]=useState(prefs.concurrency),[effort,setEffort]=useState<EffortChoice>(prefs.effort),[error,setError]=useState('')
   const choice=catalog.choices.find(choice=>choice.command===command)
   const options=coordinatorModels(command,catalog.models)
   const valid=!!choice&&options.some(option=>option.value===model)
@@ -52,7 +52,7 @@ export default function OrchestratorSetup({catalog,onClose,onOpenHarness}:{catal
   function save() {
     try {
       if(!valid||catalog.loading) throw Error('Refresh connections and choose an available orchestrator first.')
-      setAutomation({coordinator:command,model,concurrency:workers})
+      setAutomation({coordinator:command,model,effort,concurrency:workers})
       onClose()
     } catch(failure) {setError(String(failure))}
   }
@@ -81,6 +81,8 @@ export default function OrchestratorSetup({catalog,onClose,onOpenHarness}:{catal
         {step===2&&<>
           <Text weight="semibold">{choice?.label??'Harness unavailable'} · {options.find(option=>option.value===model)?.label??'Model unavailable'}</Text>
           <NumberInput label="Parallel workers" value={workers} min={1} max={8} isIntegerOnly hasNumberSteppers onChange={setWorkers}/>
+          <Selector label="Claude thinking effort" value={effort} options={EFFORT_OPTIONS} onChange={value=>setEffort(value as EffortChoice)}/>
+          <Text type="supporting" color="secondary">Applies to Claude Code agents in a run. Auto uses low for scouts, high for planning and review, and extra high for long builds and integration.</Text>
           <Text color="secondary">The orchestrator will use your project and connected providers. Saving does not start agents or send a task.</Text>
           {!valid&&<Text role="alert">This selection is no longer available. Go back and refresh connections.</Text>}
         </>}

@@ -2,11 +2,12 @@ import { useSyncExternalStore } from 'react'
 import { readSetting, saveSetting } from './storage'
 import type { NativeAppRecord, NativeWindow, SwarmRun } from '../../shared/bridge'
 import { mergeRunHistory } from './run-history'
-export interface AutomationPreferences { coordinator: string; model: string; concurrency: number; retries: number; timeoutMinutes: number; skillIds: string[]; customArgs: string; displayName: string }
-const defaults: AutomationPreferences = { coordinator:'codex',model:'',concurrency:4,retries:1,timeoutMinutes:20,skillIds:[],customArgs:'',displayName:'' }
+import { isEffortChoice, type EffortChoice } from '../../shared/orchestrator-options'
+export interface AutomationPreferences { coordinator: string; model: string; effort: EffortChoice; concurrency: number; retries: number; timeoutMinutes: number; skillIds: string[]; customArgs: string; displayName: string }
+const defaults: AutomationPreferences = { coordinator:'codex',model:'',effort:'auto',concurrency:4,retries:1,timeoutMinutes:20,skillIds:[],customArgs:'',displayName:'' }
 function normalize(raw: Partial<AutomationPreferences>): AutomationPreferences {
   const integer = (value: unknown,fallback: number,min: number,max: number) => typeof value === 'number' && Number.isFinite(value) ? Math.min(max,Math.max(min,Math.round(value))):fallback
-  return {coordinator:['codex','claude','gemini','qwen','opencode'].includes(raw.coordinator ?? '') ? raw.coordinator!:defaults.coordinator,model:typeof raw.model === 'string' ? raw.model.slice(0,200):'',concurrency:integer(raw.concurrency,4,1,8),retries:integer(raw.retries,1,0,2),timeoutMinutes:integer(raw.timeoutMinutes,20,1,120),skillIds:Array.isArray(raw.skillIds) ? [...new Set(raw.skillIds.filter(id => typeof id === 'string'))].slice(0,8):[],customArgs:typeof raw.customArgs === 'string' ? raw.customArgs.slice(0,8192):'',displayName:typeof raw.displayName === 'string' ? raw.displayName.slice(0,100):''}
+  return {coordinator:['codex','claude','gemini','qwen','opencode'].includes(raw.coordinator ?? '') ? raw.coordinator!:defaults.coordinator,model:typeof raw.model === 'string' ? raw.model.slice(0,200):'',effort:isEffortChoice(raw.effort) ? raw.effort:defaults.effort,concurrency:integer(raw.concurrency,4,1,8),retries:integer(raw.retries,1,0,2),timeoutMinutes:integer(raw.timeoutMinutes,20,1,120),skillIds:Array.isArray(raw.skillIds) ? [...new Set(raw.skillIds.filter(id => typeof id === 'string'))].slice(0,8):[],customArgs:typeof raw.customArgs === 'string' ? raw.customArgs.slice(0,8192):'',displayName:typeof raw.displayName === 'string' ? raw.displayName.slice(0,100):''}
 }
 let preferences = normalize(readSetting<Partial<AutomationPreferences>>('automation',{}) ?? {})
 const preferenceListeners = new Set<() => void>()

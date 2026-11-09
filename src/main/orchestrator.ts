@@ -7,7 +7,7 @@ import { launchCommand, which } from './provider-scan'
 import { AUTOMATED_HARNESSES, WORKER_ROLES, ROLE_GUIDANCE, isReadOnlyRole, parsePlan, taskResult, resourcePath, conflicts } from './orchestrator/task-graph'
 import { RunRecoveryStore, type RunRecovery } from './run-recovery'
 import { RuntimeControls, validateRuntimeLimits, type RuntimeLimits, type RuntimeResourceSample, type RuntimeSnapshot, type RuntimeUsageReport } from './runtime-controls'
-import { COORDINATORS } from '../shared/orchestrator-options'
+import { COORDINATORS, effortFor, isEffortChoice, type EffortChoice, type EffortPhase } from '../shared/orchestrator-options'
 import { claudeMessage } from './orchestrator/claude-output'
 
 export { AUTOMATED_HARNESSES, RUN_ROLES, WORKER_ROLES, ROLE_GUIDANCE, parsePlan, taskResult, resourcePath, conflicts, isWorkerRole, isReadOnlyRole } from './orchestrator/task-graph'
@@ -28,6 +28,21 @@ export function runnerArguments(harness: string, prompt: string, readOnly = fals
   if (harness === 'cursor-agent') return { command:harness, args:['--print',prompt,...modelArgs] }
   if (harness === 'custom' && custom?.length && custom.length <= 64 && custom.every(arg => typeof arg === 'string' && arg.length < 8192 && !arg.includes('\0')) && custom.some(arg => arg.includes('{prompt}'))) return { command:custom[0], args:custom.slice(1).map(arg => arg.replaceAll('{prompt}',prompt)) }
   throw new Error(`Configure a headless command for ${harness} before using automation.`)
+}
+
+/**
+ * Extra environment for one Claude Code agent: its effort level, and room for 128K-token replies at the
+ * top levels, where long whole-file edits otherwise hit the CLI's default output cap. Environment
+ * variables rather than flags, so an older CLI ignores them instead of refusing to start. A value the
+ * person exported themselves wins unless they picked a level in SarinSwarm.
+ */
+export function claudeEnvironment(harness: string | undefined, choice: EffortChoice | undefined, phase: EffortPhase, inherited: Record<string, string | undefined> = process.env): Record<string, string> {
+  if (harness !== 'claude') return {}
+  const level = effortFor(choice, phase), extra: Record<string, string> = {}
+  if (level && (choice !== 'auto' && choice !== undefined || !inherited.CLAUDE_CODE_EFFORT_LEVEL)) extra.CLAUDE_CODE_EFFORT_LEVEL = level
+  const effective = extra.CLAUDE_CODE_EFFORT_LEVEL ?? inherited.CLAUDE_CODE_EFFORT_LEVEL
+  if ((effective === 'xhigh' || effective === 'max') && !inherited.CLAUDE_CODE_MAX_OUTPUT_TOKENS) extra.CLAUDE_CODE_MAX_OUTPUT_TOKENS = '128000'
+  return extra
 }
 
 const ACTIVE_RUN_STATES = ['planning','running','reviewing','paused','awaiting_approval']
@@ -295,6 +310,7 @@ export class Orchestrator {
     if (request.intent !== undefined && !['plan','fix','review','build','ship'].includes(request.intent)) throw new Error('Invalid mission intent.')
     if (request.reviewPlan !== undefined && typeof request.reviewPlan !== 'boolean') throw new Error('Invalid plan review selection.')
     if (request.model !== undefined && (typeof request.model !== 'string' || request.model.length > 200)) throw new Error('Invalid coordinator model.')
+    if (request.effort !== undefined && !isEffortChoice(request.effort)) throw new Error('Invalid effort level.')
     if (request.providerIds !== null && (!Array.isArray(request.providerIds) || request.providerIds.some(id => typeof id !== 'string'))) throw new Error('Invalid provider selection.')
     if (request.targets.some(target => !target || typeof target !== 'object')) throw new Error('Invalid orchestration target.')
     if (new Set(request.targets.map(item => item.id)).size !== request.targets.length) throw new Error('Each target needs a unique id.')
@@ -380,7 +396,9 @@ export class Orchestrator {
     const binary = which(invocation.command, process.env, process.platform)
     if (!binary) throw new Error(`${invocation.command} is not installed on PATH.`)
     const savedEnv = this.services.environment(request.providerIds)
+    const phase: EffortPhase = target.id === 'coordinator' ? (readOnly ? 'plan' : 'integrate') : this.run?.tasks.find(task => task.id === taskId)?.role ?? (readOnly ? 'scout' : 'builder')
     const env = { ...process.env,...savedEnv }
+    Object.assign(env, claudeEnvironment(target.harness, request.effort, phase, env))
     delete env.ELECTRON_RUN_AS_NODE
     const secrets = [...new Set(Object.entries(env).flatMap(([name,value]) => typeof value === 'string' && value.length > 0 && /(?:^|_)(?:API_KEY|KEY|TOKEN|SECRET|PASSWORD|CREDENTIALS?)(?:_|$)/i.test(name) ? [value] : []))].sort((a,b) => b.length-a.length)
     const redact = (text: string) => secrets.reduce((safe,value) => safe.replaceAll(value,'[redacted]'),text)
@@ -498,7 +516,7 @@ export class Orchestrator {
       const missionIntent: RunIntent = request.intent ?? 'build'
       const missionDirective = missionIntent === 'plan' ? 'MISSION INTENT: PLAN ONLY. Assign planner and scout reconnaissance tasks; never assign implementation. The final controller must provide a prioritized plan without modifying files.' : missionIntent === 'review' ? 'MISSION INTENT: REVIEW ONLY. Assign reviewer and scout inspection tasks; never assign fixes. The final controller must report findings only without modifying files.' : missionIntent === 'fix' ? 'MISSION INTENT: DEBUG AND FIX. Prioritize a debugger to reproduce and repair the described defect with regression verification.' : missionIntent === 'ship' ? 'MISSION INTENT: SHIP END-TO-END. Implement, independently review, and verify the requested outcome; summarize readiness and caveats.' : 'MISSION INTENT: BUILD. Implement the requested outcome and verify it.'
       if (!reusePlan) {
-        const planPrompt = `${missionDirective}\nAct as the controller for this master task and delegate to the available worker roles: ${run.prompt}\nAvailable targets: ${JSON.stringify(request.targets.map(target => ({id:target.id,name:target.name,harness:target.harness,model:target.model,windowId:target.windowId,roles:target.windowId === undefined && COORDINATORS.some(command => command === target.harness) ? WORKER_ROLES : ['builder','debugger']})))}. Assign roles only from each target's supported roles. Assign concrete, non-overlapping scopes; declare resources as exact project-relative file or directory paths, with no wildcards. Omitted resources claim the whole workspace. Dependencies must finish before dependent tasks start. Set requiresApproval:true for destructive, irreversible, sensitive, or externally consequential tasks (data deletion, credential/security changes, purchases, publishing, deployment, or sending messages). Routine reversible local edits do not require approval. Select each task's role from ${WORKER_ROLES.join(', ')}. Use planner for scoped decomposition, builder for implementation, debugger for investigating/fixing failures, reviewer for independent checks, and scout for read-only reconnaissance. ${missionIntent === 'plan' ? 'Use planner/scout tasks only.' : missionIntent === 'review' ? 'Use reviewer/scout tasks only.' : 'For non-trivial implementation, include a reviewer task that depends on the implementation.'} Desktop targets can interact only with their pictured application. Return ONLY JSON {"tasks":[{"id":"task-1","title":"...","role":"planner|builder|debugger|reviewer|scout","targetId":"one available target id","prompt":"specific task and acceptance criteria","resources":["src/example.ts"],"requiresApproval":false,"priority":3,"dependsOn":[]}]}. Include at least one task, at most 24. Priority is 1 (lowest) to 5 (highest); use higher priority for blocking/critical-path work. The coordinator remains controller and handles integration and independent verification after workers finish.\n${skills}`
+        const planPrompt = `${missionDirective}\nAct as the controller for this master task and delegate to the available worker roles: ${run.prompt}\nAvailable targets: ${JSON.stringify(request.targets.map(target => ({id:target.id,name:target.name,harness:target.harness,model:target.model,windowId:target.windowId,roles:target.windowId === undefined && COORDINATORS.some(command => command === target.harness) ? WORKER_ROLES : ['builder','debugger']})))}. Assign roles only from each target's supported roles. Assign concrete, non-overlapping scopes; declare resources as exact project-relative file or directory paths, with no wildcards. Omitted resources claim the whole workspace. Dependencies must finish before dependent tasks start. Set requiresApproval:true for destructive, irreversible, sensitive, or externally consequential tasks (data deletion, credential/security changes, purchases, publishing, deployment, or sending messages). Routine reversible local edits do not require approval. Select each task's role from ${WORKER_ROLES.join(', ')}. Use planner for scoped decomposition, builder for implementation, debugger for investigating/fixing failures, reviewer for independent checks, and scout for read-only reconnaissance. ${missionIntent === 'plan' ? 'Use planner/scout tasks only.' : missionIntent === 'review' ? 'Use reviewer/scout tasks only.' : 'For non-trivial implementation, include a reviewer task that depends on the implementation.'} Desktop targets can interact only with their pictured application. Return ONLY JSON {"tasks":[{"id":"task-1","title":"...","role":"planner|builder|debugger|reviewer|scout","targetId":"one available target id","prompt":"specific task and acceptance criteria","resources":["src/example.ts"],"requiresApproval":false,"priority":3,"dependsOn":[]}]}. Include at least one task, at most 24. Use the fewest tasks that cover the work: give each target one substantial, self-contained scope rather than a string of small steps, and add a scout only when a builder could not find what it needs itself. Priority is 1 (lowest) to 5 (highest); use higher priority for blocking/critical-path work. The coordinator remains controller and handles integration and independent verification after workers finish.\n${skills}`
         let correction = ''
         for (let attempt = 0; ; attempt++) {
           const plan = await this.execute(coordinator,planPrompt+correction,true,signal,text => { run.summary = (run.summary+text).slice(-20000); this.emit() },request)
@@ -531,7 +549,7 @@ export class Orchestrator {
         const owner = `run:${run.id}:task:${task.id}`
         const context = task.dependsOn.map(id => { const previous = run.tasks.find(item => item.id === id)!; return `${previous.title}: ${JSON.stringify(previous.result)}\n${previous.output.slice(-6000)}` }).join('\n')
         const steering = run.steering?.map(item => `- ${item}`).join('\n') ?? ''
-        const prompt = `Master task: ${run.prompt}\nYour assigned role: ${task.role.toUpperCase()}. ${ROLE_GUIDANCE[task.role]}\nYour assigned scope: ${task.prompt}\nOwned resources: ${task.resources?.length ? task.resources.join(', ') : 'whole workspace'}\nDependencies: ${context}\n${steering ? `Controller steering for this run:\n${steering}\n` : ''}${task.error ? `Previous attempt failed: ${task.error}. Inspect existing effects before retrying.` : ''}\nWork only within your assigned scope. Do not commit, publish, deploy, or message people.\n${task.role === 'reviewer' ? 'Review only; do not edit. Begin your final response with exactly REVIEW: PASS when the assigned acceptance checks pass, or REVIEW: BLOCK followed by specific blocking findings.' : ''}\n${RESULT_INSTRUCTION}\n${skills}`
+        const prompt = `Master task: ${run.prompt}\nYour assigned role: ${task.role.toUpperCase()}. ${ROLE_GUIDANCE[task.role]}\nYour assigned scope: ${task.prompt}\nOwned resources: ${task.resources?.length ? task.resources.join(', ') : 'whole workspace'}\nDependencies: ${context}\n${steering ? `Controller steering for this run:\n${steering}\n` : ''}${task.error ? `Previous attempt failed: ${task.error}. Inspect existing effects before retrying.` : ''}\nWork only within your assigned scope, and do the work yourself: start sub-agents only for clearly independent parallel work. Do not commit, publish, deploy, or message people.\n${task.role === 'reviewer' ? 'Review only; do not edit. Begin your final response with exactly REVIEW: PASS when the assigned acceptance checks pass, or REVIEW: BLOCK followed by specific blocking findings.' : ''}\n${RESULT_INSTRUCTION}\n${skills}`
         const output = (text: string) => { task.output = (task.output+text).slice(-64000); this.emit() }
         const readOnly = isReadOnlyRole(task.role)
         let claimed = retained && target.windowId !== undefined

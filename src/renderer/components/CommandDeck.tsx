@@ -142,6 +142,7 @@ export default function CommandDeck({
         skillIds: prefs.skillIds,
         coordinator: prefs.coordinator,
         model: prefs.model,
+        effort: prefs.effort,
         concurrency: prefs.concurrency,
         retries: prefs.retries,
         timeoutMinutes: prefs.timeoutMinutes,
