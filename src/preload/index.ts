@@ -53,6 +53,7 @@ const bridge: SwarmBridge = {
   resource: {
     subscribe: () => ipcRenderer.invoke('resource:subscribe'),
     unsubscribe: () => ipcRenderer.invoke('resource:unsubscribe'),
+    onUpdate: callback => subscribe('resource:update', callback),
     getMetrics: panelId => ipcRenderer.invoke('resource:getMetrics', panelId)
   }
 }

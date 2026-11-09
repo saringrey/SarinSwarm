@@ -67,7 +67,7 @@ const manager = new PtyManager((owner, channel, payload) => {
   if (target && !target.webContents.isDestroyed()) target.webContents.send(channel, payload)
 })
 const resourceMonitor = new ResourceMonitor(manager)
-resourceMonitor.start()
+const resourceSubscriptions = new Map<number, () => void>()
 function trusted(event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent): BrowserWindow {
   const target = BrowserWindow.fromWebContents(event.sender)
   const frame = event.senderFrame
@@ -96,27 +96,24 @@ function installIPC(): void {
   ipcMain.handle('pty:write', (event, request) => manager.write(trusted(event).id, request))
   ipcMain.handle('pty:resize', (event, request) => manager.resize(trusted(event).id, request))
   ipcMain.handle('pty:kill', (event, request) => manager.kill(trusted(event).id, request))
-  // Resource monitoring IPC handlers
+  // Resource monitoring: one subscription per window, dropped on unsubscribe or when the window goes away.
   ipcMain.handle('resource:subscribe', (event) => {
-    trusted(event)
-    const callback = (snapshots: any[]) => {
-      const win = trusted(event)
-      if (!win.webContents.isDestroyed()) {
-        win.webContents.send('resource:update', snapshots)
-      }
+    const contents = trusted(event).webContents, id = contents.id
+    if (!resourceSubscriptions.has(id)) {
+      const unsubscribe = resourceMonitor.subscribe(snapshots => { if (!contents.isDestroyed()) contents.send('resource:update', snapshots) })
+      resourceSubscriptions.set(id, unsubscribe)
+      contents.once('destroyed', () => { resourceSubscriptions.get(id)?.(); resourceSubscriptions.delete(id) })
     }
-    resourceMonitor.subscribe(callback)
     return { success: true }
   })
   ipcMain.handle('resource:unsubscribe', (event) => {
-    trusted(event)
-    // In a real implementation, we'd need to track subscriptions
-    // For now, this is a no-op as we don't have individual subscription IDs
+    const id = trusted(event).webContents.id
+    resourceSubscriptions.get(id)?.(); resourceSubscriptions.delete(id)
     return { success: true }
   })
   ipcMain.handle('resource:getMetrics', (event, panelId: string) => {
     trusted(event)
-    return resourceMonitor.getMetrics(panelId)
+    return typeof panelId === 'string' && panelId.length <= 200 ? resourceMonitor.getMetrics(panelId) : undefined
   })
   ipcMain.handle('spotify:control',(event,action)=>{trusted(event);return spotify(action)})
   ipcMain.handle('app:info', event => { trusted(event); return { home: app.getPath('home'), version: app.getVersion() } })

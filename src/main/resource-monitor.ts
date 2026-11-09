@@ -1,199 +1,95 @@
-import { setInterval, clearInterval } from 'node:timers'
 import type { ResourceMetrics, AgentResourceSnapshot } from '../shared/bridge'
+import { parseProcessRows, processTree, readProcessTable, type ProcessRow } from './resource-sample'
+
+/** Where the monitor finds live agent sessions: pane id to the session's root process. */
+export interface SessionProcesses { processes(): Map<string, { pid: number; startedAt: number }> }
+type ProcessTable = () => Promise<ProcessRow[]>
+const systemTable: ProcessTable = async () => parseProcessRows((await readProcessTable()).output)
 
 /**
- * ResourceMonitor polls process metrics for PTY sessions and broadcasts updates.
- * Collects CPU, memory, and uptime data for each agent process.
+ * Measures each agent pane's process tree (CPU and resident memory, summed over the shell and
+ * everything it started) and broadcasts the result. It reads the process table once per tick for all
+ * panes, and it only runs while something is subscribed, so an idle app does not keep sampling.
  */
 export class ResourceMonitor {
   private metrics = new Map<string, ResourceMetrics>()
   private subscribers = new Set<(snapshots: AgentResourceSnapshot[]) => void>()
   private interval: ReturnType<typeof setInterval> | null = null
-  private ptyManager: any // PtyManager instance
+  private intervalMs = 2000
+  private polling = false
 
-  constructor(ptyManager: any) {
-    this.ptyManager = ptyManager
-  }
+  constructor(private sessions: SessionProcesses, private table: ProcessTable = systemTable) {}
 
-  /**
-   * Start polling resource metrics at the specified interval.
-   * @param intervalMs - Polling interval in milliseconds (default: 1000)
-   */
-  start(intervalMs: number = 1000): void {
+  /** Starts sampling. Subscribing starts it too, so callers rarely need this directly. */
+  start(intervalMs = this.intervalMs): void {
     if (this.interval) return
-    this.interval = setInterval(() => this.poll(), intervalMs)
-    this.poll()
+    this.intervalMs = intervalMs
+    this.interval = setInterval(() => void this.poll(), intervalMs)
+    this.interval.unref?.()
+    void this.poll()
   }
 
-  /**
-   * Stop polling resource metrics.
-   */
   stop(): void {
-    if (this.interval) {
-      clearInterval(this.interval)
-      this.interval = null
-    }
+    if (this.interval) { clearInterval(this.interval); this.interval = null }
   }
 
-  /**
-   * Poll all PTY processes for their current resource metrics.
-   */
-  private poll(): void {
-    const snapshots: AgentResourceSnapshot[] = []
-    const sessions = this.ptyManager.sessions
-    
-    for (const [panelId, entry] of sessions) {
-      const process = entry.process
-      const metrics = this.collectMetrics(process)
-      if (metrics) {
+  get running(): boolean { return this.interval !== null }
+
+  /** Samples every live session once. A tick that is still waiting on the process table is not overlapped. */
+  async poll(): Promise<void> {
+    if (this.polling) return
+    this.polling = true
+    try {
+      const sessions = this.sessions.processes()
+      // Panes that have closed must not keep their last reading forever.
+      for (const id of this.metrics.keys()) if (!sessions.has(id)) this.metrics.delete(id)
+      if (!sessions.size) { this.broadcast([]); return }
+      let rows: ProcessRow[]
+      try { rows = await this.table() } catch { return }
+      const now = Date.now(), snapshots: AgentResourceSnapshot[] = []
+      for (const [panelId, { pid, startedAt }] of sessions) {
+        const tree = processTree(rows, pid)
+        if (!tree.length) { this.metrics.delete(panelId); continue }
+        const metrics: ResourceMetrics = {
+          cpu: tree.reduce((sum, row) => sum + row[2], 0),
+          memory: tree.reduce((sum, row) => sum + row[3], 0) / 1024,
+          uptime: Math.max(0, (now - startedAt) / 1000)
+        }
         this.metrics.set(panelId, metrics)
-        snapshots.push({
-          panelId,
-          agentIndex: this.extractAgentIndex(panelId),
-          metrics,
-          timestamp: Date.now()
-        })
+        snapshots.push({ panelId, agentIndex: this.extractAgentIndex(panelId), metrics, timestamp: now })
       }
-    }
-    this.broadcast(snapshots)
+      this.broadcast(snapshots)
+    } finally { this.polling = false }
   }
 
-  /**
-   * Extract agent index from panel ID (e.g., "panel-1" -> 1).
-   */
+  /** Extract agent index from panel ID (e.g., "panel-1" -> 1). */
   private extractAgentIndex(panelId: string): number {
     const match = panelId.match(/-(\d+)$/)
     return match ? parseInt(match[1], 10) : 0
   }
 
-  /**
-   * Collect metrics from a PTY process.
-   * Uses Node.js process resource usage APIs on macOS/Linux.
-   */
-  private collectMetrics(process: any): ResourceMetrics | null {
-    try {
-      // On Unix-like systems, we can use the process.pid to get resource info
-      if (!process.pid) return null
-      
-      // Get process resource usage
-      // Note: Node.js process.resourceUsage() only works for the current process
-      // For child processes, we need to use system-level APIs
-      
-      // For now, use a platform-specific implementation
-      return this.getPlatformMetrics(process)
-    } catch {
-      return null
-    }
-  }
-
-  /**
-   * Get platform-specific metrics for a process.
-   * For now, returns mock data as the actual implementation would require
-   * platform-specific native code or additional dependencies.
-   */
-  private getPlatformMetrics(process: any): ResourceMetrics | null {
-    // Try to get memory info from node-pty process object
-    // node-pty doesn't expose this directly, so we use a simple approach
-    
-    // For demonstration, use process.memoryUsage() as a fallback
-    // In production, this would need ps or similar
-    try {
-      // These are the available properties from node-pty's process
-      // We'll use a simplified approach for now
-      return {
-        cpu: this.getCpuUsage(),
-        memory: this.getMemoryUsage(),
-        uptime: this.getUptime(process),
-        network: this.getNetworkUsage()
-      }
-    } catch {
-      return null
-    }
-  }
-
-  /**
-   * Get CPU usage percentage for a process (0-100).
-   * This is a simplified implementation that returns mock data.
-   * Production implementation would use system APIs.
-   */
-  private getCpuUsage(): number {
-    // In production, this would use:
-    // - macOS: process resource usage via `ps` command or native APIs
-    // - Linux: /proc/<pid>/stat
-    // - Windows: WMI or performance counters
-    
-    // For now, return mock data (will be replaced with real implementation)
-    // Generate some random but reasonable values
-    return Math.random() * 100
-  }
-
-  /**
-   * Get memory usage in MB for a process.
-   */
-  private getMemoryUsage(): number {
-    // In production, this would read from system APIs
-    // For now, return mock data
-    return 50 + Math.random() * 200
-  }
-
-  /**
-   * Get uptime in seconds for a process.
-   */
-  private getUptime(process: any): number {
-    // If the process has a start time, use it
-    if (process._startTime) {
-      return (Date.now() - process._startTime) / 1000
-    }
-    // Otherwise, estimate based on when we started tracking
-    return Math.random() * 600
-  }
-
-  /**
-   * Get network usage for a process.
-   * Returns undefined as this is optional and more complex to track.
-   */
-  private getNetworkUsage(): { rx: number; tx: number } | undefined {
-    // Network tracking would require platform-specific implementation
-    // For now, return undefined
-    return undefined
-  }
-
-  /**
-   * Get the most recent metrics for a specific panel.
-   * @param panelId - The panel identifier
-   * @returns The resource metrics or undefined if not found
-   */
+  /** The most recent reading for a pane, or undefined when it has none (not running, or not measured yet). */
   getMetrics(panelId: string): ResourceMetrics | undefined {
     return this.metrics.get(panelId)
   }
 
-  /**
-   * Get all current metrics.
-   */
   getAllMetrics(): Record<string, ResourceMetrics> {
     return Object.fromEntries(this.metrics)
   }
 
-  /**
-   * Subscribe to resource metric updates.
-   * @param callback - Function to call with new snapshots
-   * @returns Unsubscribe function
-   */
+  /** Subscribes to readings and starts sampling; the returned function unsubscribes and stops when nobody is left. */
   subscribe(callback: (snapshots: AgentResourceSnapshot[]) => void): () => void {
     this.subscribers.add(callback)
-    return () => this.subscribers.delete(callback)
+    this.start()
+    return () => {
+      this.subscribers.delete(callback)
+      if (!this.subscribers.size) this.stop()
+    }
   }
 
-  /**
-   * Broadcast snapshots to all subscribers.
-   */
   private broadcast(snapshots: AgentResourceSnapshot[]): void {
     for (const sub of this.subscribers) {
-      try {
-        sub([...snapshots])
-      } catch {
-        // Ignore subscriber errors
-      }
+      try { sub([...snapshots]) } catch { /* one failing subscriber must not starve the others */ }
     }
   }
 }
