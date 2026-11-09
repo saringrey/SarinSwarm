@@ -26,7 +26,34 @@ uniform vec2 pixel;
 uniform vec2 pointer;
 uniform float stir;
 uniform float night;
+const vec3 LUMA = vec3(.2126, .7152, .0722);
 float random(float seed) { return fract(sin(seed * 127.1) * 43758.5453); }
+float hash(vec2 cell) { return fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 point) {
+  vec2 cell = floor(point), blend = fract(point);
+  blend = blend * blend * (3. - 2. * blend);
+  return mix(mix(hash(cell), hash(cell + vec2(1., 0.)), blend.x), mix(hash(cell + vec2(0., 1.)), hash(cell + vec2(1., 1.)), blend.x), blend.y);
+}
+float fbm(vec2 point) {
+  float total = 0., weight = .5;
+  for (int i = 0; i < 4; i++) { total += weight * noise(point); point = point * 2.03 + 17.; weight *= .5; }
+  return total;
+}
+// Small lights adrift in the air: pollen in the sun by day, fireflies over the meadow at night.
+vec3 drifters(vec2 point, float aspect, vec3 tint, float top, float rise) {
+  vec3 light = vec3(0.);
+  for (int i = 0; i < 12; i++) {
+    float id = float(i);
+    float climb = fract(random(id + 7.3) + time * rise * (.5 + random(id + 3.1)));
+    vec2 at = vec2(fract(random(id + 1.) + sin(time * .13 + id * 2.1) * .035), mix(1.03, top, climb));
+    at.y += sin(time * .31 + id * 5.) * .02;
+    vec2 away = (point - at) * vec2(aspect, 1.);
+    float size = .0022 + .0028 * random(id + 5.);
+    float pulse = pow(.5 + .5 * sin(time * (.6 + random(id + 2.)) + id * 4.), 2.);
+    light += tint * exp(-dot(away, away) / (size * size)) * pulse * sin(climb * 3.1416);
+  }
+  return light;
+}
 vec3 grass(vec3 color, vec2 point, float density, float height, float seed) {
   float cell = floor(point.x * density);
   for (int i = -1; i <= 1; i++) {
@@ -53,6 +80,8 @@ void main() {
   vec2 p = (uv - .5) * cover * (.975 - breath * .025) + .5;
   p.x += sin(time * .11) * .006;
   p.y += cos(time * .09) * .003;
+  // The foreground slides further than the peaks as the cursor moves, so the valley has depth.
+  p -= (pointer - .5) * vec2(.009, .004) * smoothstep(.15, 1., uv.y);
   vec3 original = texture2D(landscape, p).rgb;
   float sky = 1. - smoothstep(.24, .34, p.y);
   p.x += sin(time * .08) * .006 * sky;
@@ -79,27 +108,56 @@ void main() {
   color = mix(vec3(dot(color, vec3(.2126, .7152, .0722))), color, 1.06);
   color = (color - .5) * 1.035 + .5;
   float glimmer = pow(max(0., sin(p.x * 610. + sin(p.y * 380.) * 3. + time)), 24.);
-  color += water * glimmer * (.026 + .022 * wave) * vec3(1., .94, .72);
+  float aspect = pixel.y / pixel.x;
   vec2 lean = (pointer - .5) * vec2(.42, .3);
-  float sunlight = exp(-length((uv - vec2(.16, .12) - lean) * vec2(1., 1.3)) * 5.) * (1.15 + stir * .6);
-  color += sunlight * vec3(.13, .095, .04) * (.85 + .15 * sin(time * .22));
+  float land = smoothstep(.2, .42, p.y);
+  float valley = smoothstep(.2, .36, p.y) * (1. - smoothstep(.5, .7, p.y));
+  float mist = smoothstep(.45, .85, fbm(vec2(p.x * 3.2 - time * .022, p.y * 8. + time * .005) + 7.)) * valley;
+  float edge = smoothstep(.4, 1.05, length((uv - .5) * vec2(1., 1.15)));
   if (uv.y > .87) {
     color = grass(color, uv, 145., .07, 13.);
     color = grass(color, uv, 85., .12, 59.);
   }
-  vec2 fromSun = uv - vec2(-.12, -.18) - lean * 1.4;
-  float angle = atan(fromSun.x, fromSun.y);
-  float opening = max(pow(max(0., sin(time * .22 - .5)), 4.), .5 + stir * .5);
-  float shafts = pow(max(0., sin(angle * 17. + sin(time * .12) * .6 + (pointer.x - .5) * 2.4 + (pointer.y - .5) * 1.2)), 26.);
-  float rays = shafts * opening * smoothstep(.02, .3, uv.y) * exp(-length(fromSun) * .8);
   if (night > .5) {
-    // Day-for-night: the same painting, cooled and dimmed so every ridge, tree and the river still read.
-    float value = clamp(dot(color, vec3(.2126, .7152, .0722)), 0., 1.);
-    vec3 moonlit = pow(mix(vec3(value), color, .3), vec3(1.4));
-    color = vec3(.02, .018, .06) + moonlit * vec3(.52, .54, .92);
-    color += vec3(.62, .62, .95) * rays * .4;
+    // Day-for-night: the same painting crushed to deep blue, then relit by a moon over the far ridge.
+    float value = clamp(dot(color, LUMA), 0., 1.);
+    float bright = dot(original, LUMA);
+    color = vec3(.004, .006, .014) + pow(mix(vec3(value), color, .22), vec3(1.9)) * vec3(.2, .27, .46);
+    vec2 glare = (p - vec2(.06, .1)) * vec2(1.4, 2.);
+    color *= 1. - .65 * exp(-dot(glare, glare) * 30.);
+    vec2 toMoon = (p - vec2(.635, .07) - lean * .03) * vec2(1.777, 1.);
+    float reach = length(toMoon);
+    float ridge = mix(mix(.1, .15, smoothstep(.26, .34, p.x)), mix(.1, 0., smoothstep(.72, .78, p.x)), smoothstep(.56, .64, p.x));
+    float open = (1. - smoothstep(ridge - .05, ridge, p.y)) * smoothstep(.5, .66, bright);
+    vec2 grid = p * vec2(1.777, 1.) * 95.;
+    vec2 cell = floor(grid);
+    float seed = hash(cell);
+    float star = step(.9, seed) * smoothstep(.09, 0., length(fract(grid) - .5 - (vec2(hash(cell + 1.), hash(cell + 2.)) - .5) * .7));
+    color += vec3(.75, .82, 1.) * star * open * (.35 + .65 * pow(.5 + .5 * sin(time * (.7 + seed * 2.) + seed * 40.), 2.)) * smoothstep(.05, .16, reach);
+    color += pow(value, 2.2) * vec3(.07, .09, .15) * (1. - smoothstep(.1, 1.2, reach));
+    color = mix(color, vec3(.07, .095, .17) * (1. + .8 * exp(-reach * 2.5)), mist * .6);
+    color += water * (vec3(.022, .032, .06) + glimmer * (.13 + .08 * wave) * vec3(.7, .8, 1.));
+    float halo = (exp(-reach * 6.) * .3 + exp(-reach * 22.) * .5) * (.9 + .1 * sin(time * .2));
+    color += vec3(.3, .37, .58) * halo * (1. + .6 * open);
+    color += drifters(uv, aspect, vec3(.75, .95, .35), .58, .012) * .55;
+    color *= 1. - .62 * edge;
+    float craters = fbm(toMoon * 55. + 3.);
+    color = mix(color, vec3(1., 1., 1.04) * (.92 + .22 * craters) * (1. - .12 * smoothstep(.012, .03, reach)), 1. - smoothstep(.0285, .0315, reach));
   } else {
-    color += vec3(1., .9, .62) * rays * .62;
+    // Cloud shadows cross the slopes and low mist threads the valley, so the light keeps changing.
+    float cloud = fbm(vec2(p.x * 2.4 + time * .014, p.y * 4.2 - time * .004));
+    color *= 1. - .2 * smoothstep(.5, .78, cloud) * land + .07 * smoothstep(.5, .2, cloud) * land;
+    color = mix(color, vec3(.96, .95, .9), mist * .32);
+    color += water * glimmer * (.026 + .022 * wave) * vec3(1., .94, .72);
+    float sunlight = exp(-length((uv - vec2(.16, .12) - lean) * vec2(1., 1.3)) * 5.) * (1.15 + stir * .6);
+    color += sunlight * vec3(.13, .095, .04) * (.85 + .15 * sin(time * .22));
+    vec2 fromSun = uv - vec2(-.12, -.18) - lean * 1.4;
+    float angle = atan(fromSun.x, fromSun.y);
+    float opening = max(pow(max(0., sin(time * .22 - .5)), 4.), .5 + stir * .5);
+    float shafts = pow(max(0., sin(angle * 17. + sin(time * .12) * .6 + (pointer.x - .5) * 2.4 + (pointer.y - .5) * 1.2)), 26.);
+    color += vec3(1., .9, .62) * shafts * opening * smoothstep(.02, .3, uv.y) * exp(-length(fromSun) * .8) * .62;
+    color += drifters(uv, aspect, vec3(1., .93, .7), .3, .02) * .5;
+    color *= 1. - .26 * edge;
   }
   gl_FragColor = vec4(color, 1.);
 }`
@@ -281,7 +339,7 @@ export default function SplashLandscape({ night = false }: { night?: boolean }) 
       {night && <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute' }}>
         <filter id="twilight-valley-grade" colorInterpolationFilters="sRGB">
           {/* Linear stand-in for the shader's night grade, for the moment before the canvas paints. */}
-          <feColorMatrix type="matrix" values=".233 .260 .026 0 .020  .080 .432 .027 0 .018  .137 .461 .322 0 .060  0 0 0 1 0" />
+          <feColorMatrix type="matrix" values=".042 .061 .006 0 .004  .025 .116 .008 0 .006  .042 .141 .070 0 .014  0 0 0 1 0" />
         </filter>
       </svg>}
       <img src={valley} alt="" fetchPriority="high" draggable={false} />

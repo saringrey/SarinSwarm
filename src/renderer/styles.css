@@ -11364,6 +11364,8 @@ button[aria-haspopup="dialog"]:hover:not(:disabled) {
 
 [data-splash-night-switch] { -webkit-app-region: no-drag; }
 [data-splash-night="true"] [data-splash-night-switch] { color: #e6dfff; }
+/* Moonlit lettering: present, but the valley stays the brightest thing in the dark. */
+[data-splash-night="true"] [data-splash-wordmark] svg { opacity: .5; }
 
 /* The night valley lives in the twilight backdrop behind the launcher, so the launcher's own surface must let it through. */
 [data-launch-screen][data-splash-night="true"] .astryx-layout-content { background: transparent !important; }
