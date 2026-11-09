@@ -1,5 +1,6 @@
 import { Dialog, HStack, VStack, Text } from '@astryxdesign/core'
 import DialogHeader from './ui/dialog-header'
+import { keyLabel } from '../lib/platform'
 
 /**
  * Every shortcut the cockpit answers, in one table. `App` binds these and this
@@ -19,7 +20,7 @@ export const shortcuts: { group: string; items: Shortcut[] }[] = [
       { keys: ['⌘', ','], what: 'Open settings' },
       { keys: ['⌘', '⇧', 'P'], what: 'Search workspace commands' },
       { keys: ['⌘', 'K'], what: 'Focus the global Mission Bar' },
-      { keys: ['⌘', '⇧', 'K'], what: 'Open the macOS app launcher' },
+      { keys: ['⌘', '⇧', 'K'], what: 'Open the app launcher' },
       { keys: ['⌘', 'B'], what: 'Show or hide the agent rail' },
       { keys: ['⌘', '⇧', 'F'], what: 'Enter or leave focus mode' },
       { keys: ['⌘', '/'], what: 'Show these shortcuts' },
@@ -39,7 +40,7 @@ export const shortcuts: { group: string; items: Shortcut[] }[] = [
 /** One cap per key, so `⌘ ↵` reads as two keys and `Esc` never reads as three. */
 function Caps({ keys }: { keys: string[] }) {
   return <HStack gap={1} style={{ flexShrink: 0 }}>{keys.map(key =>
-    <kbd key={key} className="key-cap">{key}</kbd>)}</HStack>
+    <kbd key={key} className="key-cap">{keyLabel(key)}</kbd>)}</HStack>
 }
 
 export default function ShortcutSheet({ onClose }: { onClose: () => void }) {
@@ -53,7 +54,7 @@ export default function ShortcutSheet({ onClose }: { onClose: () => void }) {
           <Caps keys={item.keys} />
         </HStack>)}
       </VStack>)}
-      <Text type="supporting" color="secondary">Windows/Linux: Ctrl replaces ⌘.</Text>
+      {keyLabel('⌘') === '⌘' && <Text type="supporting" color="secondary">Windows/Linux: Ctrl replaces ⌘.</Text>}
     </VStack>
   </Dialog>
 }

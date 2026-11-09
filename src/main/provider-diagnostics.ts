@@ -3,7 +3,7 @@ import { access } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import { promisify } from 'node:util'
 import type { ModelRecord, ProviderScan } from '../shared/bridge'
-import { AGENT_CLIS, LOCAL } from './provider-scan'
+import { AGENT_CLIS, LOCAL, launchCommand } from './provider-scan'
 import {coordinatorChoices,coordinatorModels} from '../shared/orchestrator-options'
 
 const execute = promisify(execFile)
@@ -47,7 +47,8 @@ export async function testProviderConnection(request: ConnectionRequest, scan: P
     if (!cli) return result('failed', 'CLI not found. Install it and relaunch Swarm to refresh PATH.')
     try {
       await access(cli.path, constants.X_OK)
-      await execute(cli.path, ['--version'], { timeout: 8000, maxBuffer: 64 * 1024, env })
+      const launch = launchCommand(cli.path, ['--version'], env)
+      await execute(launch.command, launch.args, { timeout: 8000, maxBuffer: 64 * 1024, env, windowsHide: true })
       return result('unverified', 'CLI responds. Its provider authentication and model access still require a provider connection test or a task in that CLI.')
     } catch { return result('failed', 'The CLI could not run. Check installation permissions and relaunch Swarm after fixing PATH.') }
   }

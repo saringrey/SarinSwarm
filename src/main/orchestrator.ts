@@ -1,9 +1,9 @@
-import { spawn, type ChildProcess } from 'node:child_process'
+import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { mkdir, writeFile, rm, readdir, readFile, rename, stat } from 'node:fs/promises'
 import { join, sep } from 'node:path'
 import type { RunIntent, RunRequest, RunTarget, RunTask, SwarmRun } from '../shared/bridge'
-import { which } from './provider-scan'
+import { launchCommand, which } from './provider-scan'
 import { AUTOMATED_HARNESSES, WORKER_ROLES, ROLE_GUIDANCE, isReadOnlyRole, parsePlan, taskResult, resourcePath, conflicts } from './orchestrator/task-graph'
 import { RunRecoveryStore, type RunRecovery } from './run-recovery'
 import { RuntimeControls, validateRuntimeLimits, type RuntimeLimits, type RuntimeResourceSample, type RuntimeSnapshot, type RuntimeUsageReport } from './runtime-controls'
@@ -11,6 +11,9 @@ import { COORDINATORS } from '../shared/orchestrator-options'
 import { claudeMessage } from './orchestrator/claude-output'
 
 export { AUTOMATED_HARNESSES, RUN_ROLES, WORKER_ROLES, ROLE_GUIDANCE, parsePlan, taskResult, resourcePath, conflicts, isWorkerRole, isReadOnlyRole } from './orchestrator/task-graph'
+
+/** taskkill arguments that end a Windows agent and every process it started. */
+export function treeKillArgs(pid: number): string[] { return ['/PID', String(pid), '/T', '/F'] }
 
 export function runnerArguments(harness: string, prompt: string, readOnly = false, model = '', image = '', custom?: string[]): { command: string; args: string[] } {
   if (readOnly && !COORDINATORS.some(command => command === harness)) throw Object.assign(new Error(`${harness} does not support read-only assignments.`),{retryable:false})
@@ -362,6 +365,8 @@ export class Orchestrator {
     if (errors.length) throw new Error(errors.join('; '))
   }
   private kill(child: ChildProcess): void {
+    // Windows has no process groups: taskkill /T walks the tree instead.
+    if (process.platform === 'win32' && child.pid) { execFile('taskkill', treeKillArgs(child.pid), { windowsHide: true }, error => { if (error) try { child.kill() } catch { } }); return }
     const escalation = setTimeout(() => { try { if (process.platform !== 'win32' && child.pid) process.kill(-child.pid,'SIGKILL'); else child.kill('SIGKILL') } catch { } },1500)
     escalation.unref(); child.once('close',() => clearTimeout(escalation))
     try { if (process.platform !== 'win32' && child.pid) { process.kill(-child.pid,'SIGCONT'); process.kill(-child.pid,'SIGTERM') } else child.kill() } catch { }
@@ -385,7 +390,8 @@ export class Orchestrator {
     try { await this.persist(this.run!); if (this.run?.persistenceError) throw new Error('Cannot launch an agent without a durable process record. '+this.run.persistenceError); signal.throwIfAborted() }
     finally { this.launchingProcesses-- }
     return new Promise((resolve,reject) => {
-      const child = spawn(binary,invocation.args,{ cwd:request.cwd, env, detached:process.platform !== 'win32', stdio:['ignore','pipe','pipe'] })
+      const launch = launchCommand(binary,invocation.args,env)
+      const child = spawn(launch.command,launch.args,{ cwd:request.cwd, env, detached:process.platform !== 'win32', stdio:['ignore','pipe','pipe'], windowsHide:true })
       this.children.set(child,taskId)
       void this.persist(this.run!)
       output(`Starting ${target.harness} ${readOnly ? 'inspection' : 'assignment'}…\n`)

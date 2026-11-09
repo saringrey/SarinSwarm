@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { delimiter, join } from 'node:path'
+import { basename, delimiter, dirname, join } from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import type { AgentCli, ProviderKind, ProviderRecord } from '../shared/bridge'
@@ -197,7 +197,8 @@ export async function scanProviders(): Promise<ProviderRecord[]> {
       if (binary) {
         try {
           const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE
-          const { stdout } = await execute(binary, ['auth', 'status'], { env, timeout: 5000, maxBuffer: 64 * 1024, windowsHide: true })
+          const launch = launchCommand(binary, ['auth', 'status'])
+          const { stdout } = await execute(launch.command, launch.args, { env, timeout: 5000, maxBuffer: 64 * 1024, windowsHide: true })
           if (JSON.parse(stdout).loggedIn === true) detail = 'Claude Code CLI sign-in (verified locally)'
         } catch { /* Signed out, unsupported CLI, or unavailable keychain; keep other providers discoverable. */ }
       }
@@ -225,6 +226,27 @@ export async function scanProviders(): Promise<ProviderRecord[]> {
 function envValue(name: string): string | undefined {
   const value = process.env[name]
   return value && value.trim() ? value : undefined
+}
+
+/**
+ * Windows cannot execFile a .cmd or .bat without cmd.exe, and cmd.exe re-parses
+ * every argument, so an agent prompt could turn into a command. npm, pnpm and
+ * yarn shims only run `node <script> %*`, so run that script with node directly
+ * and keep each argument separate. Anything else is refused.
+ */
+export function cmdShimScript(shim: string, content: string): string | undefined {
+  const match = /"%~?dp0%?\\([^"%]+?\.[cm]?js)"\s+%\*/i.exec(content)
+  return match ? join(dirname(shim), ...match[1].split('\\')) : undefined
+}
+
+export function launchCommand(binary: string, args: string[], env: NodeJS.ProcessEnv = process.env, platform: string = process.platform): { command: string; args: string[] } {
+  if (platform !== 'win32' || !/\.(cmd|bat)$/i.test(binary)) return { command: binary, args }
+  const script = cmdShimScript(binary, readFileSync(binary, 'utf8'))
+  if (!script) throw new Error(`${basename(binary)} is a batch script, not an npm shim. Windows cannot pass prompts to it safely; install the CLI as an .exe or an npm package.`)
+  const local = join(dirname(binary), 'node.exe')
+  const node = existsSync(local) ? local : which('node', env, platform)
+  if (!node) throw new Error(`${basename(binary)} needs Node.js, and node is not on PATH.`)
+  return { command: node, args: [script, ...args] }
 }
 
 export { CATALOG, LOCAL, fingerprint, holdsAccess, readCredential, which }

@@ -1,4 +1,4 @@
-import { app, Menu, nativeImage, Notification, Tray, type BrowserWindow, type MenuItemConstructorOptions } from 'electron'
+import { app, Menu, nativeImage, Notification, Tray, type BrowserWindow, type MenuItemConstructorOptions, type NativeImage } from 'electron'
 import { ATTENTION, NOTIFY_ON, WORKING, type StatusReport, type TrayCommand } from '../shared/status'
 import { TRAY_ICON_1X, TRAY_ICON_2X } from './tray-icon'
 
@@ -46,7 +46,7 @@ export class StatusSurface {
       const icon = nativeImage.createFromDataURL(TRAY_ICON_1X)
       icon.addRepresentation({ scaleFactor: 2, dataURL: TRAY_ICON_2X })
       icon.setTemplateImage(true)
-      this.tray = new Tray(icon)
+      this.tray = new Tray(process.platform === 'win32' ? lightGlyph(icon) : icon)
       this.tray.setToolTip("SarinSwarm")
     }
     const working = report.agents.filter(agent => (WORKING as readonly string[]).includes(agent.status)).length
@@ -73,4 +73,21 @@ export class StatusSurface {
   private destroyTray(): void { this.tray?.destroy(); this.tray = null }
 
   dispose(): void { this.destroyTray(); if (process.platform === 'darwin') app.dock?.setBadge('') }
+}
+
+/** Paint every pixel white and keep its alpha (BGRA). Template tinting is macOS-only. */
+export function whitenBgra(pixels: Buffer): Buffer {
+  const out = Buffer.from(pixels)
+  for (let i = 0; i + 3 < out.length; i += 4) out[i] = out[i + 1] = out[i + 2] = 255
+  return out
+}
+
+/** Windows draws a tray glyph as-is, and the black template mark vanishes on the dark taskbar. */
+function lightGlyph(icon: NativeImage): NativeImage {
+  const light = nativeImage.createEmpty()
+  for (const scaleFactor of [1, 2]) {
+    const { width, height } = icon.getSize(scaleFactor)
+    light.addRepresentation({ scaleFactor, width: width * scaleFactor, height: height * scaleFactor, buffer: whitenBgra(icon.toBitmap({ scaleFactor })) })
+  }
+  return light
 }
