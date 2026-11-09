@@ -11,18 +11,16 @@ import { SlashSkills, skillSlug, slashMatches, toggleSkill, useSkills } from './
 import OrchestratorSetup,{OrchestratorPicker} from './OrchestratorSetup'
 import {useOrchestrator} from '../lib/orchestrator'
 import { selectRunTask, setAutomation, useAutomation, useRun } from '../lib/automation'
-import { useSessions, runtimeLabel } from '../lib/sessions'
+import { useSessions, runtimeLabel, type AgentPreset } from '../lib/sessions'
 import { useWorkspace } from '../lib/workspace'
 import { connectedProviders } from '../lib/providers'
 import { missionMention, parseMissionCommand, selectMissionTargets } from '../lib/mission-command'
 import { readSetting, saveSetting } from '../lib/storage'
-import type { RunIntent, RunTarget, SwarmRun } from '../../shared/bridge'
+import type { RunTarget, SwarmRun } from '../../shared/bridge'
 import { AUTOMATED_HARNESSES } from '../../shared/orchestrator-options'
 
 const activeRun = (run: SwarmRun | null) =>
   Boolean(run && ['planning', 'running', 'reviewing', 'paused', 'awaiting_approval'].includes(run.status))
-
-const INTENTS = ['plan', 'build', 'fix', 'review', 'ship'] as const
 
 export default function CommandDeck({
   onAssignments,onOpenHarness
@@ -32,7 +30,6 @@ export default function CommandDeck({
 }) {
   const [mode, setMode] = useState<'Task' | 'Broadcast'>('Task')
   const [prompt, setPrompt] = useState(() => readSetting<string>('masterPrompt', ''))
-  const [intent, setIntent] = useState<RunIntent>('build')
   const [busy, setBusy] = useState(false)
   const [expandedRun, setExpandedRun] = useState<string | null>(null)
   const [minimized, setMinimized] = useState(false)
@@ -49,26 +46,32 @@ export default function CommandDeck({
   const [slashIndex, setSlashIndex] = useState(0)
   const [slashClosed, setSlashClosed] = useState(false)
 
-  const targets: RunTarget[] = [
-    ...sessions
-      .filter(item => item.preset !== 'custom' && AUTOMATED_HARNESSES.some(harness => harness === item.preset) && orchestrator.scan.scan?.agents.some(agent => agent.command === item.preset))
-      .map(item => ({
-        id: item.id,
-        name: `${item.name} · ${runtimeLabel(item.preset)}`,
-        mention: missionMention(item.name),
-        harness: item.preset,
-        model: item.model,
-        panelId: item.panel
-      }))
-  ]
+  const agentTargets: RunTarget[] = sessions
+    .filter(item => item.preset !== 'custom' && AUTOMATED_HARNESSES.some(harness => harness === item.preset) && orchestrator.scan.scan?.agents.some(agent => agent.command === item.preset))
+    .map(item => ({
+      id: item.id,
+      name: `${item.name} · ${runtimeLabel(item.preset)}`,
+      mention: missionMention(item.name),
+      harness: item.preset,
+      model: item.model,
+      panelId: item.panel
+    }))
+  // With no agent panes to delegate to, the orchestrator still gets a small crew on its own CLI.
+  const targets: RunTarget[] = agentTargets.length || !orchestrator.ready ? agentTargets : [1, 2, 3].map(number => ({
+    id: `worker-${number}`,
+    name: `Worker ${number} · ${runtimeLabel(prefs.coordinator as AgentPreset)}`,
+    mention: `worker-${number}`,
+    harness: prefs.coordinator,
+    model: prefs.model || undefined
+  }))
 
   const parsed = useMemo(() => {
     try {
-      return { value: parseMissionCommand(prompt, targets, intent), error: '' }
+      return { value: parseMissionCommand(prompt, targets), error: '' }
     } catch (error) {
       return { value: { prompt: '', targetIds: [] }, error: String(error) }
     }
-  }, [prompt, targets, intent])
+  }, [prompt, targets])
 
   const running = activeRun(run)
   const slashMatch = mode === 'Task' && !running && !slashClosed ? /(^|\s)\/([\w-]*)$/.exec(prompt.slice(0, caret)) : null
@@ -192,13 +195,7 @@ export default function CommandDeck({
       }
       if (event.key === 'Escape') { event.preventDefault(); setSlashClosed(true); return }
     }
-    if (event.key === 'Tab' && event.ctrlKey && !event.metaKey && !event.altKey) {
-      event.preventDefault()
-      event.stopPropagation()
-      if (!running && !busy) setIntent(current => INTENTS[(INTENTS.indexOf(current) + (event.shiftKey ? INTENTS.length - 1 : 1)) % INTENTS.length])
-      return
-    }
-    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+    if (event.key === 'Enter' && !event.shiftKey && !event.altKey) {
       event.preventDefault()
       submit()
     }
@@ -235,14 +232,8 @@ export default function CommandDeck({
   const emptyHint = !window.swarm
     ? 'Tasks run in the desktop app.'
     : !orchestrator.ready
-      ? orchestrator.loading ? 'Checking your orchestrator connections…' : 'Set up an orchestrator to plan and delegate your tasks.'
-    : !directory
-      ? 'Choose a project in the header to start a task.'
-      : !targets.length
-        ? 'Add an agent with an installed headless CLI to delegate this task.'
-        : !parsed.value.prompt.trim()
-          ? 'Add a brief, then launch. Use @agent-name to route directly.'
-          : 'Use @agent-name to choose specific agents.'
+      ? orchestrator.loading ? 'Checking your orchestrator connections…' : 'Sign in to Claude Code or Codex so the swarm has an orchestrator.'
+    : 'Choose a project in the header to start a task.'
   const taskError = parsed.error || (run?.status === 'failed' ? run.error : '')
 
   return (
@@ -293,22 +284,22 @@ export default function CommandDeck({
             aria-autocomplete="list"
             aria-expanded={Boolean(slashMatch)}
             onKeyDown={onKeyDown}
-            placeholder={running ? 'Describe the next direction for this run…' : 'What should the swarm do? Type / for skills, @ to route to an agent.'}
+            placeholder={running ? 'Describe the next direction for this run…' : 'Tell the swarm what you want. It plans, delegates to your agents and checks the work.'}
           />
           {slashMatch && <SlashSkills skills={skills} query={slashQuery} active={slashIndex} onActive={setSlashIndex} onPick={pickSkill} />}
-          <Text id="mission-instructions-hint" className="sr-only">{running ? '⌘ / Ctrl + Enter to steer' : '⌘ / Ctrl + Enter to launch'}</Text>
+          <Text id="mission-instructions-hint" className="sr-only">{running ? 'Enter to steer, Shift + Enter for a new line' : 'Enter to send, Shift + Enter for a new line'}</Text>
         </VStack>
       )}
       <HStack data-task-foot gap={2} vAlign="center">
         <IconButton data-task-mode label={mode === 'Task' ? 'Message agents directly' : 'Back to tasking'} tooltip={mode === 'Task' ? 'Message agents directly' : 'Back to tasking'} icon={mode === 'Task' ? <MessageSquare /> : <ArrowUpRight />} size="sm" variant="ghost" aria-pressed={mode === 'Broadcast'} onClick={() => setMode(mode === 'Task' ? 'Broadcast' : 'Task')} />
         {mode === 'Task' && chosenSkills.map(item => <button key={item.id} type="button" data-skill-chip aria-label={`Remove skill ${item.name}`} onClick={() => setAutomation({ skillIds: prefs.skillIds.filter(id => id !== item.id) })}>/{skillSlug(item.name)} <span aria-hidden="true">×</span></button>)}
-        {(taskError || (mode === 'Task' && (!orchestrator.ready || !directory || !targets.length))) && <Text data-task-note type="supporting" color="secondary" role={taskError ? 'alert' : undefined} maxLines={1}>{taskError || emptyHint}</Text>}
+        {(taskError || (mode === 'Task' && (!orchestrator.ready || !directory))) && <Text data-task-note type="supporting" color="secondary" role={taskError ? 'alert' : undefined} maxLines={1}>{taskError || emptyHint}</Text>}
         <StackItem size="fill" />
         <OrchestratorPicker catalog={orchestrator} onSetup={() => setSetupOrchestrator(true)} />
         {mode === 'Task' && <IconButton
           data-mission-submit
-          label={running ? 'Queue update · ⌘↵' : 'Run task · ⌘↵'}
-          tooltip={running ? 'Queue update · ⌘↵' : 'Run task · ⌘↵'}
+          label={running ? 'Queue update · ↵' : 'Run task · ↵'}
+          tooltip={running ? 'Queue update · ↵' : 'Run task · ↵'}
           icon={running ? <Send /> : <ArrowUp />}
           variant="primary"
           size="sm"

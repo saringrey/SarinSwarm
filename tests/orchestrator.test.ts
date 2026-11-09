@@ -36,6 +36,22 @@ describe('orchestration plans',() => {
       expect(seen.find(item => item.target === 'coordinator' && !item.readOnly)?.prompt).toContain('reviewer')
     } finally { await f.cleanup() }
   })
+  it('lets the coordinator choose the kind of work when no intent is given',async () => {
+    for (const [intent,expected] of [[undefined,'YOU DECIDE'],['build','MISSION INTENT: BUILD']] as const) {
+      const prompts: string[] = []
+      const f = await fixture(async (target,prompt,readOnly) => {
+        if (target.id === 'coordinator') prompts.push(prompt)
+        if (target.id === 'coordinator' && readOnly) return JSON.stringify({tasks:[task('scout','a',[],'scout')]})
+        return target.id === 'coordinator' ? verified('Answered from the scout report.') : 'Repository map.'
+      })
+      try {
+        await f.orchestrator.start({...request,intent})
+        expect((await f.finished).status).toBe('completed')
+        expect(prompts[0]).toContain(expected)
+        expect(prompts.at(-1)!.includes('only asked for information')).toBe(intent === undefined)
+      } finally { await f.cleanup() }
+    }
+  })
   it('blocks controller integration until reviewer explicitly passes',async () => {
     let integrated = false
     const f = await fixture(async (target,_prompt,readOnly) => {
