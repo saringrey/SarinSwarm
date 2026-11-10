@@ -198,7 +198,7 @@ export default function AgentTerminal({ api, params }: IDockviewPanelProps<Termi
     const start=()=>{if(!running.current && !starting.current) launch()}
     window.addEventListener('swarm:start',start)
     return()=>window.removeEventListener('swarm:start',start)
-  },[preset,custom,task,model,directory])
+  },[preset,custom,task,model,directory,params.isolated,params.worktree,params.branch])
   useEffect(()=>{
     if(!params.autostart) return
     api.updateParameters({...params,autostart:false})
@@ -228,8 +228,13 @@ export default function AgentTerminal({ api, params }: IDockviewPanelProps<Termi
       let cwd = directory || undefined
       if (params.isolated && directory) {
         const tree = await window.swarm!.git.worktree({ cwd: directory, name: `agent-${number}`, existing: params.worktree })
-        if (tree.path !== params.worktree) api.updateParameters({ ...params, worktree: tree.path, branch: tree.branch })
-        cwd = tree.path
+        if (tree) {
+          if (tree.path !== params.worktree) api.updateParameters({ ...params, worktree: tree.path, branch: tree.branch })
+          cwd = tree.path
+        } else {
+          if (params.worktree || params.branch) api.updateParameters({ ...params, worktree: undefined, branch: undefined })
+          term.writeln('Git isolation is unavailable. This agent will use the shared project folder.')
+        }
       }
       if (!alive.current) return
       const processInfo = await window.swarm!.pty.spawn({ id, cwd, enabledProviderIds: connectedProviders(), ...viewport() })
