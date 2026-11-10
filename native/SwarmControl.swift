@@ -206,7 +206,6 @@ func handle(_ request: [String: Any]) throws -> Any {
     let command = request["kind"] as? String == "key" && (request["modifiers"] as? [String] ?? []).contains("meta")
     let kindStr = request["kind"] as? String ?? ""
     let phaseStr = request["phase"] as? String ?? ""
-    let buttonInt = request["button"] as? Int ?? -1
     let click = kindStr == "pointer" && phaseStr == "down"
     // Hover and drag moves need no AX focus: the windowId fields scope them, and a drag's
     // window was focused by its mouse-down. Scrolls, keys and menus focus the selected
