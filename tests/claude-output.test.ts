@@ -9,7 +9,7 @@ describe('Claude unattended execution', () => {
       expect(args).toContain('stream-json')
       expect(args).toContain('--verbose')
       expect(args[args.indexOf('--permission-prompts') + 1]).toBe('none')
-      expect(args[args.indexOf('--permission-mode') + 1]).toBe(readOnly ? 'plan' : 'acceptEdits')
+      expect(args[args.indexOf('--permission-mode') + 1]).toBe(readOnly ? 'plan' : 'auto')
       expect(args.at(-1)).toBe('the brief')
       expect(args).not.toContain('--dangerously-skip-permissions')
     }

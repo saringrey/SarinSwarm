@@ -19,7 +19,9 @@ export function runnerArguments(harness: string, prompt: string, readOnly = fals
   if (readOnly && !COORDINATORS.some(command => command === harness)) throw Object.assign(new Error(`${harness} does not support read-only assignments.`),{retryable:false})
   const modelArgs = model ? ['--model',model] : []
   if (harness === 'codex') return { command: 'codex', args: ['exec','--skip-git-repo-check','--color','never','--sandbox',readOnly ? 'read-only' : 'workspace-write',...modelArgs,...(image ? ['--image',image] : []),prompt] }
-  if (harness === 'claude') return { command:'claude', args:['--print','--output-format','stream-json','--verbose','--permission-prompts','none','--permission-mode',readOnly ? 'plan' : 'acceptEdits',...modelArgs,prompt] }
+  // Writers run in auto mode: acceptEdits denies every unattended shell command, so a builder could never
+  // run a build or a test. Auto lets Claude Code's own safety check decide instead of a prompt nobody answers.
+  if (harness === 'claude') return { command:'claude', args:['--print','--output-format','stream-json','--verbose','--permission-prompts','none','--permission-mode',readOnly ? 'plan' : 'auto',...modelArgs,prompt] }
   if (harness === 'gemini' || harness === 'qwen') return { command:harness, args:['--prompt',prompt,'--approval-mode',readOnly ? 'plan' : harness === 'gemini' ? 'auto_edit' : 'auto-edit',...modelArgs] }
   if (harness === 'opencode') return { command:harness, args:['run',...(readOnly ? ['--agent','plan'] : []),...modelArgs,...(image ? ['--file',image] : []),prompt] }
   if (harness === 'crush') return { command:harness, args:['run','--quiet',...modelArgs,prompt] }
