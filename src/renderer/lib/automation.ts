@@ -63,11 +63,16 @@ function fitWithin(width: number, height: number, maxWidth: number, maxHeight: n
   return { width: Math.max(2,Math.round(width * scale)), height: Math.max(2,Math.round(height * scale)) }
 }
 export interface CaptureOptions { width?: number; height?: number; frameRate?: number }
-export function captureWindow(id: string, options: CaptureOptions = {}): Promise<MediaStream> {
-  const width = Math.round(options.width ?? 0), height = Math.round(options.height ?? 0)
+/** Capture size and rate for a pane of this many device pixels, inside the capture budget. */
+export function captureConstraints(paneWidth = 0, paneHeight = 0, fps?: number): MediaTrackConstraints {
+  const width = Math.round(paneWidth), height = Math.round(paneHeight)
   const size = width >= 128 && height >= 128 ? fitWithin(width,height,captureCaps.width,captureCaps.height) : undefined
-  const frameRate = options.frameRate === captureCaps.interactingFps ? captureCaps.interactingFps : captureCaps.watchingFps
-  const result = captureQueue.catch(() => undefined).then(async () => { await window.swarm!.native.prepare(id); return navigator.mediaDevices.getDisplayMedia({ video:{ ...(size ? { width:{ideal:size.width},height:{ideal:size.height} } : {}),frameRate:{ideal:frameRate,max:frameRate},cursor:false } as MediaTrackConstraints,audio:false }) })
+  const frameRate = fps === captureCaps.interactingFps ? captureCaps.interactingFps : captureCaps.watchingFps
+  return { ...(size ? { width:{ideal:size.width},height:{ideal:size.height} } : {}),frameRate:{ideal:frameRate,max:frameRate} }
+}
+export function captureWindow(id: string, options: CaptureOptions = {}): Promise<MediaStream> {
+  const constraints = captureConstraints(options.width,options.height,options.frameRate)
+  const result = captureQueue.catch(() => undefined).then(async () => { await window.swarm!.native.prepare(id); return navigator.mediaDevices.getDisplayMedia({ video:{ ...constraints,cursor:false } as MediaTrackConstraints,audio:false }) })
   captureQueue = result
   return result
 }

@@ -9,7 +9,7 @@ import { Icons } from '../lib/icons'
 const {AppWindow, RefreshCw, X, ChevronDown, ChevronUp, Scaling, Menu, PanelsTopLeft, Ellipsis, SlidersHorizontal} = Icons
 import type { NativeInput, NativeWindow, NativeMenuItem } from '../../shared/bridge'
 import type { AppProgram } from '../lib/projects'
-import { appWindows, captureWindow, mirroredWindows, useRun } from '../lib/automation'
+import { appWindows, captureConstraints, captureWindow, mirroredWindows, useRun } from '../lib/automation'
 import { workspaceChord } from '../lib/shortcuts'
 import { contentInsets, darkInsets, mapPointer, noInsets, transparentInsets, type FrameInsets } from '../../shared/pointer-mapping'
 import { InlineMessage } from './ui/feedback'
@@ -113,12 +113,10 @@ function NativeWindowPane({ api,containerApi,params }: IDockviewPanelProps<Nativ
   const [windowChoices,setWindowChoices] = useState<NativeWindow[] | null>(null)
   const [selected,setSelected]=useState(containerApi.activePanel?.id===api.id)
   const [keyboardFocused,setKeyboardFocused]=useState(false)
-  const [cursorPos,setCursorPos]=useState<{x:number;y:number;visible:boolean}>({x:0,y:0,visible:false})
   const surface = useRef<HTMLDivElement>(null)
   const {appearance,patch,customizing,setCustomizing}=usePaneAppearance(api,params.appearance)
   const controlsCollapsed=appearance.collapsed
   useEffect(()=>{api.setTitle(appearance.title || params.window.appName)},[api,appearance.title,params.window.appName])
-  const lastMove = useRef(0)
   const debugInput = useRef(globalThis.localStorage.getItem('swarm.native.debug') === '1')
   const lastTrace = useRef(0)
   const traceCount = useRef(0)
@@ -204,14 +202,34 @@ function NativeWindowPane({ api,containerApi,params }: IDockviewPanelProps<Nativ
     handle = media.requestVideoFrameCallback(frame)
     const timer = setInterval(() => {
       if (!api.isVisible || document.hidden) { lastFrame = performance.now(); setCaptureState('Paused while hidden'); return }
-      if (media.paused || performance.now() - lastFrame > 5000) setCaptureState('Stalled')
+      // macOS sends no frames while a window's pixels are unchanged, so silence alone is not a
+      // stall: an idle editor would be covered by a reconnect prompt. A stall is a paused player,
+      // or a track the capturer itself has muted or ended.
+      const track = stream.current?.getVideoTracks()[0]
+      const silent = performance.now() - lastFrame > 5000 && (!track || track.muted || track.readyState === 'ended')
+      if (media.paused || silent) setCaptureState('Stalled')
     }, 1000)
     return () => { stopped = true; clearInterval(timer); media.cancelVideoFrameCallback?.(handle) }
   }, [connected, api, window.windowId])
   useEffect(() => {
     // Watching traffic stays at 30 fps; enabling input raises the live mirror to 60.
+    // The capture also follows the pane's size, so a pane made larger stays sharp instead of
+    // upscaling the size it had when the mirror started.
+    const element = surface.current
+    if (!connected || !element) return
     const frameRate = inputEnabled && selected ? 60:30
-    stream.current?.getVideoTracks().forEach(track => { void track.applyConstraints({frameRate:{ideal:frameRate,max:frameRate}}).catch(error => console.warn('native: could not adjust mirror frame rate', error)) })
+    let timer: ReturnType<typeof setTimeout> | undefined, previous = ''
+    const apply = () => {
+      const constraints = captureConstraints(element.clientWidth * devicePixelRatio,element.clientHeight * devicePixelRatio,frameRate)
+      const key = JSON.stringify(constraints)
+      if (key === previous) return
+      previous = key
+      stream.current?.getVideoTracks().forEach(track => { void track.applyConstraints(constraints).catch(error => console.warn('native: could not adjust mirror capture', error)) })
+    }
+    apply()
+    const observer = new ResizeObserver(() => { clearTimeout(timer); timer = setTimeout(apply,200) })
+    observer.observe(element)
+    return () => { clearTimeout(timer); observer.disconnect() }
   },[connected,inputEnabled,selected])
   useEffect(() => {
     const element = surface.current
@@ -294,11 +312,9 @@ function NativeWindowPane({ api,containerApi,params }: IDockviewPanelProps<Nativ
     release()
   }
   function pointer(event: React.PointerEvent,phase: 'down'|'up'|'move'): void {
-    if (surface.current) {
-      const rect = surface.current.getBoundingClientRect()
-      setCursorPos({x:event.clientX-rect.left,y:event.clientY-rect.top,visible:true})
-    }
-    if (!connected || !inputEnabled || owned.current || (phase === 'move' && Date.now()-lastMove.current < 16)) return
+    // Every move is sent: the main process keeps only the newest waiting move per window, so the
+    // app tracks the pointer without a renderer-side throttle adding up to a frame of lag.
+    if (!connected || !inputEnabled || owned.current) return
     if (phase === 'down') api.setActive()
     if (containerApi.activePanel?.id !== api.id && !pressed.current) return
     const point = position(event)
@@ -312,10 +328,9 @@ function NativeWindowPane({ api,containerApi,params }: IDockviewPanelProps<Nativ
     }
     const button = phase === 'move' && !pressed.current ? -1:pressedButton.current
     const modifiers = [event.metaKey ? 'meta':'',event.ctrlKey ? 'ctrl':'',event.altKey ? 'alt':'',event.shiftKey ? 'shift':''].filter(Boolean)
-    // A throttled final move still belongs to the drag, before its release.
+    // A drag's final position is sent as a move before its release, as a real mouse does.
     if (phase === 'up' && pressed.current && (x !== lastPointer.current.x || y !== lastPointer.current.y)) send({kind:'pointer',phase:'move',x,y,button,modifiers})
     if (phase === 'up') pressed.current = false
-    if (phase === 'move') lastMove.current = Date.now()
     lastPointer.current = {x,y,button,modifiers}
     send({kind:'pointer',phase,...lastPointer.current})
   }
@@ -324,7 +339,7 @@ function NativeWindowPane({ api,containerApi,params }: IDockviewPanelProps<Nativ
       <AppWindow /><Text weight="medium">{appearance.title || window.appName}</Text><Text type="supporting" color="secondary" style={{minWidth:0,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{window.title}</Text><StackItem size="fill" /><StatusDot variant={captureState === 'Live' ? 'success':captureState === 'Stalled' ? 'warning':'neutral'} label={captureState} /><Text type="supporting" color="secondary" aria-live="polite">{captureState}</Text><IconButton label={`Close ${window.appName} mirror`} icon={<X />} variant="ghost" onClick={() => void api.close()} />
     </HStack>
     <StackItem size="fill" style={{ minHeight:0,position:'relative',overflow:'hidden' }}>
-      <VStack ref={surface} height="100%" tabIndex={0} aria-label={`Interact with ${window.appName}`} style={{cursor:connected && inputEnabled && selected && !owner ? 'none':'default'}} onFocus={()=>setKeyboardFocused(true)} onPointerDown={e => pointer(e,'down')} onPointerUp={e => pointer(e,'up')} onPointerMove={e => pointer(e,'move')} onPointerCancel={release} onPointerLeave={() => setCursorPos(pos => ({...pos,visible:false}))} onLostPointerCapture={lostCapture} onBlur={()=>{release();setKeyboardFocused(false);setCursorPos(pos => ({...pos,visible:false}))}} onContextMenu={e => e.preventDefault()} onWheel={e => {
+      <VStack ref={surface} height="100%" tabIndex={0} aria-label={`Interact with ${window.appName}`} style={{cursor:'default'}} onFocus={()=>setKeyboardFocused(true)} onPointerDown={e => pointer(e,'down')} onPointerUp={e => pointer(e,'up')} onPointerMove={e => pointer(e,'move')} onPointerCancel={release} onLostPointerCapture={lostCapture} onBlur={()=>{release();setKeyboardFocused(false)}} onContextMenu={e => e.preventDefault()} onWheel={e => {
         const point = position(e)
         if (!point || point.x < 0 || point.x > 1 || point.y < 0 || point.y > 1) return
         send({kind:'scroll',...point,deltaX:Math.max(-2000,Math.min(2000,e.deltaX)),deltaY:Math.max(-2000,Math.min(2000,e.deltaY))})
@@ -340,12 +355,7 @@ function NativeWindowPane({ api,containerApi,params }: IDockviewPanelProps<Nativ
         if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) send({kind:'text',text:e.key})
         else send({kind:'key',key:e.key,modifiers})
       }}>
-        <video ref={video} autoPlay muted playsInline onResize={() => { const media=video.current;if(media) setResolution(`${media.videoWidth} × ${media.videoHeight}`);scheduleCalibration() }} style={{ width:'100%',height:'100%',objectFit:'contain',visibility:connected || busy ? 'visible':'hidden',cursor:'none' }} />
-        {cursorPos.visible && connected && inputEnabled && selected && !owner && (
-          <div aria-hidden style={{position:'absolute',left:cursorPos.x,top:cursorPos.y,pointerEvents:'none',transform:'translate(-2px,-2px)',zIndex:5}}>
-            <svg width="18" height="18" viewBox="0 0 18 18"><path d="M4 2 L4 13 L7.5 10.2 L9.2 14 L11.2 13.1 L9.5 9.1 L13 9.1 Z" fill="white" stroke="black" strokeWidth="1.2" /></svg>
-          </div>
-        )}
+        <video ref={video} autoPlay muted playsInline onResize={() => { const media=video.current;if(media) setResolution(`${media.videoWidth} × ${media.videoHeight}`);scheduleCalibration() }} style={{ width:'100%',height:'100%',objectFit:'contain',visibility:connected || busy ? 'visible':'hidden' }} />
       </VStack>
       {(!connected || captureState === 'Stalled') && <VStack gap={3} padding={5} hAlign="center" vAlign="center" style={{position:'absolute',inset:0}}><AppWindow /><Text weight="medium">{captureState === 'Stalled' ? 'Capture stopped delivering frames' : `Bring ${window.appName} into your workspace`}</Text><Button label={busy ? 'Connecting…':captureState === 'Stalled' ? 'Reconnect mirror':'Start live mirror'} isDisabled={busy} onClick={() => void connect()} /><Button label="Screen Recording settings" variant="ghost" onClick={() => void globalThis.window.swarm?.native.settings('screen')} /></VStack>}
     </StackItem>
