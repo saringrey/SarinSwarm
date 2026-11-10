@@ -1,6 +1,7 @@
 import {test,expect,_electron as electron} from '@playwright/test'
-import {mkdtemp,rm} from 'node:fs/promises'
+import {mkdir,mkdtemp,realpath,rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
+import {join} from 'node:path'
 
 test('Start agents launches composed panes once; customization and sidebar tools persist',async()=>{
   const home=await mkdtemp(tmpdir()+'/swarm-start-')
@@ -84,4 +85,39 @@ test('Start agents launches composed panes once; customization and sidebar tools
     await expect(custom.getByRole('spinbutton',{name:'Pane text size',exact:true})).toHaveValue('17')
     expect(errors).toEqual([])
   } finally {await app.close();await rm(home,{recursive:true,force:true})}
+})
+
+
+test('saved isolated agents launch in a plain project folder',async()=>{
+  const home=await mkdtemp(join(tmpdir(),'swarm-plain-launch-'))
+  const project=join(await realpath(home),'project')
+  await mkdir(project)
+  const env:Record<string,string>={...Object.fromEntries(Object.entries(process.env).filter((entry):entry is [string,string]=>entry[1]!==undefined)),SWARM_TEST_USER_DATA:home}
+  // Personal zsh startup can launch another CLI before the fixture command runs.
+  env.ZDOTDIR=home
+  delete env.ELECTRON_RUN_AS_NODE
+  const executablePath=process.env.SWARM_PACKAGED_EXECUTABLE
+  const app=await electron.launch(executablePath?{executablePath,args:[],env}:{args:['out/main/index.js'],env})
+  try {
+    const page=await app.firstWindow()
+    await page.evaluate(path=>{
+      const agents=[1,2].map(number=>({preset:'custom',task:'',isolated:true,custom:`printf 'PLAIN-%s:%s\\n' ${number} "$PWD"`}))
+      const current={name:'Plain launch fixture',path,agents,updatedAt:1}
+      localStorage.setItem('swarm.v1.projects',JSON.stringify({completed:true,current,recent:[current]}))
+    },project)
+    await page.reload()
+    await page.evaluate(()=>{
+      const state=window as typeof window & {launchOutput:string}
+      state.launchOutput=''
+      window.swarm!.pty.onData(event=>{state.launchOutput+=event.data})
+    })
+    await page.getByRole('dialog',{name:'Launch Workspace',exact:true}).getByRole('button',{name:'Start',exact:true}).click()
+    await expect(page.getByRole('button',{name:/^Agent [12] restart$/})).toHaveCount(2)
+    for(const number of [1,2]){
+      await expect.poll(()=>page.evaluate(()=>(window as typeof window & {launchOutput:string}).launchOutput)).toContain(`PLAIN-${number}:${project}`)
+    }
+  } finally {
+    await app.close()
+    await rm(home,{recursive:true,force:true})
+  }
 })

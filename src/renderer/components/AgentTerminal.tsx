@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
+import PaneWallpaper from './PaneWallpaper'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { Icons } from '../lib/icons'
 const {Play, RotateCcw, Eraser, Square, AppWindow, X, ChevronDown, ChevronUp, Ellipsis, SlidersHorizontal, Trash2} = Icons
@@ -29,12 +30,14 @@ export interface TerminalParams { preset?: AgentPreset; number?: number; custom?
 
 /** xterm cannot read the cascade, so its palette is sampled from the live tokens. */
 function terminalTheme(appearance: PaneAppearance) {
-  const background = paneBackground(appearance) || cssVar('--bg', '#060606')
+  // At night an uncoloured pane takes the moonlit indigo of the glass around it.
+  const background = paneBackground(appearance) || (getPreferences().splashNightMode ? '#0d0b1d' : cssVar('--bg', '#060606'))
   const rgb = /^#([0-9a-f]{6})$/i.exec(background)?.[1]
   const luminance = rgb ? [0, 2, 4].map(index => parseInt(rgb.slice(index, index + 2), 16) / 255).map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4).reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0) : 0
+  const wallpaper = appearance.wallpaper !== 'none'
   return {
-    background,
-    foreground: rgb ? luminance > 0.48 ? '#161616' : '#f5f5f5' : cssVar('--fg', '#f5f5f5'),
+    background: wallpaper ? '#00000000' : background,
+    foreground: wallpaper ? '#f5f5f5' : rgb ? luminance > 0.48 ? '#161616' : '#f5f5f5' : cssVar('--fg', '#f5f5f5'),
     cursor: appearance.accent === 'custom' ? appearance.accentColor : cssVar('--accent', '#f5f5f5'),
     selectionBackground: cssVar('--accent-line', 'rgb(56 189 248 / 0.46)'),
     black: '#0d1a22', red: '#f4796b', green: '#5fce9a', yellow: '#e5bd63',
@@ -46,6 +49,7 @@ export type TerminalTheme = ReturnType<typeof terminalTheme>
 
 export default function AgentTerminal({ api, params }: IDockviewPanelProps<TerminalParams>) {
   const host = useRef<HTMLDivElement>(null)
+  const night = useSyncExternalStore(subscribePreferences, () => getPreferences().splashNightMode)
   const terminal = useRef<Terminal | null>(null)
   const fit = useRef<FitAddon | null>(null)
   const running = useRef(false)
@@ -89,6 +93,7 @@ export default function AgentTerminal({ api, params }: IDockviewPanelProps<Termi
     const term = new Terminal({
       cursorBlink: (appearance.cursorBlink ?? prefs.cursorBlink) && !prefs.reducedMotion, cursorStyle: appearance.cursorStyle ?? prefs.cursorStyle, fontSize: appearance.fontSize ?? prefs.fontSize, lineHeight: appearance.lineHeight ?? prefs.lineHeight,
       fontFamily: terminalFonts[appearance.fontFamily === 'inherit' ? prefs.fontFamily:appearance.fontFamily], scrollback: appearance.scrollback ?? prefs.scrollback,
+      allowTransparency: true,
       theme: terminalTheme(appearance)
     })
     terminal.current = term
@@ -145,9 +150,14 @@ export default function AgentTerminal({ api, params }: IDockviewPanelProps<Termi
       sessions.update(id, { pid: undefined, endedAt: Date.now() })
       term.writeln(`\r\n\x1b[2m[session exited · code ${event.exitCode}]\x1b[0m`)
     })
+    // Publish activity only when it changed: an idle pane no longer re-renders every session listener every two seconds.
+    let published = ''
     const interval = setInterval(() => {
       if (!running.current) return
       if (Date.now() - lastOutput.current > 4000 && currentState.current !== 'idle') status('idle')
+      const activity = `${lastActivityAt.current}:${lastOutputAt.current}:${outputChars.current}`
+      if (activity === published) return
+      published = activity
       sessions.update(id, { lastActivityAt: lastActivityAt.current, lastOutputAt: lastOutputAt.current, outputChars: outputChars.current })
     }, 2000)
     // The palette lives in CSS, so a theme or glass change has to be pushed in.
@@ -183,12 +193,12 @@ export default function AgentTerminal({ api, params }: IDockviewPanelProps<Termi
       fit.current?.fit()
     }
     api.setTitle(title);sessions.update(id,{name:title,number})
-  },[appearance.accent,appearance.accentColor,appearance.backgroundColor,appearance.cursorBlink,appearance.cursorStyle,appearance.fontFamily,appearance.fontSize,appearance.lineHeight,appearance.scrollback,title,name,number])
+  },[appearance.accent,appearance.accentColor,appearance.backgroundColor,appearance.backgroundOpacity,appearance.wallpaper,appearance.cursorBlink,appearance.cursorStyle,appearance.fontFamily,appearance.fontSize,appearance.lineHeight,appearance.scrollback,title,name,number])
   useEffect(()=>{
     const start=()=>{if(!running.current && !starting.current) launch()}
     window.addEventListener('swarm:start',start)
     return()=>window.removeEventListener('swarm:start',start)
-  },[preset,custom,task,model,directory])
+  },[preset,custom,task,model,directory,params.isolated,params.worktree,params.branch])
   useEffect(()=>{
     if(!params.autostart) return
     api.updateParameters({...params,autostart:false})
@@ -218,8 +228,13 @@ export default function AgentTerminal({ api, params }: IDockviewPanelProps<Termi
       let cwd = directory || undefined
       if (params.isolated && directory) {
         const tree = await window.swarm!.git.worktree({ cwd: directory, name: `agent-${number}`, existing: params.worktree })
-        if (tree.path !== params.worktree) api.updateParameters({ ...params, worktree: tree.path, branch: tree.branch })
-        cwd = tree.path
+        if (tree) {
+          if (tree.path !== params.worktree) api.updateParameters({ ...params, worktree: tree.path, branch: tree.branch })
+          cwd = tree.path
+        } else {
+          if (params.worktree || params.branch) api.updateParameters({ ...params, worktree: undefined, branch: undefined })
+          term.writeln('Git isolation is unavailable. This agent will use the shared project folder.')
+        }
       }
       if (!alive.current) return
       const processInfo = await window.swarm!.pty.spawn({ id, cwd, enabledProviderIds: connectedProviders(), ...viewport() })
@@ -269,7 +284,7 @@ export default function AgentTerminal({ api, params }: IDockviewPanelProps<Termi
   function kill(): void {
     queue.current = queue.current.then(() => window.swarm?.pty.kill({ id })).catch(error => notify(String(error)))
   }
-  return <VStack as="section" data-agent-pane={api.id} height="100%" aria-label={`${name} terminal`} style={{ background: paneBackground(appearance) || 'var(--well)', minWidth: 0,borderInlineStart:`var(--border-width) solid ${paneAccent(appearance)}`,boxShadow:appearance.glow ? `inset 0 0 ${appearance.glow}px color-mix(in srgb, ${paneGlow(appearance)} 24%, transparent)` : undefined }}>
+  return <VStack as="section" data-agent-pane={api.id} height="100%" aria-label={`${name} terminal`} style={{ background: paneBackground(appearance) || (night ? 'var(--twilight-pane)' : 'var(--well)'), minWidth: 0,borderInlineStart:`var(--border-width) solid ${paneAccent(appearance)}`,boxShadow:appearance.glow ? `inset 0 0 ${appearance.glow}px color-mix(in srgb, ${paneGlow(appearance)} 24%, transparent)` : undefined }}>
     <VStack id={`${id}-controls`} style={{ display: controlsCollapsed ? 'none' : 'flex', flexShrink: 0 }}>
     <HStack padding={2} gap={2} data-pane-drag={api.id} style={{ cursor: 'grab', borderBottom: 'var(--border-width) solid var(--color-border)' }}>
       <Text type="code" color="secondary">{String(number).padStart(2,'0')}</Text>
@@ -285,7 +300,12 @@ export default function AgentTerminal({ api, params }: IDockviewPanelProps<Termi
       {preset === 'custom' && <TextInput size="sm" label={`${name} custom command`} value={custom} onChange={v => api.updateParameters({...params,custom:v.slice(0,8192)})} />}
     </VStack>
     </VStack>
-    <StackItem size="fill" style={{ minHeight: 0, overflow: 'hidden', padding: `var(--spacing-${appearance.padding==='tight' ? '1':appearance.padding==='roomy' ? '4':'2'})` }}><VStack height="100%" ref={host} /></StackItem>
+    <StackItem size="fill" style={{ minHeight: 0, overflow: 'hidden', padding: `var(--spacing-${appearance.padding==='tight' ? '1':appearance.padding==='roomy' ? '4':'2'})` }}>
+      <div className="pane-terminal-surface">
+        {appearance.wallpaper !== 'none' && <PaneWallpaper wallpaper={appearance.wallpaper} strength={appearance.wallpaperStrength} />}
+        <VStack height="100%" ref={host} style={{ position: 'relative' }} />
+      </div>
+    </StackItem>
     <HStack paddingInline={3} paddingBlock={1} gap={2} style={{ flexShrink: 0 }}>
       {controlsCollapsed && <><Text type="code" color="secondary">{String(number).padStart(2,'0')}</Text><HStack data-agent-status={presentation.label} gap={1} vAlign="center"><StatusDot variant={presentation.variant} icon={<StatusIcon />} label={presentation.label} /><Text type="supporting" color="secondary">{presentation.label}</Text></HStack></>}
       <StackItem size="fill" /><PaneStatusStrip startedAt={startedAt} running={state === 'active' || state === 'idle' || state === 'starting'} branch={params.branch} />

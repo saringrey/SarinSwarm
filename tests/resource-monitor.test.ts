@@ -1,140 +1,84 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { ResourceMonitor } from '../src/main/resource-monitor'
+import { parseProcessRows, processTree } from '../src/main/resource-sample'
+
+// pid ppid cpu kb: pane-1's shell (100) runs an agent (101) that started a tool (102); pane-2's shell is 200.
+const TABLE = parseProcessRows('100 1 2 1024\n101 100 30 4096\n102 101 8 2048\n200 1 1 512\n999 1 50 9999')
+
+function sessions(entries: Record<string, number>) {
+  const startedAt = Date.now() - 10_000
+  return { processes: () => new Map(Object.entries(entries).map(([id, pid]) => [id, { pid, startedAt }])) }
+}
 
 describe('ResourceMonitor', () => {
   let monitor: ResourceMonitor
-  const mockPtyManager = {
-    sessions: new Map<string, any>(),
-    getProcesses: () => ({})
-  }
+  afterEach(() => monitor?.stop())
 
-  beforeEach(() => {
-    monitor = new ResourceMonitor(mockPtyManager)
+  it('sums each pane over its own process tree and nothing else', async () => {
+    monitor = new ResourceMonitor(sessions({ 'panel-1': 100, 'panel-2': 200 }), async () => TABLE)
+    await monitor.poll()
+    expect(monitor.getMetrics('panel-1')).toMatchObject({ cpu: 40, memory: 7 })
+    expect(monitor.getMetrics('panel-2')).toMatchObject({ cpu: 1, memory: 0.5 })
+    expect(monitor.getMetrics('panel-1')!.uptime).toBeGreaterThanOrEqual(9)
   })
 
-  afterEach(() => {
-    monitor.stop()
+  it('reports no reading rather than an invented one when a pane process is gone', async () => {
+    monitor = new ResourceMonitor(sessions({ 'panel-3': 4242 }), async () => TABLE)
+    await monitor.poll()
+    expect(monitor.getMetrics('panel-3')).toBeUndefined()
   })
 
-  it('should start and stop polling', () => {
-    const startSpy = vi.spyOn(monitor as any, 'poll')
-    monitor.start(100)
-    expect(startSpy).toHaveBeenCalled()
-    monitor.stop()
+  it('forgets panes that have closed', async () => {
+    const live: Record<string, number> = { 'panel-1': 100, 'panel-2': 200 }
+    monitor = new ResourceMonitor({ processes: () => sessions(live).processes() }, async () => TABLE)
+    await monitor.poll()
+    delete live['panel-2']
+    await monitor.poll()
+    expect(Object.keys(monitor.getAllMetrics())).toEqual(['panel-1'])
   })
 
-  it('should start polling with default interval', () => {
-    const startSpy = vi.spyOn(monitor as any, 'poll')
-    monitor.start()
-    expect(startSpy).toHaveBeenCalled()
-    monitor.stop()
-  })
-
-  it('should not start polling twice', () => {
-    const startSpy = vi.spyOn(monitor as any, 'poll')
-    monitor.start(100)
-    monitor.start(200)
-    // Should only have one interval set
-    expect(startSpy).toHaveBeenCalledTimes(1)
-    monitor.stop()
-  })
-
-  it('should collect metrics from mock processes', () => {
-    // Add a mock process to the PTY manager
-    const mockProcess = {
-      pid: 12345,
-      _startTime: Date.now() - 10000
-    }
-    mockPtyManager.sessions.set('panel-1', { process: mockProcess })
-    
-    // Start the monitor to trigger polling
-    monitor.start()
-    
-    // Wait a bit for polling
-    return new Promise(resolve => {
-      setTimeout(() => {
-        const metrics = monitor.getMetrics('panel-1')
-        expect(metrics).toBeDefined()
-        if (metrics) {
-          expect(metrics).toHaveProperty('cpu')
-          expect(metrics).toHaveProperty('memory')
-          expect(metrics).toHaveProperty('uptime')
-        }
-        monitor.stop()
-        resolve(null)
-      }, 150)
-    })
-  })
-
-  it('should return undefined for unknown panel', () => {
-    const metrics = monitor.getMetrics('unknown-panel')
-    expect(metrics).toBeUndefined()
-  })
-
-  it('should allow subscription to updates', () => {
+  it('only samples while someone is subscribed', async () => {
+    const table = vi.fn(async () => TABLE)
+    monitor = new ResourceMonitor(sessions({ 'panel-1': 100 }), table)
+    expect(monitor.running).toBe(false)
     const callback = vi.fn()
     const unsubscribe = monitor.subscribe(callback)
-    
-    // Trigger an update
-    const mockProcess = { pid: 12345, _startTime: Date.now() }
-    mockPtyManager.sessions.set('panel-1', { process: mockProcess })
-    monitor.start()
-    
-    return new Promise(resolve => {
-      setTimeout(() => {
-        expect(callback).toHaveBeenCalled()
-        unsubscribe()
-        monitor.stop()
-        resolve(null)
-      }, 150)
-    })
-  })
-
-  it('should allow unsubscription', () => {
-    const callback = vi.fn()
-    const unsubscribe = monitor.subscribe(callback)
+    expect(monitor.running).toBe(true)
+    await vi.waitFor(() => expect(callback).toHaveBeenCalled())
+    expect(callback.mock.calls[0][0][0]).toMatchObject({ panelId: 'panel-1', agentIndex: 1 })
     unsubscribe()
-    
-    // Trigger an update
-    const mockProcess = { pid: 12345, _startTime: Date.now() }
-    mockPtyManager.sessions.set('panel-1', { process: mockProcess })
-    monitor.start()
-    
-    return new Promise(resolve => {
-      setTimeout(() => {
-        // Callback should not have been called
-        expect(callback).not.toHaveBeenCalled()
-        monitor.stop()
-        resolve(null)
-      }, 150)
-    })
+    expect(monitor.running).toBe(false)
   })
 
-  it('should get all metrics', () => {
-    const mockProcess1 = { pid: 12345, _startTime: Date.now() }
-    const mockProcess2 = { pid: 12346, _startTime: Date.now() }
-    mockPtyManager.sessions.set('panel-1', { process: mockProcess1 })
-    mockPtyManager.sessions.set('panel-2', { process: mockProcess2 })
-    
-    monitor.start()
-    
-    return new Promise(resolve => {
-      setTimeout(() => {
-        const allMetrics = monitor.getAllMetrics()
-        expect(allMetrics).toHaveProperty('panel-1')
-        expect(allMetrics).toHaveProperty('panel-2')
-        monitor.stop()
-        resolve(null)
-      }, 150)
-    })
+  it('keeps sampling for the remaining subscribers', () => {
+    monitor = new ResourceMonitor(sessions({}), async () => TABLE)
+    const first = monitor.subscribe(() => {}), second = monitor.subscribe(() => {})
+    first()
+    expect(monitor.running).toBe(true)
+    second()
+    expect(monitor.running).toBe(false)
   })
 
-  it('should extract agent index from panel ID', () => {
-    const monitorAny = monitor as any
-    expect(monitorAny.extractAgentIndex('panel-1')).toBe(1)
-    expect(monitorAny.extractAgentIndex('panel-10')).toBe(10)
-    expect(monitorAny.extractAgentIndex('panel-0')).toBe(0)
-    expect(monitorAny.extractAgentIndex('panel')).toBe(0)
-    expect(monitorAny.extractAgentIndex('other-5')).toBe(5)
+  it('does not overlap a slow process-table read', async () => {
+    let release!: () => void
+    const table = vi.fn(() => new Promise<typeof TABLE>(resolve => { release = () => resolve(TABLE) }))
+    monitor = new ResourceMonitor(sessions({ 'panel-1': 100 }), table)
+    const first = monitor.poll(), second = monitor.poll()
+    release(); await Promise.all([first, second])
+    expect(table).toHaveBeenCalledTimes(1)
+  })
+
+  it('extracts the agent index from a pane id', () => {
+    monitor = new ResourceMonitor(sessions({}), async () => [])
+    const extract = (id: string) => (monitor as unknown as { extractAgentIndex(id: string): number }).extractAgentIndex(id)
+    expect([extract('panel-1'), extract('panel-10'), extract('panel'), extract('other-5')]).toEqual([1, 10, 0, 5])
+  })
+})
+
+describe('processTree', () => {
+  it('follows descendants regardless of row order and ignores cycles', () => {
+    const rows = parseProcessRows('3 2 1 1\n2 1 1 1\n1 3 1 1\n9 8 1 1')
+    expect(processTree(rows, 1).map(row => row[0]).sort()).toEqual([1, 2, 3])
+    expect(processTree(rows, 42)).toEqual([])
   })
 })

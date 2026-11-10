@@ -52,6 +52,38 @@ describe('native input boundary',() => {
     await control.caret(7)
     expect(request).toHaveBeenCalledWith({windowId:7,mode:'caret',expectedPid:4242})
   })
+  it('keeps one pointer move in flight and sends only the latest waiting one',async()=>{
+    const control=new NativeControl(),inside=internals(control)
+    inside.allowed.set(7,4242)
+    const replies: (() => void)[] = []
+    const request=vi.spyOn(inside,'request').mockImplementation(()=>new Promise(resolve=>replies.push(()=>resolve({ok:true}))))
+    const move=(x:number)=>control.input({windowId:7,kind:'pointer',phase:'move',x,y:0.5,button:-1},1234)
+    const sent=[move(0.1),move(0.2),move(0.3),move(0.4)]
+    expect(request).toHaveBeenCalledTimes(1)
+    replies.shift()!()
+    await vi.waitFor(()=>expect(request).toHaveBeenCalledTimes(2))
+    expect(request).toHaveBeenLastCalledWith({windowId:7,kind:'pointer',phase:'move',x:0.4,y:0.5,button:-1,mode:'input',returnPid:1234,expectedPid:4242})
+    replies.shift()!()
+    await Promise.all(sent)
+    expect(request).toHaveBeenCalledTimes(2)
+  })
+  it('adds up waiting scrolls and sends a waiting move before a release',async()=>{
+    const control=new NativeControl(),inside=internals(control)
+    inside.allowed.set(7,4242)
+    const replies: (() => void)[] = []
+    const request=vi.spyOn(inside,'request').mockImplementation(()=>new Promise(resolve=>replies.push(()=>resolve({ok:true}))))
+    const scroll=(deltaY:number)=>control.input({windowId:7,kind:'scroll',x:0.5,y:0.5,deltaY})
+    const scrolls=[scroll(10),scroll(1500),scroll(900)]
+    replies.shift()!()
+    await vi.waitFor(()=>expect(request).toHaveBeenCalledTimes(2))
+    expect(request).toHaveBeenLastCalledWith(expect.objectContaining({kind:'scroll',deltaY:2000,deltaX:0}))
+    replies.shift()!(); await Promise.all(scrolls)
+    const moves=[control.input({windowId:7,kind:'pointer',phase:'move',x:0.1,y:0.1,button:0}),control.input({windowId:7,kind:'pointer',phase:'move',x:0.9,y:0.9,button:0})]
+    const up=control.input({windowId:7,kind:'pointer',phase:'up',x:0.9,y:0.9,button:0})
+    expect(request.mock.calls.slice(2).map(([call])=>[(call as {phase:string}).phase,(call as {x:number}).x])).toEqual([['move',0.1],['move',0.9],['up',0.9]])
+    while(replies.length)replies.shift()!()
+    await Promise.all([...moves,up])
+  })
   it('locks sibling windows by process and rejects manual or conflicting controls',async()=>{
     const control=new NativeControl(),inside=internals(control)
     inside.allowed.set(7,4242);inside.allowed.set(8,4242);inside.allowed.set(9,4343)

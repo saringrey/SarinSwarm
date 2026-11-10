@@ -2,12 +2,15 @@ import { defineTheme } from '@astryxdesign/core/theme'
 import valley from './assets/forest-valley.webp'
 import flowers from './assets/spring-flowers.webp'
 import { ICON_STROKE } from './lib/icons'
-import { bodyFonts, type Preferences } from './lib/preferences'
+import { bodyFonts, nightPalette, type Preferences } from './lib/preferences'
 import { INTRO_MS } from './components/LaunchIntro'
 import { readableInk } from './lib/theme'
 
-export function swarmTheme(p: Preferences) {
-  const windowSurface = `color-mix(in srgb, ${p.surfaceColor} 96%, #153226)`
+export function swarmTheme(preferences: Preferences) {
+  const twilight = preferences.splashNightMode
+  const p = nightPalette(preferences)
+  const surfaceTint = twilight ? '#20182f' : '#153226'
+  const windowSurface = `color-mix(in srgb, ${p.surfaceColor} 96%, ${surfaceTint})`
   const controlScale = p.uiScale * (p.density === 'compact' ? 0.9 : 1)
   const spacing = Object.fromEntries(
     [0, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(step => [
@@ -47,12 +50,12 @@ export function swarmTheme(p: Preferences) {
       '--color-background-popover': windowSurface,
       '--color-background-muted': `color-mix(in srgb, ${p.surfaceColor} 84%, white 3%)`,
       '--color-text-primary': p.textColor,
-      '--color-text-secondary': '#b6cbc4',
+      '--color-text-secondary': twilight ? '#bfbed8' : '#b6cbc4',
       '--color-text-disabled': '#5e6678',
       '--color-border': `rgba(255, 255, 255, ${p.borderContrast})`,
       '--color-border-emphasized': `rgba(255, 255, 255, ${Math.min(0.5,p.borderContrast * 2)})`,
       '--color-icon-primary': p.textColor,
-      '--color-icon-secondary': '#b6cbc4'
+      '--color-icon-secondary': twilight ? '#bfbed8' : '#b6cbc4'
     },
     localTokens: {
       '--image-spring-valley': `url("${valley}")`,
@@ -60,14 +63,14 @@ export function swarmTheme(p: Preferences) {
       '--size-spring-flowers': '136px',
       '--size-spring-flowers-header': '92px',
       '--opacity-spring-flowers': '.22',
-      '--color-spring-forest': '#06120d',
+      '--color-spring-forest': twilight ? '#0a0c1d' : '#06120d',
       '--color-spring-mint': p.accentColor,
-      '--color-spring-sky': '#77b68f',
-      '--color-spring-sun': '#5fae7c',
+      '--color-spring-sky': twilight ? '#9d96d8' : '#77b68f',
+      '--color-spring-sun': twilight ? '#8a7fd0' : '#5fae7c',
       '--color-spring-glass': windowSurface,
-      '--color-spring-well': `color-mix(in srgb, ${p.backgroundColor} 96%, #153226)`,
-      '--color-spring-line': 'rgba(141, 190, 160, .13)',
-      '--color-spring-haze': 'rgba(100, 191, 135, .12)',
+      '--color-spring-well': `color-mix(in srgb, ${p.backgroundColor} 96%, ${surfaceTint})`,
+      '--color-spring-line': twilight ? 'rgba(169, 159, 232, .20)' : 'rgba(141, 190, 160, .13)',
+      '--color-spring-haze': twilight ? 'rgba(140, 126, 220, .14)' : 'rgba(100, 191, 135, .12)',
       '--size-spring-brand': '96px',
       '--size-spring-dialog-header': '100px',
       '--size-spring-icon': '40px',
@@ -75,18 +78,18 @@ export function swarmTheme(p: Preferences) {
       '--radius-spring-control': `${p.radius}px`,
       '--color-spring-control': `color-mix(in srgb, ${p.surfaceColor} ${p.controlOpacity}%, transparent)`,
       '--color-spring-field': `color-mix(in srgb, ${p.backgroundColor} 86%, transparent)`,
-      '--color-spring-control-edge': 'rgba(151, 186, 162, .18)',
-      '--gradient-spring-control': 'linear-gradient(180deg, rgba(205, 242, 216, .035), transparent)',
-      '--gradient-spring-field': 'linear-gradient(160deg, rgba(145, 211, 168, .025), transparent 58%)',
-      '--shadow-spring-control': 'inset 0 1px 0 rgba(208, 238, 217, .04), 0 2px 5px rgba(0, 0, 0, .16)',
+      '--color-spring-control-edge': twilight ? 'rgba(170, 160, 226, .22)' : 'rgba(151, 186, 162, .18)',
+      '--gradient-spring-control': twilight ? 'linear-gradient(180deg, rgba(214, 206, 255, .045), transparent)' : 'linear-gradient(180deg, rgba(205, 242, 216, .035), transparent)',
+      '--gradient-spring-field': twilight ? 'linear-gradient(160deg, rgba(166, 150, 236, .035), transparent 58%)' : 'linear-gradient(160deg, rgba(145, 211, 168, .025), transparent 58%)',
+      '--shadow-spring-control': twilight ? 'inset 0 1px 0 rgba(220, 212, 255, .05), 0 2px 5px rgba(0, 0, 0, .22)' : 'inset 0 1px 0 rgba(208, 238, 217, .04), 0 2px 5px rgba(0, 0, 0, .16)',
       '--shadow-spring-field': 'inset 0 1px 2px rgba(0, 0, 0, .2)',
       '--filter-spring-control': `blur(${p.glassBlur}px) saturate(1.35)`,
-      '--shadow-spring-hover': 'inset 0 0 0 1px rgba(96, 183, 129, .24), 0 0 18px rgba(64, 167, 104, .13)',
-      '--shadow-spring-focus': '0 0 0 1px rgba(96, 183, 129, .62), 0 0 22px rgba(64, 167, 104, .15)',
-      '--color-particle': '#a8e9bc',
+      '--shadow-spring-hover': twilight ? 'inset 0 0 0 1px rgba(160, 146, 236, .3), 0 0 18px rgba(126, 108, 220, .16)' : 'inset 0 0 0 1px rgba(96, 183, 129, .24), 0 0 18px rgba(64, 167, 104, .13)',
+      '--shadow-spring-focus': twilight ? '0 0 0 1px rgba(170, 156, 240, .66), 0 0 22px rgba(126, 108, 220, .18)' : '0 0 0 1px rgba(96, 183, 129, .62), 0 0 22px rgba(64, 167, 104, .15)',
+      '--color-particle': twilight ? '#c9c2ff' : '#a8e9bc',
       '--layer-particles': '9999',
       '--opacity-botanical': String(p.flowerOpacity),
-      '--color-ascii-ink': '#99d9ac',
+      '--color-ascii-ink': twilight ? '#b3aaf0' : '#99d9ac',
       '--size-ascii-cell': '4px',
       '--font-size-workspace-heading': 'clamp(22px, 2.4vw, 34px)',
       '--duration-spring-glint': `${12 * Math.max(p.animationSpeed, .1)}s`,
@@ -116,25 +119,25 @@ export function swarmTheme(p: Preferences) {
       '--color-splash-action-hover': 'color-mix(in srgb, var(--color-wordmark-ink) 17%, var(--color-spring-control))',
       '--color-splash-primary': 'color-mix(in srgb, var(--color-wordmark-ink) 88%, var(--color-spring-forest))',
       '--gradient-splash-sheen': 'linear-gradient(105deg, transparent 25%, color-mix(in srgb, var(--color-wordmark-ink) 18%, transparent), transparent 75%)',
-      '--shadow-splash-action': 'inset 0 1px 0 color-mix(in srgb, var(--color-wordmark-ink) 14%, transparent), 0 3px 9px rgba(6, 24, 13, .14)',
-      '--shadow-splash-action-hover': 'inset 0 1px 0 color-mix(in srgb, var(--color-wordmark-ink) 24%, transparent), 0 6px 20px rgba(6, 24, 13, .2), 0 0 22px color-mix(in srgb, var(--color-wordmark-ink) 13%, transparent)',
+      '--shadow-splash-action': `inset 0 1px 0 color-mix(in srgb, var(--color-wordmark-ink) 14%, transparent), 0 3px 9px ${twilight ? 'rgba(8, 6, 24, .3)' : 'rgba(6, 24, 13, .14)'}`,
+      '--shadow-splash-action-hover': `inset 0 1px 0 color-mix(in srgb, var(--color-wordmark-ink) 24%, transparent), 0 6px 20px ${twilight ? 'rgba(8, 6, 24, .4)' : 'rgba(6, 24, 13, .2)'}, 0 0 22px color-mix(in srgb, var(--color-wordmark-ink) 13%, transparent)`,
       '--distance-splash-hover': '-2px',
       '--scale-splash-press': '.975',
-      '--color-swarm-glow': '#a8f5bf',
-      '--color-swarm-glow-deep': '#0b1f12',
+      '--color-swarm-glow': twilight ? '#b8b3ff' : '#a8f5bf',
+      '--color-swarm-glow-deep': twilight ? '#12112a' : '#0b1f12',
       '--color-splash-shade': 'color-mix(in srgb, var(--color-spring-forest) 28%, transparent)',
       '--radius-splash-panel': `${p.panelRadius}px`,
       '--size-splash-blur': `${p.glassBlur}px`,
       '--opacity-splash-dither': String(p.splashDitherStrength),
       '--saturation-splash-glass': '1.8',
       '--filter-splash-clarity': 'contrast(1.035) saturate(1.06)',
-      '--shadow-splash-panel': '0 20px 80px rgba(5, 20, 25, 0.22)',
+      '--shadow-splash-panel': twilight ? '0 20px 80px rgba(4, 3, 16, 0.42)' : '0 20px 80px rgba(5, 20, 25, 0.22)',
       '--shadow-splash-type': '0 2px 24px rgba(6, 26, 44, 0.24)',
       '--size-wordmark-art': 'min(100%, 66vh)',
       '--font-size-wordmark-glyph': '100px',
       '--color-wordmark-ink': p.inkColor,
-      '--color-wordmark-diamond': 'rgba(178, 203, 132, .7)',
-      '--color-wordmark-intersection': '#496435',
+      '--color-wordmark-diamond': twilight ? 'rgba(186, 172, 255, .6)' : 'rgba(178, 203, 132, .7)',
+      '--color-wordmark-intersection': twilight ? '#3e3272' : '#496435',
       '--duration-wordmark-orbit': `${28 * Math.max(p.animationSpeed, .1)}s`,
       '--duration-wordmark-scroll': `${3.6 / Math.max(p.animationSpeed, .1)}s`,
       '--distance-wordmark-scroll': '-62px',

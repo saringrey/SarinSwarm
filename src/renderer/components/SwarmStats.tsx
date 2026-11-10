@@ -4,6 +4,7 @@ import type { SwarmBridge } from '../../shared/bridge'
 import { swarmStats, type SwarmStats as Stats } from '../lib/swarm-stats'
 import { elapsed } from './PaneStatusStrip'
 import { runtimeLabel, type AgentPreset } from '../lib/sessions'
+import { InlineMessage } from './ui/feedback'
 
 const runtimeName = (name: string) => runtimeLabel(name as AgentPreset) === 'Custom agent' ? name : runtimeLabel(name as AgentPreset)
 
@@ -13,7 +14,7 @@ export default function SwarmStats({ api }: { api: SwarmBridge }) {
   const [error, setError] = useState('')
   const [hover, setHover] = useState<number | null>(null)
   useEffect(() => { void api.runs.history().then(history => setStats(swarmStats(history))).catch(failure => setError(String(failure))) }, [api])
-  if (error) return <Text role="alert" style={{ color: 'var(--color-error)' }}>{error}</Text>
+  if (error) return <InlineMessage>{error}</InlineMessage>
   if (!stats) return <Text role="status" color="secondary">Reading run history…</Text>
   const peak = Math.max(1, ...stats.perDay.map(day => day.runs)), busiest = stats.runtimes[0]?.tasks ?? 1
   const peakIndex = stats.perDay.reduce((best, day, i) => day.runs > stats.perDay[best].runs ? i : best, 0)

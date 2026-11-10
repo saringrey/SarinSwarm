@@ -8,6 +8,7 @@ import { connectedProviders } from '../lib/providers'
 import Button from './ui/code-button'
 import DialogHeader from './ui/dialog-header'
 import SwarmStats from './SwarmStats'
+import { InlineMessage, Skeleton } from './ui/feedback'
 
 export type WorkspaceToolsSection = 'Resources' | 'Recovery' | 'Changes' | 'Connections' | 'Stats'
 export interface WorkspaceToolsProps { initialSection: WorkspaceToolsSection; onClose(): void; onSettings(section: string): void }
@@ -37,7 +38,7 @@ function useAction() {
   return { busy, error, notice, perform }
 }
 function Feedback({ error, notice, loading }: { error?: string; notice?: string; loading?: boolean }) {
-  return <>{loading && <Text role="status" color="secondary">Loading…</Text>}{error && <Text role="alert" style={{ color: 'var(--color-error)' }}>{error}</Text>}{notice && <Text role="status">{notice}</Text>}</>
+  return <>{loading && <Skeleton label="Loading" lines={2} />}{error && <InlineMessage>{error}</InlineMessage>}{notice && <InlineMessage tone="success">{notice}</InlineMessage>}</>
 }
 
 function Resources({ api }: { api: SwarmBridge }) {
@@ -161,13 +162,6 @@ function Connections({ api, onSettings }: { api: SwarmBridge; onSettings(section
       return <ListItem key={diagnostic.id} label={<HStack gap={2}><StatusDot variant={diagnostic.severity === 'error' ? 'error' : diagnostic.severity === 'warning' ? 'warning' : 'neutral'} label={diagnostic.severity} /><Text weight="medium">{diagnostic.title}</Text></HStack>} description={<VStack gap={2}><Text type="supporting" color="secondary">{diagnostic.detail}</Text><Text type="supporting">{diagnostic.fix}</Text>{diagnostic.testable && <Button label={`Test ${diagnostic.providerId ?? diagnostic.command ?? 'connection'}`} isDisabled={action.busy || load.loading} onClick={() => void action.perform(async () => { const response = await api.providers.testConnection({ ...(diagnostic.providerId ? { providerId: diagnostic.providerId } : { command: diagnostic.command }) }); setResults(previous => ({ ...previous, [diagnostic.id]: response })) })} />}{result && <VStack gap={1} role="status"><Text weight="medium">{result.status === 'connected' ? 'Connected' : result.status === 'unverified' ? 'Access unverified' : 'Connection failed'} · {timestamp(result.checkedAt)}</Text><Text type="supporting">{result.summary}</Text>{!!result.models.length && <Text type="supporting" color="secondary">{result.models.length} model identifiers reported.</Text>}</VStack>}</VStack>} />
     })}</List>
   </VStack>
-}
-
-/** One tool's contents, for embedding in the right sidebar. */
-export function ToolSection({ section, onSettings }: { section: WorkspaceToolsSection; onSettings(section: string): void }) {
-  const api = window.swarm
-  if (!api || !api.runtime || !api.changes) return <Text>Open the current desktop app to use workspace tools.</Text>
-  return section === 'Resources' ? <Resources api={api} /> : section === 'Stats' ? <SwarmStats api={api} /> : section === 'Recovery' ? <Recovery api={api} /> : section === 'Changes' ? <Changes api={api} /> : <Connections api={api} onSettings={onSettings} />
 }
 
 export default function WorkspaceTools({ initialSection, onClose, onSettings }: WorkspaceToolsProps) {

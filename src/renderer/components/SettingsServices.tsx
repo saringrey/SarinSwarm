@@ -6,6 +6,7 @@ import { setAutomation, useAutomation } from '../lib/automation'
 import { useWorkspace } from '../lib/workspace'
 import {OrchestratorSettings} from './OrchestratorSetup'
 import {SkillRows,useSkills} from './SkillPicker'
+import { InlineMessage } from './ui/feedback'
 export default function SettingsServices({section}: {section: 'Connections'|'Skills'|'Automation'}) {
   const prefs = useAutomation()
   const skillSet = useSkills()
@@ -23,7 +24,7 @@ export default function SettingsServices({section}: {section: 'Connections'|'Ski
     return () => window.removeEventListener('focus',focus)
   },[section,directory])
   return <VStack gap={4}>
-    {error && <Text role="alert" style={{color:'var(--color-error)'}}>{error}</Text>}
+    {error && <InlineMessage>{error}</InlineMessage>}
     {section === 'Connections' && <><Text weight="medium">macOS access</Text>
       <List hasDividers>
         <ListItem label="Screen Recording" description="Capture windows for mirroring." endContent={<StatusDot variant={permissions?.screen === 'granted' ? 'success':'neutral'} label={permissions?.screen ?? (window.swarm ? 'Checking…':'Desktop app required')} />} />

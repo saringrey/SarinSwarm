@@ -19,7 +19,7 @@ export function defaultShellArgs(shell: string, platform = process.platform): st
   if (platform !== 'win32') return ['-l']
   return /(^|[\\/])powershell\.exe$/i.test(shell) ? ['-NoLogo', '-ExecutionPolicy', 'RemoteSigned'] : []
 }
-type Entry = { process: pty.IPty; owner: number; pending: string; timer?: ReturnType<typeof setTimeout>; subscriptions: pty.IDisposable[] }
+type Entry = { process: pty.IPty; owner: number; startedAt: number; pending: string; timer?: ReturnType<typeof setTimeout>; subscriptions: pty.IDisposable[] }
 export class PtyManager {
   private sessions = new Map<string, Entry>()
   constructor(private emit: (owner: number, channel: 'pty:data' | 'pty:exit', payload: PtyData | PtyExit) => void) {}
@@ -34,7 +34,7 @@ export class PtyManager {
     for (const [key, value] of Object.entries(process.env)) if (value !== undefined) env[key] = value
     Object.assign(env, req.env, { TERM: 'xterm-256color', COLORTERM: 'truecolor' })
     const child = pty.spawn(shell, req.args || defaultShellArgs(shell), { name: 'xterm-256color', cwd, env, cols: req.cols || 80, rows: req.rows || 24 })
-    const entry: Entry = { process: child, owner, pending: '', subscriptions: [] }
+    const entry: Entry = { process: child, owner, startedAt: Date.now(), pending: '', subscriptions: [] }
     this.sessions.set(req.id, entry)
     const flush = () => {
       if (entry.timer) clearTimeout(entry.timer)
@@ -53,6 +53,10 @@ export class PtyManager {
       entry.subscriptions.forEach(subscription => subscription.dispose())
     }))
     return { id: req.id, pid: child.pid, shell, cwd }
+  }
+  /** Live sessions' root process ids and start times, for resource measurement. */
+  processes(): Map<string, { pid: number; startedAt: number }> {
+    return new Map([...this.sessions].map(([id, entry]) => [id, { pid: entry.process.pid, startedAt: entry.startedAt }]))
   }
   private owned(owner: number, raw: unknown): { input: Record<string, unknown>; entry: Entry } {
     const input = record(raw), id = sessionId(input.id), entry = this.sessions.get(id)

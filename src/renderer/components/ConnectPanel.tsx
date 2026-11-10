@@ -4,6 +4,7 @@ const {Plus, RefreshCw, Trash2, LogIn, LogOut, Check} = Icons
 import { VStack, HStack, StackItem, Text, Button, IconButton, Switch, TextInput, Selector } from '@astryxdesign/core'
 import { connectedProviders, isConnected, setConnectedProviders, signIn, signOut, SIGN_INS, useProviderScan, type ProviderRecord } from '../lib/providers'
 import { useWorkspace } from '../lib/workspace'
+import { InlineMessage } from './ui/feedback'
 
 /**
  * The "connect a model" half of the welcome screen.
@@ -118,7 +119,7 @@ export default function ConnectPanel(_props: { compact?: boolean }) {
       <TextInput label="Provider base URL" isOptional value={draft.baseUrl} onChange={v => setDraft({...draft,baseUrl:v.slice(0,300)})} placeholder="https://api.example.com/v1" />
       <TextInput label="Provider API key" type="password" autoComplete="off" value={draft.apiKey} onChange={v => setDraft({...draft,apiKey:v.slice(0,8192)})} />
       <Selector label="Provider environment variable" value={draft.env} options={names} onChange={v => setDraft({...draft,env:v})} />
-      {problem && <Text role="alert" style={{color:'var(--color-error)'}}>{problem}</Text>}
+      {problem && <InlineMessage>{problem}</InlineMessage>}
       <Text type="supporting" color="secondary">Stored in Keychain · Shared with launched agents.</Text>
       <HStack gap={2} hAlign="end"><Button label="Cancel" onClick={() => {setAdding(false);setDraft(BLANK);setProblem('')}} /><Button label="Save provider" variant="primary" onClick={() => void add()} /></HStack>
     </VStack>}

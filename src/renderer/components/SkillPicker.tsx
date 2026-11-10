@@ -5,6 +5,7 @@ import { Icons } from '../lib/icons'
 import type { SkillRecord } from '../../shared/bridge'
 import { setAutomation, useAutomation } from '../lib/automation'
 import { useWorkspace } from '../lib/workspace'
+import { InlineMessage } from './ui/feedback'
 const { ChevronUp, ChevronDown } = Icons
 
 const LIMIT = 8
@@ -55,7 +56,7 @@ export default function SkillsBar() {
     </HStack>
     {open && <VStack id="skills-panel" data-skills-panel gap={2}>
       <HStack gap={2} vAlign="center"><StackItem size="fill"><TextInput label="Find a skill" isLabelHidden size="sm" value={query} placeholder="Find a skill…" hasClear onChange={setQuery} /></StackItem><Button label="Add skill folder" size="sm" variant="ghost" onClick={() => void add()} /></HStack>
-      {error && <Text role="alert" style={{ color: 'var(--color-error)' }}>{error}</Text>}
+      {error && <InlineMessage>{error}</InlineMessage>}
       <VStack style={{ maxHeight: 240, overflowY: 'auto' }}><SkillRows skills={skills} query={query} /></VStack>
       <Text type="supporting" color="secondary">Up to {LIMIT} skills are given to the orchestrator for the next task.</Text>
     </VStack>}

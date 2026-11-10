@@ -2,11 +2,12 @@ import { useSyncExternalStore } from 'react'
 import { readSetting, saveSetting } from './storage'
 import type { NativeAppRecord, NativeWindow, SwarmRun } from '../../shared/bridge'
 import { mergeRunHistory } from './run-history'
-export interface AutomationPreferences { coordinator: string; model: string; concurrency: number; retries: number; timeoutMinutes: number; skillIds: string[]; customArgs: string; displayName: string }
-const defaults: AutomationPreferences = { coordinator:'codex',model:'',concurrency:4,retries:1,timeoutMinutes:20,skillIds:[],customArgs:'',displayName:'' }
+import { isEffortChoice, type EffortChoice } from '../../shared/orchestrator-options'
+export interface AutomationPreferences { coordinator: string; model: string; effort: EffortChoice; concurrency: number; retries: number; timeoutMinutes: number; skillIds: string[]; customArgs: string; displayName: string }
+const defaults: AutomationPreferences = { coordinator:'codex',model:'',effort:'auto',concurrency:4,retries:1,timeoutMinutes:20,skillIds:[],customArgs:'',displayName:'' }
 function normalize(raw: Partial<AutomationPreferences>): AutomationPreferences {
   const integer = (value: unknown,fallback: number,min: number,max: number) => typeof value === 'number' && Number.isFinite(value) ? Math.min(max,Math.max(min,Math.round(value))):fallback
-  return {coordinator:['codex','claude','gemini','qwen','opencode'].includes(raw.coordinator ?? '') ? raw.coordinator!:defaults.coordinator,model:typeof raw.model === 'string' ? raw.model.slice(0,200):'',concurrency:integer(raw.concurrency,4,1,8),retries:integer(raw.retries,1,0,2),timeoutMinutes:integer(raw.timeoutMinutes,20,1,120),skillIds:Array.isArray(raw.skillIds) ? [...new Set(raw.skillIds.filter(id => typeof id === 'string'))].slice(0,8):[],customArgs:typeof raw.customArgs === 'string' ? raw.customArgs.slice(0,8192):'',displayName:typeof raw.displayName === 'string' ? raw.displayName.slice(0,100):''}
+  return {coordinator:['codex','claude','gemini','qwen','opencode'].includes(raw.coordinator ?? '') ? raw.coordinator!:defaults.coordinator,model:typeof raw.model === 'string' ? raw.model.slice(0,200):'',effort:isEffortChoice(raw.effort) ? raw.effort:defaults.effort,concurrency:integer(raw.concurrency,4,1,8),retries:integer(raw.retries,1,0,2),timeoutMinutes:integer(raw.timeoutMinutes,20,1,120),skillIds:Array.isArray(raw.skillIds) ? [...new Set(raw.skillIds.filter(id => typeof id === 'string'))].slice(0,8):[],customArgs:typeof raw.customArgs === 'string' ? raw.customArgs.slice(0,8192):'',displayName:typeof raw.displayName === 'string' ? raw.displayName.slice(0,100):''}
 }
 let preferences = normalize(readSetting<Partial<AutomationPreferences>>('automation',{}) ?? {})
 const preferenceListeners = new Set<() => void>()
@@ -62,11 +63,16 @@ function fitWithin(width: number, height: number, maxWidth: number, maxHeight: n
   return { width: Math.max(2,Math.round(width * scale)), height: Math.max(2,Math.round(height * scale)) }
 }
 export interface CaptureOptions { width?: number; height?: number; frameRate?: number }
-export function captureWindow(id: string, options: CaptureOptions = {}): Promise<MediaStream> {
-  const width = Math.round(options.width ?? 0), height = Math.round(options.height ?? 0)
+/** Capture size and rate for a pane of this many device pixels, inside the capture budget. */
+export function captureConstraints(paneWidth = 0, paneHeight = 0, fps?: number): MediaTrackConstraints {
+  const width = Math.round(paneWidth), height = Math.round(paneHeight)
   const size = width >= 128 && height >= 128 ? fitWithin(width,height,captureCaps.width,captureCaps.height) : undefined
-  const frameRate = options.frameRate === captureCaps.interactingFps ? captureCaps.interactingFps : captureCaps.watchingFps
-  const result = captureQueue.catch(() => undefined).then(async () => { await window.swarm!.native.prepare(id); return navigator.mediaDevices.getDisplayMedia({ video:{ ...(size ? { width:{ideal:size.width},height:{ideal:size.height} } : {}),frameRate:{ideal:frameRate,max:frameRate},cursor:false } as MediaTrackConstraints,audio:false }) })
+  const frameRate = fps === captureCaps.interactingFps ? captureCaps.interactingFps : captureCaps.watchingFps
+  return { ...(size ? { width:{ideal:size.width},height:{ideal:size.height} } : {}),frameRate:{ideal:frameRate,max:frameRate} }
+}
+export function captureWindow(id: string, options: CaptureOptions = {}): Promise<MediaStream> {
+  const constraints = captureConstraints(options.width,options.height,options.frameRate)
+  const result = captureQueue.catch(() => undefined).then(async () => { await window.swarm!.native.prepare(id); return navigator.mediaDevices.getDisplayMedia({ video:{ ...constraints,cursor:false } as MediaTrackConstraints,audio:false }) })
   captureQueue = result
   return result
 }

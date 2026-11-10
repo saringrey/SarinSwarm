@@ -59,7 +59,7 @@ export interface TaskResult { outcome: 'completed' | 'blocked' | 'unverified'; f
 export interface RunEvent { at: number; taskId?: string; type: 'state' | 'ownership' | 'retry' | 'error'; message: string }
 export interface RunTask { id: string; title: string; role: WorkerRole; targetId: string; prompt: string; dependsOn: string[]; requiresApproval?: boolean; resources?: string[]; resourceKeys?: string[]; ownsResources?: boolean; result?: TaskResult; attemptsHistory?: { attempt: number; startedAt: number; endedAt?: number; targetId: string; error?: string; outcome?: string }[]; status: 'queued' | 'running' | 'paused' | 'completed' | 'failed' | 'cancelled'; output: string; attempts: number; startedAt?: number; endedAt?: number; error?: string; priority?: number }
 export interface SwarmRun { id: string; cwd?: string; prompt: string; intent?: RunIntent; status: 'planning' | 'awaiting_approval' | 'running' | 'paused' | 'reviewing' | 'completed' | 'failed' | 'cancelled'; tasks: RunTask[]; targets: RunTarget[]; summary: string; result?: TaskResult; startedAt: number; endedAt?: number; steering?: string[]; events?: RunEvent[]; persistenceError?: string; error?: string }
-export interface RunRequest { prompt: string; intent?: RunIntent; reviewPlan?: boolean; cwd: string; coordinator: string; model?: string; targets: RunTarget[]; providerIds: string[] | null; skillIds: string[]; concurrency: number; retries: number; timeoutMinutes: number }
+export interface RunRequest { prompt: string; intent?: RunIntent; reviewPlan?: boolean; cwd: string; coordinator: string; model?: string; /** Thinking effort for Claude agents; see orchestrator-options. */ effort?: import('./orchestrator-options').EffortChoice; targets: RunTarget[]; providerIds: string[] | null; skillIds: string[]; concurrency: number; retries: number; timeoutMinutes: number }
 export interface UsageTotals { input: number; output: number; cached: number }
 export interface UsageRange { total: UsageTotals; claude: UsageTotals; codex: UsageTotals; series: { label: string; tokens: number }[] }
 export interface UsageSummary {
@@ -85,7 +85,7 @@ export interface SwarmBridge {
   app: { info(): Promise<{ home: string; version: string }>; chooseDirectory(): Promise<string | null>; openProject(path: string): Promise<string>; createProject(request: { parent: string; name: string }): Promise<string>; relaunch(): void; reportStatus(report: import('./status').StatusReport): void; snapshot(): Promise<string | null>; onTrayCommand(callback: (command: import('./status').TrayCommand) => void): () => void }
   apps: { list(): Promise<NativeAppRecord[]>; choose(replaceId?: string): Promise<NativeAppRecord | null>; open(id: string, background?: boolean): Promise<NativeAppRecord> }
   native: { windows(): Promise<NativeWindow[]>; prepare(id: string): Promise<void>; input(request: NativeInput): Promise<void>; resize(request: NativeSize): Promise<void>; menu(windowId: number): Promise<NativeMenuItem[]>; caret(windowId: number): Promise<NativeCaret>; permissions(): Promise<NativePermissions>; settings(kind: 'screen' | 'accessibility'): Promise<void>; repair(): Promise<void>; relaunch(): Promise<void> }
-  git: { worktree(request: { cwd: string; name: string; existing?: string }): Promise<{ path: string; branch: string }> }
+  git: { worktree(request: { cwd: string; name: string; existing?: string }): Promise<{ path: string; branch: string } | null>; status(cwd: string): Promise<{ branch: string; changed: number } | null> }
   usage: { summary(): Promise<UsageSummary> }
   skills: { list(cwd?: string): Promise<SkillRecord[]>; add(): Promise<SkillRecord | null> }
   runtime: { snapshot(): Promise<RuntimeSnapshot>; setLimits(limits: RuntimeLimits): Promise<RuntimeSnapshot> }
@@ -113,14 +113,16 @@ export interface SwarmBridge {
   resource: {
     subscribe(): Promise<{ success: boolean }>
     unsubscribe(): Promise<{ success: boolean }>
+    /** Readings for every running pane, about every two seconds while subscribed. */
+    onUpdate(callback: (snapshots: AgentResourceSnapshot[]) => void): () => void
     getMetrics(panelId: string): Promise<ResourceMetrics | undefined>
   }
 }
 
 /** Resource metrics for a single agent/PTY process */
 export interface ResourceMetrics {
-  cpu: number // percentage 0-100
-  memory: number // MB
+  cpu: number // percent of one core, summed over the pane's process tree (can exceed 100)
+  memory: number // MB of resident memory, summed over the tree
   uptime: number // seconds
   network?: { rx: number; tx: number } // bytes, optional
 }

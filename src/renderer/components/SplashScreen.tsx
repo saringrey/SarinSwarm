@@ -10,7 +10,7 @@ import {
 } from '@astryxdesign/core'
 import Button from './ui/code-button'
 import { Icons } from '../lib/icons'
-const { X, ArrowRight, FolderOpen, RotateCcw, TerminalSquare, SlidersHorizontal } = Icons
+const { X, ArrowRight, FolderOpen, RotateCcw, TerminalSquare, SlidersHorizontal, Moon, Sun } = Icons
 import IconButton from './ui/animated-icon-button'
 import { runtimesFor, useProviderScan } from '../lib/providers'
 import { usePreferences, setPreferences } from '../lib/preferences'
@@ -19,10 +19,13 @@ import { projectName, validAgents, type AgentConfig, type Project, type ProjectS
 import { readSetting, saveSetting } from '../lib/storage'
 import { normalizePane, paneDefaults, type PaneAppearance } from '../lib/pane-appearance'
 import SplashLandscape from './SplashLandscape'
+import SplashShader from './SplashShader'
+import { isReactiveShader } from '../lib/live-shaders'
 import SplashWordmark from './SplashWordmark'
 import Segments from './Segments'
 import SplashDetected from './SplashDetected'
 import SplashAgentSetup from './SplashAgentSetup'
+import SplashPermissions from './SplashPermissions'
 import SplashTemplates from './SplashTemplates'
 import { deleteTemplate, readTemplates, saveTemplate, type SwarmTemplate } from '../lib/templates'
 import { BorderBeam } from '@/components/ui/border-beam'
@@ -203,6 +206,7 @@ export default function SplashScreen({
   return (
     <AppShell
       data-launch-screen
+      data-splash-night={prefs.splashNightMode ? 'true' : undefined}
       role="dialog"
       aria-modal="true"
       aria-label="Launch Workspace"
@@ -220,17 +224,19 @@ export default function SplashScreen({
         margin: 0,
         padding: 0,
         overflow: 'hidden',
-        background: 'var(--color-background-body)',
+        background: prefs.splashNightMode ? 'transparent' : 'var(--color-background-body)',
         display: 'flex',
         alignItems: 'stretch',
         justifyContent: 'stretch',
         zIndex: 120
       }}
     >
-      <SplashLandscape />
+      {!prefs.splashNightMode && <SplashLandscape />}
+      {!prefs.splashNightMode && isReactiveShader(prefs.shaderStyle) && <SplashShader />}
       <VStack data-splash-frame height="100%" width="100%" style={{ minWidth: 0, minHeight: 0, position: 'relative', zIndex: 1 }}>
         <HStack data-window-drag data-splash-header height="var(--size-splash-header)" hAlign="end" vAlign="center" style={{ flexShrink: 0 }}>
-          <HStack gap={2}>
+          <HStack gap={2} vAlign="center">
+            <IconButton data-splash-night-switch label="Night mode" aria-pressed={prefs.splashNightMode} icon={prefs.splashNightMode ? <Sun /> : <Moon />} variant="ghost" onClick={() => setPreferences({ splashNightMode: !prefs.splashNightMode })} />
             <IconButton label="Quit SarinSwarm" icon={<X />} variant="ghost" isDisabled={busy} onClick={() => window.swarm?.window.quit()} />
           </HStack>
         </HStack>
@@ -330,6 +336,8 @@ export default function SplashScreen({
                     />
                   </VStack>
                 </HStack>
+
+                <SplashPermissions />
 
                 {showAdvanced && (
                   <VStack id="splash-agent-setup" data-splash-advanced gap={2}>

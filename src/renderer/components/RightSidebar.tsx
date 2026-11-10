@@ -1,63 +1,84 @@
-import { useState } from 'react'
-import { HStack, StackItem, Text, VStack } from '@astryxdesign/core'
+import { useEffect, useState } from 'react'
+import { HStack, Text, VStack } from '@astryxdesign/core'
 import Button from './ui/code-button'
-import AsciiFlower from './ui/ascii-flower'
 import { Icons } from '../lib/icons'
-import Segments from './Segments'
 import UsagePanel from './UsagePanel'
 import SidebarTools from './SidebarTools'
 import Visualizer from './Visualizer'
-import { ToolSection, toolSections, type WorkspaceToolsSection } from './WorkspaceTools'
 import { setPreferences, usePreferences } from '../lib/preferences'
-const { ChevronDown, ChevronRight, Plus, AudioLines } = Icons
+import { isRunning, useSessions } from '../lib/sessions'
+import { useRun } from '../lib/automation'
+import { isWindows } from '../lib/platform'
+import type { Project } from '../lib/projects'
+const { PanelRight, Pencil, Music2, AudioLines } = Icons
 
-export type RightPanel = 'Usage' | 'Tools'
-export interface QuickAction { label: string; group: string; onSelect(): void; destructive?: boolean }
+const RUN_LABELS: Record<string, string> = { planning: 'Planning', running: 'Working', reviewing: 'Reviewing', paused: 'Paused', awaiting_approval: 'Needs approval' }
 
-const toolNames: Record<WorkspaceToolsSection, string> = { Resources: 'Resources', Stats: 'Run stats', Recovery: 'Interrupted runs', Changes: 'Change review', Connections: 'Connections' }
+/** Branch and change count for the open project, refreshed while the sidebar is showing. */
+function useRepo(path: string | undefined, active: boolean) {
+  const [repo, setRepo] = useState<{ branch: string; changed: number } | null>(null)
+  useEffect(() => {
+    setRepo(null)
+    if (!path || !active || !window.swarm) return
+    let alive = true
+    const load = () => { if (document.visibilityState === 'visible') void window.swarm!.git.status(path).then(next => { if (alive) setRepo(next) }).catch(() => undefined) }
+    load()
+    const timer = setInterval(load, 8000)
+    return () => { alive = false; clearInterval(timer) }
+  }, [path, active])
+  return repo
+}
 
-export default function RightSidebar({ open, panel, onPanel, section, onSection, onSettings, actions }: {
+function ProjectCard({ project, active, onSetup }: { project: Project | null; active: boolean; onSetup(): void }) {
+  const agents = useSessions(), run = useRun()
+  const repo = useRepo(project?.path, active)
+  const running = agents.filter(isRunning).length
+  const task = run && RUN_LABELS[run.status]
+  const rows = project ? [
+    ...(repo ? [['Branch', repo.branch], ['Changes', repo.changed ? `${repo.changed} file${repo.changed === 1 ? '' : 's'}` : 'Clean']] : []),
+    ['Agents', agents.length ? `${running} of ${agents.length} running` : 'None yet'],
+    ...(task ? [['Task', `${task} · ${run.tasks.filter(item => item.status === 'completed').length}/${run.tasks.length}`]] : [])
+  ] : []
+  return <VStack as="section" data-side-card data-project-card aria-label="Current project" gap={3}>
+    <Text data-stat-label>PROJECT</Text>
+    {project ? <>
+      <VStack gap={0.5}>
+        <Text data-project-name maxLines={1}>{project.name}</Text>
+        <Text data-project-where type="code" color="secondary" maxLines={1}>{project.path.replace(/^\/(?:Users|home)\/[^/]+/, '~')}</Text>
+      </VStack>
+      <dl data-side-rows>{rows.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+    </> : <>
+      <Text type="supporting" color="secondary">No project open.</Text>
+      <HStack><Button label="Open project" size="sm" variant="ghost" onClick={onSetup} /></HStack>
+    </>}
+  </VStack>
+}
+
+export default function RightSidebar({ open, onOpenChange, project, onSetup, showRail }: {
   open: boolean
   onOpenChange(open: boolean): void
-  panel: RightPanel
-  onPanel(panel: RightPanel): void
-  section: WorkspaceToolsSection | null
-  onSection(section: WorkspaceToolsSection | null): void
-  onSettings(section: string): void
-  actions: QuickAction[]
+  project: Project | null
+  onSetup(): void
+  showRail: boolean
 }) {
   const prefs = usePreferences()
-  const [actionsOpen, setActionsOpen] = useState(true)
-  const groups = [...new Set(actions.map(action => action.group))]
-  return <VStack as="aside" data-right-sidebar data-open={open} aria-label="Usage and workspace tools" height="100%">
-    {open && prefs.flowerEnabled && <AsciiFlower />}
+  // A widget switched on from the rail brings the sidebar with it, so the click is never a no-op.
+  const widget = (patch: Parameters<typeof setPreferences>[0], on: boolean) => { setPreferences(patch); if (on) onOpenChange(true) }
+  return <><VStack as="aside" data-right-sidebar data-open={open} aria-label="Project and usage" height="100%">
     {/* Stays mounted while collapsed so the spectrum keeps playing. */}
-    <VStack data-right-body hidden={!open} style={{ display: open ? 'flex' : 'none' }} height="100%">
-      <HStack data-right-head gap={2} vAlign="center" paddingInline={3} paddingBlock={2}>
-        <StackItem size="fill"><Segments label="Sidebar panel" options={[{ value: 'Usage' as RightPanel, label: 'Usage' }, { value: 'Tools' as RightPanel, label: 'Tools' }]} value={panel} onChange={onPanel} /></StackItem>
-      </HStack>
-      <VStack data-right-scroll gap={3} padding={3} style={{ overflowY: 'auto', minHeight: 0, flex: 1 }}>
-        <VStack hidden={panel !== 'Usage'} style={{ display: panel === 'Usage' ? undefined : 'none' }}><UsagePanel active={open && panel === 'Usage'} /></VStack>
-        <VStack gap={2} hidden={panel !== 'Tools'} style={{ display: panel === 'Tools' ? undefined : 'none' }}>
-          <VStack data-right-section gap={2}>
-            <button type="button" data-right-trigger aria-expanded={actionsOpen} onClick={() => setActionsOpen(value => !value)}>{actionsOpen ? <ChevronDown aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}<Text weight="medium">Add to workspace</Text></button>
-            {actionsOpen && <VStack gap={2}>{groups.map(group => <VStack key={group} gap={1}>
-              <Text data-stat-label>{group.toUpperCase()}</Text>
-              <HStack gap={1} wrap="wrap">{actions.filter(action => action.group === group).map(action => <Button key={action.label} label={action.label} size="sm" variant="ghost" icon={group === 'Agents' ? <Plus /> : undefined} style={action.destructive ? { color: 'var(--color-error)' } : undefined} onClick={action.onSelect} />)}</HStack>
-            </VStack>)}</VStack>}
-          </VStack>
-          {toolSections.map(name => <VStack key={name} data-right-section gap={2}>
-            <button type="button" data-right-trigger aria-expanded={section === name} onClick={() => onSection(section === name ? null : name)}>{section === name ? <ChevronDown aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}<Text weight="medium">{toolNames[name]}</Text></button>
-            {section === name && <VStack data-right-tool padding={1}><ToolSection section={name} onSettings={onSettings} /></VStack>}
-          </VStack>)}
-          <VStack data-right-section gap={2}>
-            <Text data-stat-label>WIDGETS</Text>
-            <VStack style={{ display: prefs.spectrumExpanded ? undefined : 'none' }}><Visualizer onCollapse={() => setPreferences({ spectrumExpanded: false })} /></VStack>
-            {!prefs.spectrumExpanded && <HStack><Button label="Spectrum" size="sm" variant="ghost" icon={<AudioLines />} onClick={() => setPreferences({ spectrumExpanded: true })} /></HStack>}
-            <SidebarTools />
-          </VStack>
-        </VStack>
-      </VStack>
+    <VStack data-right-body hidden={!open} gap={3} padding={3} style={{ display: open ? 'flex' : 'none', overflowY: 'auto', minHeight: 0 }} height="100%">
+      <ProjectCard project={project} active={open} onSetup={onSetup} />
+      <UsagePanel active={open} />
+      <VStack data-side-card style={{ display: prefs.spectrumExpanded ? undefined : 'none' }}><Visualizer onCollapse={() => setPreferences({ spectrumExpanded: false })} /></VStack>
+      {(prefs.scratchpadVisible || (prefs.spotifyVisible && !isWindows())) && <VStack data-side-card><SidebarTools /></VStack>}
     </VStack>
   </VStack>
+    {showRail && <nav data-widget-rail aria-label="Sidebar">
+      <button type="button" aria-label="Project and usage" title="Project and usage" aria-pressed={open} onClick={() => onOpenChange(!open)}><PanelRight aria-hidden="true" /></button>
+      <span data-rail-rule aria-hidden="true" />
+      <button type="button" aria-label="Notes" title="Notes" aria-pressed={prefs.scratchpadVisible} onClick={() => widget({ scratchpadVisible: !prefs.scratchpadVisible }, !prefs.scratchpadVisible)}><Pencil aria-hidden="true" /></button>
+      {!isWindows() && <button type="button" aria-label="Now playing" title="Now playing" aria-pressed={prefs.spotifyVisible} onClick={() => widget({ spotifyVisible: !prefs.spotifyVisible }, !prefs.spotifyVisible)}><Music2 aria-hidden="true" /></button>}
+      <button type="button" aria-label="Spectrum" title="Spectrum" aria-pressed={prefs.spectrumExpanded} onClick={() => widget({ spectrumExpanded: !prefs.spectrumExpanded }, !prefs.spectrumExpanded)}><AudioLines aria-hidden="true" /></button>
+    </nav>}
+  </>
 }

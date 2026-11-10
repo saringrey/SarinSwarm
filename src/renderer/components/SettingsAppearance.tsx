@@ -2,6 +2,9 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { HStack, Selector, Slider, Switch, Text, VStack } from '@astryxdesign/core'
 import Button from './ui/code-button'
 import Segments from './Segments'
+import ShaderEditor from './ShaderEditor'
+import SplashShader from './SplashShader'
+import { shaderStyles } from '../lib/live-shaders'
 import { Icons } from '../lib/icons'
 import { preferenceDefaults, previewPreferences, type Preferences } from '../lib/preferences'
 import { saveBody, readSetting, saveSetting, type ThemeId } from '../lib/storage'
@@ -37,7 +40,7 @@ type Tab = (typeof tabs)[number]
 const tabKeys: Record<Tab, (keyof Preferences)[]> = {
   Theme: ['backgroundColor', 'surfaceColor', 'accentColor', 'shaderColor', 'textColor', 'inkColor', 'bodyFont'],
   Surfaces: ['borderContrast', 'radius', 'panelRadius', 'glassBlur', 'controlOpacity', 'terminalBrightness'],
-  Background: ['flowerEnabled', 'flowerOpacity', 'flowerGlow', 'flowerPointer', 'nowPlayingGlow', 'shaderEnabled', 'shaderStyle', 'shaderIntensity', 'shaderSpeed', 'shaderPointer'],
+  Background: ['splashNightMode', 'flowerEnabled', 'flowerOpacity', 'flowerGlow', 'flowerPointer', 'nowPlayingGlow', 'shaderEnabled', 'shaderStyle', 'shaderSource', 'shaderIntensity', 'shaderSpeed', 'shaderPointer'],
   'Motion': ['animationSpeed', 'launchIntro', 'launchSound', 'setupAnimation', 'splashRim', 'soundCues', 'screensaverMinutes'],
   Experimental: ['dithering', 'ditherStrength']
 }
@@ -51,8 +54,8 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   </VStack>
 }
 
-export default function SettingsAppearance({ prefs, patch }: { prefs: Preferences; patch: (value: Partial<Preferences>) => void }) {
-  const [tab, setTab] = useState<Tab>('Theme')
+export default function SettingsAppearance({ prefs, patch, initialTab = 'Theme' }: { prefs: Preferences; patch: (value: Partial<Preferences>) => void; initialTab?: Tab }) {
+  const [tab, setTab] = useState<Tab>(initialTab)
   // Leaving Appearance never strands a hover preview.
   useEffect(() => () => previewPreferences(null), [])
   const [pane, setPane] = useState<PaneAppearance>(() => normalizePane(readSetting('launchAppearance', paneDefaults)))
@@ -167,12 +170,18 @@ export default function SettingsAppearance({ prefs, patch }: { prefs: Preference
         {toggle('Glow follows the pointer', 'flowerPointer')}
         {toggle('Glow takes on album art colours', 'nowPlayingGlow', 'While the Spotify widget is connected.')}
       </Group>
+      <Group title="LAUNCHER">
+        {toggle('Night mode', 'splashNightMode', 'Moonlit valley and dark controls in the launcher and workspace.')}
+      </Group>
       <Group title="SHADER">
         {toggle('Shader on chrome and launcher', 'shaderEnabled', 'Never paints over agent terminals.')}
-        <Selector label="Shader field" value={prefs.shaderStyle} options={[{ value: 'spectral', label: 'Spectral drape' }, { value: 'grain', label: 'Slow grain field' }, { value: 'contour', label: 'Contour lines' }]} onChange={value => patch({ shaderStyle: value as Preferences['shaderStyle'] })} />
+        <Selector label="Shader field" value={prefs.shaderStyle} options={[...shaderStyles]} onChange={value => patch({ shaderStyle: value as Preferences['shaderStyle'] })} />
         {slider('Shader intensity', 'shaderIntensity', 0, 1, 0.05, percent)}
         {slider('Shader speed', 'shaderSpeed', 0, 2, 0.05, value => `${value.toFixed(2)}×`)}
         {toggle('Shader reacts to pointer', 'shaderPointer')}
+        {prefs.shaderStyle !== 'custom' && <div data-shader-preview role="img" aria-label="Live shader preview"><SplashShader variant="preview" /></div>}
+        {prefs.shaderStyle === 'custom' && <ShaderEditor key={prefs.shaderSource} source={prefs.shaderSource} onApply={shaderSource => patch({ shaderSource, shaderEnabled: true })} />}
+        {prefs.shaderStyle === 'ghost' && <Text type="supporting" color="secondary">Silver mist pulses with the workspace visualizer when an audio source is active.</Text>}
       </Group>
     </>}
 

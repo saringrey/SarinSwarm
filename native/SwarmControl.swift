@@ -31,21 +31,70 @@ func targetPointer(_ event: CGEvent?, windowId: Int, origin: CGPoint, point: CGP
     return event
 }
 
+func windowEntry(_ item: [String: Any], details: Bool) -> [String: Any]? {
+    guard let id = item[kCGWindowNumber as String] as? Int,
+          let pid = item[kCGWindowOwnerPID as String] as? Int,
+          let bounds = item[kCGWindowBounds as String] as? [String: Any],
+          let frame = CGRect(dictionaryRepresentation: bounds as CFDictionary),
+          frame.width > 100, frame.height > 80,
+          (item[kCGWindowLayer as String] as? Int ?? 0) == 0 else { return nil }
+    var entry: [String: Any] = ["windowId": id, "pid": pid, "x": Double(frame.minX), "y": Double(frame.minY),
+                                "width": Double(frame.width), "height": Double(frame.height)]
+    if details {
+        let app = NSRunningApplication(processIdentifier: pid_t(pid))
+        entry["title"] = item[kCGWindowName as String] as? String ?? ""
+        entry["appName"] = app?.localizedName ?? item[kCGWindowOwnerName as String] as? String ?? "App"
+        entry["appPath"] = app?.bundleURL?.path ?? ""
+    }
+    return entry
+}
+
 func windows() -> [[String: Any]] {
     let entries = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-    return entries.compactMap { item in
-        guard let id = item[kCGWindowNumber as String] as? Int,
-              let pid = item[kCGWindowOwnerPID as String] as? Int,
-              let bounds = item[kCGWindowBounds as String] as? [String: Any],
-              let frame = CGRect(dictionaryRepresentation: bounds as CFDictionary),
-              frame.width > 100, frame.height > 80,
-              (item[kCGWindowLayer as String] as? Int ?? 0) == 0 else { return nil }
-        let app = NSRunningApplication(processIdentifier: pid_t(pid))
-        return ["windowId": id, "pid": pid, "title": item[kCGWindowName as String] as? String ?? "",
-                "appName": app?.localizedName ?? item[kCGWindowOwnerName as String] as? String ?? "App",
-                "appPath": app?.bundleURL?.path ?? "", "x": Double(frame.minX), "y": Double(frame.minY),
-                "width": Double(frame.width), "height": Double(frame.height)]
+    return entries.compactMap { windowEntry($0, details: true) }
+}
+
+// Input arrives at pointer rate. Asking the WindowServer for one window is far cheaper than
+// listing every window on the system (and every owning app) for each mouse move.
+func lookupWindow(_ id: Int) -> [String: Any]? {
+    let entries = CGWindowListCopyWindowInfo([.optionIncludingWindow], CGWindowID(id)) as? [[String: Any]] ?? []
+    return entries.compactMap { windowEntry($0, details: false) }.first(where: { ($0["windowId"] as? Int) == id })
+}
+
+// The AX element for a window stays valid while the window exists, so it is looked up once and
+// re-verified with one cheap call instead of walking the app's window list on every event.
+var axWindows: [Int: AXUIElement] = [:]
+func axWindow(_ application: AXUIElement, id: Int) -> AXUIElement? {
+    guard let getWindowNumber = getWindowNumber else { return nil }
+    if let cached = axWindows[id] {
+        var number = CGWindowID()
+        if getWindowNumber(cached, &number) == .success, number == CGWindowID(id) { return cached }
+        axWindows[id] = nil
     }
+    var rawWindows: CFTypeRef?
+    guard AXUIElementCopyAttributeValue(application, kAXWindowsAttribute as CFString, &rawWindows) == .success,
+          let candidates = rawWindows as? [AXUIElement] else { return nil }
+    for candidate in candidates {
+        var number = CGWindowID()
+        if getWindowNumber(candidate, &number) == .success, number == CGWindowID(id) {
+            if axWindows.count > 64 { axWindows.removeAll() }
+            axWindows[id] = candidate
+            return candidate
+        }
+    }
+    return nil
+}
+
+// Makes the selected sibling the app's focused window, touching AX only when it is not already.
+func focus(_ application: AXUIElement, _ selectedWindow: AXUIElement) -> Bool {
+    var focused: CFTypeRef?
+    if AXUIElementCopyAttributeValue(application, kAXFocusedWindowAttribute as CFString, &focused) == .success,
+       let current = focused, CFEqual(current, selectedWindow) { return true }
+    AXUIElementSetAttributeValue(application, kAXFocusedWindowAttribute as CFString, selectedWindow)
+    AXUIElementSetAttributeValue(selectedWindow, kAXMainAttribute as CFString, kCFBooleanTrue)
+    focused = nil
+    return AXUIElementCopyAttributeValue(application, kAXFocusedWindowAttribute as CFString, &focused) == .success
+        && focused.map { CFEqual($0, selectedWindow) } == true
 }
 
 let keys: [String: CGKeyCode] = ["Enter":36, "Tab":48, "Space":49, "Backspace":51, "Escape":53,
@@ -148,27 +197,27 @@ func handle(_ request: [String: Any]) throws -> Any {
     if mode == "permissions" { return ["accessibility": AXIsProcessTrusted()] }
     if mode == "windows" { return windows() }
     guard AXIsProcessTrusted() else { throw NSError(domain: "Swarm", code: 1, userInfo: [NSLocalizedDescriptionKey: "Enable Accessibility for Swarm to interact with mirrored apps."]) }
-    guard let id = request["windowId"] as? Int, let window = windows().first(where: { ($0["windowId"] as? Int) == id }), let pid = window["pid"] as? Int else {
+    guard let id = request["windowId"] as? Int, let window = lookupWindow(id), let pid = window["pid"] as? Int else {
         throw NSError(domain: "Swarm", code: 2, userInfo: [NSLocalizedDescriptionKey: "This window has closed. Choose another window."])
     }
     if let expectedPid = request["expectedPid"] as? Int, expectedPid != pid {
         throw NSError(domain: "Swarm", code: 2, userInfo: [NSLocalizedDescriptionKey: "This window belongs to a different app. Choose it again before controlling it."])
     }
-    // AppKit rejects the first document click while inactive; return focus after delivery.
-    // stdin blocks the main run loop; refresh AppKit's cached activation state.
-    RunLoop.current.run(until: Date().addingTimeInterval(0.001))
-    let foreground = NSWorkspace.shared.frontmostApplication
     let command = request["kind"] as? String == "key" && (request["modifiers"] as? [String] ?? []).contains("meta")
     let kindStr = request["kind"] as? String ?? ""
     let phaseStr = request["phase"] as? String ?? ""
-    let buttonInt = request["button"] as? Int ?? -1
     let click = kindStr == "pointer" && phaseStr == "down"
-    // Hover moves need no AX focus (perf, 60fps) — windowId fields scope them.
-    // Drags, scrolls, keys and menus must focus the selected sibling so input
-    // never lands in the wrong window of the same app ("controls ALL").
-    let isDrag = kindStr == "pointer" && phaseStr == "move" && buttonInt >= 0
+    // Hover and drag moves need no AX focus: the windowId fields scope them, and a drag's
+    // window was focused by its mouse-down. Scrolls, keys and menus focus the selected
+    // sibling so input never lands in the wrong window of the same app.
+    let isMove = kindStr == "pointer" && phaseStr == "move"
     let isScroll = kindStr == "scroll"
-    let focusWindow = click || isDrag || isScroll || ["key", "text", "menu"].contains(kindStr) || mode == "menu"
+    let focusWindow = click || isScroll || ["key", "text", "menu"].contains(kindStr) || mode == "menu"
+    // AppKit rejects the first document click while inactive; return focus after delivery.
+    // stdin blocks the main run loop; refresh AppKit's cached activation state, but not for
+    // moves, which arrive every frame and never switch apps.
+    if !isMove { RunLoop.current.run(until: Date().addingTimeInterval(0.001)) }
+    let foreground = isMove ? nil : NSWorkspace.shared.frontmostApplication
     let returnPid = request["returnPid"] as? Int
     let returnApp = returnPid.flatMap { NSRunningApplication(processIdentifier: pid_t($0)) } ?? foreground
     if focusWindow, let returnPid = returnPid,
@@ -185,39 +234,24 @@ func handle(_ request: [String: Any]) throws -> Any {
     }
     // Focus the selected sibling so input and menu actions reach this pane.
     let application = AXUIElementCreateApplication(pid_t(pid))
-    var selectedWindow: AXUIElement?
-    var rawWindows: CFTypeRef?
-    if AXUIElementCopyAttributeValue(application, kAXWindowsAttribute as CFString, &rawWindows) == .success,
-       let candidates = rawWindows as? [AXUIElement], let getWindowNumber = getWindowNumber {
-        for candidate in candidates {
-            var number = CGWindowID()
-            if getWindowNumber(candidate,&number) == .success, number == CGWindowID(id) {
-                selectedWindow = candidate
-                break
-            }
-        }
-    }
-    guard let selectedWindow = selectedWindow else {
+    let needsWindow = focusWindow || activate || mode == "resize" || mode == "caret"
+    let selectedWindow: AXUIElement? = needsWindow ? axWindow(application, id: id) : nil
+    if needsWindow && selectedWindow == nil {
         throw NSError(domain:"Swarm",code:2,userInfo:[NSLocalizedDescriptionKey:"This window has closed or no longer exposes its controls. Choose another window."])
     }
     if activate {
         NSRunningApplication(processIdentifier: pid_t(pid))?.activate(options: [])
         let deadline = Date().addingTimeInterval(1)
         while NSWorkspace.shared.frontmostApplication?.processIdentifier != pid_t(pid) && Date() < deadline {
-            RunLoop.current.run(until: Date().addingTimeInterval(0.01))
+            RunLoop.current.run(until: Date().addingTimeInterval(0.005))
         }
         guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid_t(pid) else {
             throw NSError(domain: "Swarm", code: 4, userInfo: [NSLocalizedDescriptionKey: "The app could not receive this shortcut. Try again."])
         }
     }
-    if focusWindow {
-        AXUIElementSetAttributeValue(application, kAXFocusedWindowAttribute as CFString, selectedWindow)
-        AXUIElementSetAttributeValue(selectedWindow, kAXMainAttribute as CFString, kCFBooleanTrue)
-        var focused: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(application,kAXFocusedWindowAttribute as CFString,&focused) == .success,
-              let focused = focused, CFEqual(focused,selectedWindow) else {
-            throw NSError(domain:"Swarm",code:4,userInfo:[NSLocalizedDescriptionKey:"This window could not receive keyboard focus. Select it again before controlling it."])
-        }
+    if focusWindow, let selectedWindow = selectedWindow, !focus(application, selectedWindow) {
+        axWindows[id] = nil
+        throw NSError(domain:"Swarm",code:4,userInfo:[NSLocalizedDescriptionKey:"This window could not receive keyboard focus. Select it again before controlling it."])
     }
     if mode == "caret" { return try caret(pid: pid) }
     if mode == "menu" || request["kind"] as? String == "menu" {
@@ -265,10 +299,10 @@ func handle(_ request: [String: Any]) throws -> Any {
             size.width = min(size.width,area.width);size.height = min(size.height,area.height)
             var origin = CGPoint(x:max(area.minX,min(point.x,area.maxX-size.width)),y:max(area.minY,min(point.y,area.maxY-size.height)))
             if origin != point, let position = AXValueCreate(.cgPoint,&origin) {
-                AXUIElementSetAttributeValue(selectedWindow,kAXPositionAttribute as CFString,position)
+                AXUIElementSetAttributeValue(selectedWindow!,kAXPositionAttribute as CFString,position)
             }
         }
-        guard let value = AXValueCreate(.cgSize, &size), AXUIElementSetAttributeValue(selectedWindow, kAXSizeAttribute as CFString, value) == .success else {
+        guard let value = AXValueCreate(.cgSize, &size), AXUIElementSetAttributeValue(selectedWindow!, kAXSizeAttribute as CFString, value) == .success else {
             throw NSError(domain: "Swarm", code: 5, userInfo: [NSLocalizedDescriptionKey: "This app does not allow its window to be resized."])
         }
         return ["ok": true]
@@ -352,7 +386,9 @@ func handle(_ request: [String: Any]) throws -> Any {
         if phase == "up", var click = clicks[clickKey] { click.held = false; clicks[clickKey] = click }
         post(event)
     }
-    if kind != "pointer" || request["phase"] as? String != "move" { usleep(20000) }
+    // Only an app switch needs the app to consume the event before focus returns to Swarm;
+    // keys, text, scrolls and moves go straight back so the next event is not held up.
+    if activate { usleep(20000) }
     return ["ok": true]
 }
 

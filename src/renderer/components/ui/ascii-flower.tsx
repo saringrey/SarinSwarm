@@ -1,5 +1,5 @@
 import {useEffect,useRef} from 'react'
-import {usePreferences,useSystemReducedMotion} from '../../lib/preferences'
+import {useThemedPreferences,useSystemReducedMotion} from '../../lib/preferences'
 import branch from '../../assets/botanical-branch.webp'
 import {useNowPlayingColor} from '../../lib/now-playing'
 
@@ -12,11 +12,11 @@ const MAX_PIXELS=1_400_000
 /** `paused` holds the last frame while panes cover the flower, so it costs nothing unseen. */
 export default function AsciiFlower({paused=false}:{paused?:boolean}) {
   const ref=useRef<HTMLCanvasElement>(null)
-  const {reducedMotion,animationSpeed,accentColor,backgroundColor,flowerGlow,flowerPointer,nowPlayingGlow}=usePreferences(),systemReduced=useSystemReducedMotion()
+  const {reducedMotion,animationSpeed,accentColor,backgroundColor,flowerGlow,flowerPointer,nowPlayingGlow,splashNightMode}=useThemedPreferences(),systemReduced=useSystemReducedMotion()
   const playing=useNowPlayingColor(),tint=nowPlayingGlow ? playing:undefined
   const still=reducedMotion||systemReduced||animationSpeed===0||paused
   useEffect(()=>{
-    const canvas=ref.current!,ctx=canvas.getContext('2d',{alpha:false})
+    const canvas=ref.current!,ctx=canvas.getContext('2d')
     if(!ctx)return
     let alive=true,frame=0,resizeFrame=0,last=0
     let paint:((time:number)=>void)|undefined
@@ -63,7 +63,8 @@ export default function AsciiFlower({paused=false}:{paused?:boolean}) {
       const spot=document.createElement('canvas');spot.width=width;spot.height=height
       const light=spot.getContext('2d')!
       paint=time=>{
-        ctx.globalAlpha=1;ctx.fillStyle=style.backgroundColor;ctx.fillRect(0,0,width,height)
+        // At night the glyphs float on the panel's glass, so the moonlit valley shows between them.
+        ctx.globalAlpha=1;if(splashNightMode)ctx.clearRect(0,0,width,height);else{ctx.fillStyle=style.backgroundColor;ctx.fillRect(0,0,width,height)}
         const wind=still?0:Math.sin(time*.45)*7
         lit.x+=(pointer.x-lit.x)*.12;lit.y+=(pointer.y-lit.y)*.12;lit.on+=((hovering&&flowerPointer?1:0)-lit.on)*.08
         ctx.globalAlpha=.16*(1+flowerGlow*(still?.6:.6+.4*Math.sin(time*.9)))
@@ -97,6 +98,6 @@ export default function AsciiFlower({paused=false}:{paused?:boolean}) {
     canvas.parentElement?.addEventListener('pointermove',move);canvas.parentElement?.addEventListener('pointerleave',leave);document.addEventListener('visibilitychange',visibility)
     image.onload=rebuild;image.onerror=()=>{canvas.dataset.flowerState='fallback'};image.src=branch
     return()=>{alive=false;stop();cancelAnimationFrame(resizeFrame);observer.disconnect();canvas.parentElement?.removeEventListener('pointermove',move);canvas.parentElement?.removeEventListener('pointerleave',leave);document.removeEventListener('visibilitychange',visibility);image.onload=null;image.onerror=null}
-  },[still,animationSpeed,accentColor,backgroundColor,flowerGlow,flowerPointer,tint])
+  },[still,animationSpeed,accentColor,backgroundColor,flowerGlow,flowerPointer,tint,splashNightMode])
   return <canvas ref={ref} data-ascii-flower data-flower-motion={still?'still':'sway'} aria-hidden="true"/>
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Button, Collapsible, HStack, IconButton, List, ListItem, Selector, StackItem, StatusDot, Text, VStack } from '@astryxdesign/core'
 import { Icons } from '../lib/icons'
 const { ArrowRight, Pause, Play, SlidersHorizontal, Square, Workflow, X } = Icons
@@ -7,6 +7,7 @@ import { clearRunSelection, selectRunTask, useHistoryError, useMirroredWindows, 
 import { useWorkspace } from '../lib/workspace'
 import { TaskDetails } from './WorkflowPane'
 import type { Project } from '../lib/projects'
+import { useNow } from '../lib/use-now'
 
 const taskFilters = ['open', 'failed', 'completed', 'all'] as const
 const activeRun = (status: string) => ['planning', 'running', 'reviewing', 'paused', 'awaiting_approval'].includes(status)
@@ -35,14 +36,9 @@ export default function InfoSidebar({ project, onClose, onSettings, onReveal, on
   const owner = task && run?.targets.find(item => item.id === task.targetId)
   const { notify } = useWorkspace()
   const [filter, setFilter] = useState<typeof taskFilters[number]>('open')
-  const [now, setNow] = useState(() => Date.now())
   const [busy, setBusy] = useState(false)
   const hasLiveAgents = agents.some(agent => isRunning(agent) || agent.state === 'starting')
-  useEffect(() => {
-    if (!hasLiveAgents) return
-    const timer = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(timer)
-  }, [hasLiveAgents])
+  const ticking = useNow(hasLiveAgents), now = ticking || Date.now()
 
   const tasks = run?.tasks ?? []
   const feedEvents = [...(run?.events ?? [])].slice(-14).reverse()

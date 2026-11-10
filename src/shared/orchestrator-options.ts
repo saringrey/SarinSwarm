@@ -29,10 +29,39 @@ export function filterConfiguredModels(models:ModelRecord[],providers:ProviderRe
 }
 /** Models a harness accepts by name even when no local config lists them; the CLI resolves each alias to the newest release. */
 const KNOWN_MODELS:Record<string,{value:string;label:string}[]>={
-  claude:[{value:'opus',label:'Claude Opus (latest)'},{value:'sonnet',label:'Claude Sonnet (latest)'},{value:'haiku',label:'Claude Haiku (latest)'}]
+  claude:[{value:'fable',label:'Claude Fable (latest)'},{value:'opus',label:'Claude Opus (latest)'},{value:'sonnet',label:'Claude Sonnet (latest)'},{value:'haiku',label:'Claude Haiku (latest)'}]
 }
 export function coordinatorModels(command:string,models:ModelRecord[]):{value:string;label:string}[] {
   const listed=models.filter(model=>command==='opencode'||model.provider===families[command]).map(model=>({value:command==='opencode'?model.id:model.name,label:command==='opencode'?`${model.name} · ${model.provider}`:model.name}))
   const known=(KNOWN_MODELS[command]??[]).filter(model=>!listed.some(item=>item.value===model.value))
   return [{value:'',label:'Configured CLI default'},...known,...listed]
+}
+
+/** Claude Code `--effort` / CLAUDE_CODE_EFFORT_LEVEL values. Which levels a model accepts is decided by the CLI. */
+export const EFFORT_LEVELS = ['low','medium','high','xhigh','max'] as const
+export type EffortLevel = typeof EFFORT_LEVELS[number]
+/** `auto` picks a level per role; `default` leaves the CLI's own setting alone. */
+export type EffortChoice = 'auto' | 'default' | EffortLevel
+export const EFFORT_CHOICES: readonly EffortChoice[] = ['auto','default',...EFFORT_LEVELS]
+export const isEffortChoice = (value: unknown): value is EffortChoice => typeof value === 'string' && (EFFORT_CHOICES as readonly string[]).includes(value)
+export const EFFORT_OPTIONS: {value:EffortChoice;label:string}[] = [
+  {value:'auto',label:'Auto by role (recommended)'},
+  {value:'default',label:'Configured CLI default'},
+  {value:'low',label:'Low · quick, well-scoped work'},
+  {value:'medium',label:'Medium'},
+  {value:'high',label:'High'},
+  {value:'xhigh',label:'Extra high · long unattended builds'},
+  {value:'max',label:'Max · slowest, most tokens'}
+]
+/** What a Claude agent is doing in a run: a worker role, or the coordinator planning or integrating. */
+export type EffortPhase = 'plan' | 'integrate' | 'planner' | 'builder' | 'debugger' | 'reviewer' | 'scout'
+/**
+ * The effort a Claude agent runs at. Auto keeps quick read-only scouting cheap, gives planning and review
+ * a full think, and saves extra high for the long unattended implementation and integration work where
+ * Fable-class models gain from it. Undefined means "send nothing and let the CLI decide".
+ */
+export function effortFor(choice: EffortChoice | undefined, phase: EffortPhase): EffortLevel | undefined {
+  if (choice === 'default') return undefined
+  if (choice && choice !== 'auto') return choice
+  return phase === 'scout' ? 'low' : phase === 'builder' || phase === 'debugger' || phase === 'integrate' ? 'xhigh' : 'high'
 }

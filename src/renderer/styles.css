@@ -11126,31 +11126,35 @@ button[aria-haspopup="dialog"]:hover:not(:disabled) {
 /* ── Right sidebar: usage and workspace tools ────────────────────────── */
 [data-right-sidebar] {
   flex: 0 0 auto;
-  width: var(--swarm-right-rail, 340px);
+  width: var(--swarm-right-rail, 288px);
   min-width: 0;
-  background: linear-gradient(200deg, var(--color-spring-glass), var(--color-spring-well));
+  background: var(--color-background-surface);
   border-inline-start: var(--border-width) solid var(--color-spring-line);
   transition: width var(--duration-medium) ease;
 }
 [data-right-sidebar][data-open="false"] { width: 0; border-inline-start: 0; overflow: hidden; }
-[data-right-head] { border-block-end: var(--border-width) solid var(--color-spring-line); flex-shrink: 0; }
-[data-right-section] { border-block-end: var(--border-width) solid var(--color-spring-line); padding-block-end: var(--spacing-2); }
-[data-right-trigger] {
-  display: flex; align-items: center; gap: var(--spacing-2); width: 100%;
-  padding: var(--spacing-1) 0; border: 0; background: transparent; color: var(--color-text-primary);
-  font: inherit; cursor: pointer; text-align: start;
+/* Sidebar widgets: flat cards, one hairline, nothing that glows. */
+[data-side-card] {
+  flex-shrink: 0;
+  min-width: 0;
+  padding: var(--spacing-3);
+  border: var(--border-width) solid var(--color-spring-line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--color-text-primary) 3%, transparent);
 }
-[data-right-trigger]:hover { color: var(--color-accent); }
-[data-right-trigger]:focus-visible { outline: var(--focus-outline-width) solid var(--color-spring-mint); outline-offset: 2px; }
-[data-right-tool] { min-width: 0; font-size: var(--font-size-sm); }
-[data-right-tool] :is(.astryx-heading) { font-size: var(--font-size-base); }
-[data-usage-tile] {
-  flex: 1 1 80px; min-width: 0; padding: var(--spacing-2) var(--spacing-3);
-  border: var(--border-width) solid var(--color-spring-line); border-radius: var(--radius-spring-control);
-  background: color-mix(in srgb, var(--color-spring-forest) 45%, transparent);
-}
-[data-usage-chart] { color: var(--color-accent); padding: var(--spacing-2); border: var(--border-width) solid var(--color-spring-line); border-radius: var(--radius-spring-control); background: color-mix(in srgb, var(--color-spring-forest) 40%, transparent); }
-[data-usage-share] { height: 6px; border-radius: var(--radius-full); background: color-mix(in srgb, var(--color-text-primary) 10%, transparent); overflow: hidden; }
+[data-side-card] [data-sidebar-tools] { padding: 0 !important; }
+[data-side-card] [data-sidebar-tools] > :first-child { border-top: 0 !important; padding-block-start: 0 !important; }
+[data-project-name] { font-size: 15px !important; font-weight: 600; color: var(--color-text-primary) !important; }
+[data-project-where] { font-size: 11px !important; }
+[data-side-rows] { display: grid; gap: 6px; margin: 0; }
+[data-side-rows] > div { display: flex; justify-content: space-between; gap: var(--spacing-3); font-size: 12px; }
+[data-side-rows] dt { flex-shrink: 0; color: var(--color-text-secondary); }
+[data-side-rows] dd { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-family-code); color: var(--color-text-primary); }
+[data-usage-total] { font-size: 30px !important; font-weight: 500; line-height: 1; letter-spacing: -.02em; color: var(--color-text-primary) !important; }
+[data-usage-chart] { color: var(--color-accent); }
+[data-astryx-theme="swarm"] [data-usage-panel] [data-splash-segment] > .astryx-button { padding-inline: 2px !important; font-size: 12px !important; }
+[data-usage-split] > * { flex: 1; min-width: 0; }
+[data-usage-share] { height: 4px; border-radius: var(--radius-full); background: color-mix(in srgb, var(--color-text-primary) 10%, transparent); overflow: hidden; }
 [data-usage-share] > span { display: block; height: 100%; border-radius: inherit; background: var(--color-accent); transition: width var(--duration-slow) ease; }
 @media (max-width: 900px) { [data-right-sidebar][data-open="true"] { position: absolute; inset-block: 0; inset-inline-end: 0; z-index: 5; } }
 
@@ -11256,12 +11260,9 @@ button[aria-haspopup="dialog"]:hover:not(:disabled) {
 }
 
 /* ASCII flower behind the right sidebar and the task composer. */
-[data-right-sidebar] { position: relative; isolation: isolate; overflow: hidden; }
-[data-right-sidebar] > [data-ascii-flower],
+[data-right-sidebar] { position: relative; overflow: hidden; }
 [data-mission-deck] > [data-ascii-flower] { position: absolute; inset: 0; z-index: 0; opacity: calc(var(--opacity-botanical) * .9); }
-[data-right-sidebar] > :not([data-ascii-flower]),
 [data-mission-deck] > :not([data-ascii-flower]) { position: relative; z-index: 1; }
-[data-right-body] { background: rgb(0 0 0 / .35); }
 [data-mission-deck][data-spring-photo] { background-color: transparent !important; overflow: visible !important; }
 [data-task-box] textarea { background: rgb(0 0 0 / .45); backdrop-filter: blur(2px); }
 
@@ -11343,3 +11344,278 @@ button[aria-haspopup="dialog"]:hover:not(:disabled) {
 :root [data-launch-screen] [data-setup-surface] [data-splash-pair] [data-splash-field] { align-self: stretch; } :root [data-launch-screen] [data-setup-surface] [data-splash-pair] [data-splash-field] > :last-child { flex: 1; display: flex; align-items: center; }
 #mission-composer-body, [data-dispatch-dock] { overflow: visible !important; }
 :root [data-launch-screen] [data-setup-surface] [data-splash-pair] [data-splash-field] > :last-child > * { flex: 1; min-width: 0; }
+
+[data-twilight-backdrop] {
+  position: fixed;
+  inset: 0;
+  isolation: isolate;
+  pointer-events: none;
+  background: #080710;
+  --color-splash-shade: rgb(6 4 13 / 23%);
+}
+
+[data-landscape-light="moon"] img { filter: url(#twilight-valley-grade); }
+[data-twilight-workspace] [data-swarm-workspace] { background: transparent !important; }
+[data-astryx-theme="swarm"] [data-twilight-workspace] [data-sidebar-surface] {
+  background: rgb(9 7 17 / 52%) !important;
+}
+[data-astryx-theme="swarm"] [data-twilight-workspace] [data-sidebar-surface]::before,
+[data-astryx-theme="swarm"] [data-twilight-workspace] [data-sidebar-surface]::after { display: none; }
+[data-twilight-workspace] [data-widget-rail] { background: rgb(9 7 17 / 76%); }
+
+[data-splash-night-switch] { -webkit-app-region: no-drag; }
+[data-splash-night="true"] [data-splash-night-switch] { color: #e6dfff; }
+/* Moonlit lettering: present, but the valley stays the brightest thing in the dark. */
+[data-splash-night="true"] [data-splash-wordmark] svg { opacity: .5; }
+
+/* The night valley lives in the twilight backdrop behind the launcher, so the launcher's own surface must let it through. */
+[data-launch-screen][data-splash-night="true"] .astryx-layout-content { background: transparent !important; }
+
+[data-splash-night="true"] {
+  --color-splash-panel: rgb(10 11 26 / 74%);
+  --gradient-splash-panel: linear-gradient(145deg, rgb(56 43 91 / 34%), transparent 75%);
+  --color-splash-border: #635a85;
+}
+
+:root [data-splash-night="true"] [data-setup-surface] {
+  --launch-glass-ink: #f0ebff;
+  --launch-glass-quiet: #c6bedc;
+  --launch-glass-fill: #17182c;
+  --launch-glass-fill-hover: #30294b;
+  --launch-glass-edge: #4e4669;
+  --launch-glass-well: #0d1020;
+}
+
+:root [data-splash-night="true"] [data-setup-surface] [data-splash-footer] .astryx-button:is([data-variant="primary"], [data-metal-variant="primary"]) {
+  color: #e9e1ff !important;
+  background: #292341 !important;
+  border-color: #a498d8 !important;
+  box-shadow: 0 0 18px rgb(164 152 216 / 21%) !important;
+  animation: none !important;
+}
+
+:root [data-splash-night="true"] [data-setup-surface] [data-splash-footer] .astryx-button:is([data-variant="primary"], [data-metal-variant="primary"]):hover:not(:disabled):not([aria-disabled="true"]) {
+  background: #3d345b !important;
+}
+
+[data-shader-blend="screen"] {
+  background: none;
+  mix-blend-mode: screen;
+  opacity: 1;
+}
+[data-shader-blend="screen"]::after { display: none; }
+[data-shader-blend="screen"][data-shader-status="fallback"] canvas { visibility: hidden; }
+
+[data-widget-rail] {
+  flex: 0 0 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-height: 0;
+  padding: 8px 0;
+  border-inline-start: 1px solid var(--color-spring-line);
+  background: var(--color-background-surface);
+}
+[data-widget-rail] button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  color: var(--color-text-secondary);
+  background: transparent;
+  cursor: pointer;
+  opacity: .72;
+  transition: color var(--duration-fast) ease, background-color var(--duration-fast) ease, opacity var(--duration-fast) ease;
+}
+[data-widget-rail] button svg { width: 16px; height: 16px; }
+[data-widget-rail] button:hover { opacity: 1; color: var(--color-text-primary); background: color-mix(in srgb, var(--color-text-primary) 8%, transparent); }
+[data-widget-rail] button[aria-pressed="true"] { opacity: 1; color: var(--color-accent); }
+[data-widget-rail] button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+[data-rail-rule] { width: 16px; height: 1px; margin-block: 4px; background: var(--color-spring-line); }
+@media (max-width: 900px) {
+  [data-right-sidebar][data-open="true"] { inset-inline-end: 40px; }
+}
+[data-shader-editor] { grid-column: 1 / -1; min-width: 0; }
+[data-shader-editor] :is(textarea, pre) { font-family: var(--font-family-mono, monospace); }
+[data-shader-editor] pre { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--color-error); }
+
+[data-shader-preview] {
+  position: relative;
+  isolation: isolate;
+  grid-column: 1 / -1;
+  min-height: 96px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-container);
+  background: #080913;
+}
+
+.pane-terminal-surface { position: relative; width: 100%; height: 100%; }
+.pane-terminal-surface:has(> [data-pane-wallpaper]) { background: #080910; }
+[data-pane-wallpaper] { position: absolute; inset: 0; pointer-events: none; background-size: cover; background-position: center; }
+[data-wallpaper-picker] { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; }
+[data-wallpaper-picker] button {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+  padding: 4px 4px 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-container);
+  color: var(--color-text-secondary);
+  background: var(--color-background-muted);
+  font: inherit;
+  cursor: pointer;
+}
+[data-wallpaper-picker] button:is(:hover, [aria-pressed="true"]) { border-color: var(--color-accent); color: var(--color-text-primary); }
+[data-wallpaper-picker] button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--color-accent); }
+[data-wallpaper-picker] button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+[data-wallpaper-thumbnail] { position: relative; height: 46px; overflow: hidden; border-radius: max(2px, calc(var(--radius-container) - 2px)); background: #090912; }
+[data-pane-wallpaper="grid"] {
+  background-image:
+    linear-gradient(#7973a226 1px, transparent 1px),
+    linear-gradient(90deg, #7973a226 1px, transparent 1px),
+    radial-gradient(ellipse at 65% 0%, #231d39, #080810 70%);
+  background-size: 24px 24px, 24px 24px, cover;
+}
+[data-pane-wallpaper="fog"] {
+  background-image:
+    radial-gradient(ellipse at 18% 5%, #4d325879, transparent 58%),
+    radial-gradient(ellipse at 85% 95%, #33284e, #0b0915 63%);
+}
+[data-pane-wallpaper="stars"] {
+  background-image:
+    radial-gradient(circle at 23px 19px, #ccd9f3 0 1px, transparent 1.5px),
+    radial-gradient(circle at 49px 58px, #a0b6e1 0 .65px, transparent 1.3px),
+    radial-gradient(ellipse at 65% 30%, #22203d, #0a0c18 75%);
+  background-position: 0 0, 11px 6px, center;
+  background-size: 83px 71px, 117px 96px, cover;
+}
+[data-pane-wallpaper="aurora"] {
+  background-image:
+    radial-gradient(ellipse at 65% -18%, transparent 35%, #52876e70 50%, transparent 66%),
+    radial-gradient(ellipse at 16% 12%, #332b57, #09171a 67%);
+}
+
+/* ── Night mode workspace: every surface is moonlit glass over the night valley ──
+   No backdrop-filter here: these panels sit inside isolated stacking contexts, so a
+   blur would sample an empty backdrop and paint the panels black. */
+[data-twilight-workspace] {
+  --twilight-glass: rgb(12 10 26 / 58%);
+  --twilight-glass-strong: rgb(11 9 24 / 72%);
+  --twilight-pane: rgb(13 10 30 / 76%);
+}
+[data-astryx-theme="swarm"] [data-twilight-workspace] .swarm-dock { --dv-group-view-background-color: transparent; }
+[data-twilight-workspace] .swarm-dock .dv-tabs-and-actions-container { background-color: var(--twilight-glass-strong) !important; }
+[data-astryx-theme="swarm"] [data-twilight-workspace] [data-workspace-header] {
+  background: var(--twilight-glass-strong) !important;
+}
+[data-twilight-workspace] [data-right-sidebar] {
+  background: var(--twilight-glass);
+}
+[data-twilight-workspace] [data-right-body] { background: transparent; }
+[data-twilight-workspace] [data-widget-rail] { background: var(--twilight-glass-strong); }
+[data-twilight-workspace] [data-dispatch-dock] {
+  background: var(--twilight-glass);
+}
+[data-twilight-workspace] [data-mission-deck] { background-color: transparent !important; backdrop-filter: none; }
+[data-twilight-workspace] [data-task-box] textarea { background: rgb(8 7 20 / 58%); }
+
+/* ── Polish pass ──────────────────────────────────────────────────────────────
+   Refinements on top of the existing design: no new surfaces, colours or layout,
+   only states, alignment, legibility and feedback. Each rule is scoped to what it fixes. */
+
+/* Numbers that tick (timers, counters, token totals) keep their width instead of jittering. */
+:is([data-pane-elapsed], [data-stat-value], [data-splash-step], [data-usage-panel] [data-type="code"], .key-cap) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Headings break into even lines; body copy avoids a lone last word. */
+:is(h1, h2, h3, [data-splash-heading], .astryx-heading) { text-wrap: balance; }
+:is(p, [data-type="supporting"]) { text-wrap: pretty; }
+
+/* Disabled controls read as disabled everywhere, not only where a component remembered to say so. */
+:where(button, [role="button"], [role="tab"], [role="option"], input, select, textarea):is(:disabled, [aria-disabled="true"]) { cursor: not-allowed; }
+
+/* A pressed button gives way slightly, so a click lands with a tactile response. */
+@media (prefers-reduced-motion: no-preference) {
+  .astryx-button:not([data-metal-button]):not([data-metal-icon-button]) { transition-property: background-color, border-color, color, box-shadow, transform, opacity; }
+  .astryx-button:not([data-metal-button]):not([data-metal-icon-button]):active:not(:disabled):not([aria-disabled="true"]) { transform: translateY(0.5px) scale(0.985); }
+}
+
+/* Text fields show focus with the accent ring the buttons use, instead of only a border tint. */
+:where(.astryx-field, .astryx-text-input, [data-splash-row]) :is(input, textarea):focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent, var(--color-accent)) 70%, transparent);
+  outline-offset: 1px;
+}
+
+/* Launcher card: the project path no longer touches the field edge, and the harness picker lines up
+   under its label and fills the column like the project field above it. */
+[data-setup-surface] [data-splash-row] input { padding-inline: 6px; }
+:root [data-launch-screen] [data-setup-surface] [data-splash-pair] [data-splash-field] > .astryx-field:last-child { align-items: stretch; justify-content: center; }
+:root [data-launch-screen] [data-setup-surface] [data-splash-pair] [data-splash-field] .astryx-selector { width: 100%; }
+/* The small caps labels sit on moving glass; give them a hair more weight and a soft halo to stay legible. */
+[data-launch-screen] [data-setup-surface] [data-splash-label] { font-weight: 600; text-shadow: 0 1px 6px rgb(0 0 0 / 35%); }
+
+/* The launcher's "pick a folder first" message was red text on translucent red over a painting.
+   It is now a tinted plate with legible text, and it slides in instead of appearing abruptly. */
+:root [data-launch-screen] [data-setup-surface] [data-splash-problem] {
+  background: color-mix(in srgb, var(--color-error) 78%, rgb(20 4 8)) !important;
+  border-color: color-mix(in srgb, var(--color-error) 70%, white) !important;
+  color: #fff !important;
+  font-weight: 500;
+  text-shadow: none;
+}
+
+/* Inline error and success lines (ui/feedback.tsx). */
+[data-inline-message] {
+  display: inline-flex !important;
+  align-items: flex-start;
+  gap: 6px;
+  max-width: 100%;
+  padding: 6px 10px;
+  border-radius: var(--radius-spring-control, 8px);
+  border: var(--border-width, 1px) solid;
+  overflow-wrap: anywhere;
+}
+/* Tints are mixed toward the theme's own text colour, so they stay legible on light, dark and night surfaces. */
+[data-inline-message="error"] {
+  color: color-mix(in srgb, var(--color-error) 45%, var(--color-text-primary)) !important;
+  background: color-mix(in srgb, var(--color-error) 14%, transparent);
+  border-color: color-mix(in srgb, var(--color-error) 45%, transparent);
+}
+[data-inline-message="success"] {
+  color: color-mix(in srgb, var(--color-success) 45%, var(--color-text-primary)) !important;
+  background: color-mix(in srgb, var(--color-success) 16%, transparent);
+  border-color: color-mix(in srgb, var(--color-success) 45%, transparent);
+}
+[data-inline-message-icon] { flex: none; margin-block-start: 0.2em; }
+
+/* Loading placeholders (ui/feedback.tsx). */
+[data-skeleton] { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+[data-skeleton-tiles] { display: flex; gap: var(--spacing-2, 8px); }
+[data-skeleton-block] {
+  display: block;
+  border-radius: 6px;
+  background-color: color-mix(in srgb, var(--color-text-primary) 9%, transparent);
+  background-image: linear-gradient(100deg, transparent 20%, color-mix(in srgb, var(--color-text-primary) 10%, transparent) 50%, transparent 80%);
+  background-size: 220% 100%;
+  background-repeat: no-repeat;
+}
+[data-skeleton-block="line"] { height: 10px; }
+[data-skeleton-block="tile"] { flex: 1; height: 58px; }
+[data-skeleton-block="chart"] { height: 48px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-inline-message], [data-launch-screen] [data-setup-surface] [data-splash-problem] { animation: swarm-feedback-in var(--duration-fast, 160ms) ease-out both; }
+  [data-skeleton-block] { animation: swarm-skeleton 1.4s ease-in-out infinite; }
+}
+@keyframes swarm-feedback-in { from { opacity: 0; transform: translateY(-3px); } }
+@keyframes swarm-skeleton { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+
+/* Long names and paths truncate inside their row rather than pushing controls out of it. */
+:is([data-pane-branch], [data-orchestrator-summary], [data-splash-step]) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

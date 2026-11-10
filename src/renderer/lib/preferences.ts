@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { readSetting, saveSetting } from './storage'
+import { defaultShaderSource, shaderSourceLimit, shaderStyles, type ShaderStyle } from './live-shaders'
 import { presets, type AgentPreset } from './sessions'
 
 export interface Preferences {
@@ -26,7 +27,8 @@ export interface Preferences {
   accentColor: string
   shaderColor: string
   shaderEnabled: boolean
-  shaderStyle: 'spectral' | 'grain' | 'contour'
+  shaderStyle: ShaderStyle
+  shaderSource: string
   shaderIntensity: number
   shaderSpeed: number
   shaderPointer: boolean
@@ -46,6 +48,8 @@ export interface Preferences {
   startupVersion: 1
   metricsVersion: 1
   paletteVersion: 1
+  widgetsVersion: 1
+  splashNightMode: boolean
   setupAnimation: boolean
   setupSpeed: number
   setupDetail: number
@@ -83,13 +87,14 @@ export interface Preferences {
 }
 export const preferenceDefaults: Preferences = {
   uiScale: 0.95, interfaceFontSize: 13, navigation: 'expanded', toolbarLabels: false,
-  spectrumExpanded: false, audioDisplay: 'spectrum', scratchpadVisible:true,checklistVisible:true,timerVisible:true,spotifyVisible:true,spotifyConnected:false, iconAnimation: false,
+  spectrumExpanded: false, audioDisplay: 'spectrum', scratchpadVisible:false,checklistVisible:true,timerVisible:true,spotifyVisible:false,spotifyConnected:false, iconAnimation: false,
   density: 'compact', reducedMotion: false, effects: false, borderContrast: 0.08, radius: 6,
   terminalBrightness: 3, backgroundColor:'#050907',surfaceColor:'#0c1410',accentColor:'#4f9567',shaderColor:'#77b68f',
-  shaderEnabled:true,shaderStyle:'spectral',shaderIntensity:0.72,shaderSpeed:1,shaderPointer:true,dithering:false,ditherStrength:0.1,animationSpeed:1,
+  shaderEnabled:true,shaderStyle:'spectral',shaderSource:defaultShaderSource,shaderIntensity:0.72,shaderSpeed:1,shaderPointer:true,dithering:false,ditherStrength:0.1,animationSpeed:1,
   fontFamily: 'system', fontSize: 13, lineHeight: 1.4,
   cursorStyle: 'bar', cursorBlink: true, scrollback: 5000,
-  defaultCount: 4, defaultHarness: 'zsh', defaultCommand: '', startup: 'setup', startupVersion: 1, metricsVersion: 1, paletteVersion: 1,
+  defaultCount: 4, defaultHarness: 'zsh', defaultCommand: '', startup: 'setup', startupVersion: 1, metricsVersion: 1, paletteVersion: 1, widgetsVersion: 1,
+  splashNightMode: false,
   setupAnimation: true, setupSpeed: 1, setupDetail: 36,
   paneArrangement: 'balanced', textColor: '#f1f3f9', inkColor: '#d0e0b2', bodyFont: 'system',
   glassBlur: 18, controlOpacity: 88, panelRadius: 20,
@@ -109,7 +114,10 @@ const hex = (value: unknown, fallback: string) => typeof value === 'string' && /
  *  face value even when it happens to equal an old default. */
 const legacyMetrics = { uiScale: 1.1, interfaceFontSize: 14, density: 'comfortable', borderContrast: 0.12, radius: 8 } as const
 export function normalizePreferences(value: unknown): Preferences {
-  const stored = value && typeof value === 'object' ? value as Partial<Preferences> : {}
+  const saved = value && typeof value === 'object' ? value as Partial<Preferences> : {}
+  // The right sidebar became project and usage only. Widgets that were merely on by default step
+  // back once; Spotify stays if it was actually connected. Later choices are taken at face value.
+  const stored = saved.widgetsVersion === 1 ? saved : { ...saved, scratchpadVisible: false, spectrumExpanded: false, spotifyVisible: saved.spotifyConnected === true }
   const p = stored.metricsVersion === 1 ? stored : {
     ...stored,
     uiScale: stored.uiScale === legacyMetrics.uiScale ? undefined : stored.uiScale,
@@ -142,7 +150,8 @@ export function normalizePreferences(value: unknown): Preferences {
     accentColor:color('accentColor'),
     shaderColor:color('shaderColor'),
     shaderEnabled:typeof p.shaderEnabled==='boolean' ? p.shaderEnabled:d.shaderEnabled,
-    shaderStyle:p.shaderStyle==='grain'||p.shaderStyle==='contour' ? p.shaderStyle:d.shaderStyle,
+    shaderStyle:shaderStyles.some(style => style.value === p.shaderStyle) ? p.shaderStyle! : d.shaderStyle,
+    shaderSource:typeof p.shaderSource === 'string' && p.shaderSource.trim() && p.shaderSource.length <= shaderSourceLimit ? p.shaderSource : d.shaderSource,
     shaderIntensity:clamp(p.shaderIntensity,d.shaderIntensity,0,1),
     shaderSpeed:clamp(p.shaderSpeed,d.shaderSpeed,0,2),
     shaderPointer:typeof p.shaderPointer==='boolean' ? p.shaderPointer:d.shaderPointer,
@@ -163,6 +172,8 @@ export function normalizePreferences(value: unknown): Preferences {
     startupVersion: 1,
     metricsVersion: 1,
     paletteVersion: 1,
+    widgetsVersion: 1,
+    splashNightMode: p.splashNightMode === true,
     setupAnimation: typeof p.setupAnimation === 'boolean' ? p.setupAnimation : d.setupAnimation,
     setupSpeed: clamp(p.setupSpeed, d.setupSpeed, 0.25, 2),
     setupDetail: Math.round(clamp(p.setupDetail, d.setupDetail, 20, 52)),
@@ -204,6 +215,33 @@ export function previewPreferences(patch: Partial<Preferences> | null): void {
   listeners.forEach(fn => fn())
 }
 export function usePreferences(): Preferences { return useSyncExternalStore(subscribePreferences, getPreferences) }
+
+/**
+ * Night mode swaps the user's day palette for a moonlit one everywhere colour is
+ * read straight from preferences: the theme tokens, the header shader and the
+ * ASCII botanicals. Their saved day colours are left untouched.
+ */
+export function nightPalette(preferences: Preferences): Preferences {
+  if (!preferences.splashNightMode) return preferences
+  return {
+    ...preferences,
+    backgroundColor: '#080710',
+    surfaceColor: '#12101c',
+    accentColor: '#b4a5ed',
+    shaderColor: '#8f86d6',
+    textColor: '#f1efff',
+    inkColor: '#dfd6ff'
+  }
+}
+let themedSource: Preferences | undefined
+let themed: Preferences | undefined
+const getThemedPreferences = () => {
+  const current = getPreferences()
+  if (current !== themedSource) { themedSource = current; themed = nightPalette(current) }
+  return themed!
+}
+/** Preferences as they should be painted, with night mode's palette applied. */
+export function useThemedPreferences(): Preferences { return useSyncExternalStore(subscribePreferences, getThemedPreferences) }
 const motionQuery = '(prefers-reduced-motion: reduce)'
 const subscribeSystemMotion = (notify: () => void) => {
   const media = window.matchMedia(motionQuery)

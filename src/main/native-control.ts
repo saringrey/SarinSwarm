@@ -19,6 +19,17 @@ export function validateNativeInput(raw: unknown): NativeInput {
   return input
 }
 
+function coalescable(input: NativeInput): boolean { return input.kind === 'scroll' || (input.kind === 'pointer' && input.phase === 'move') }
+function sameModifiers(a: NativeInput, b: NativeInput): boolean { return [...a.modifiers ?? []].sort().join() === [...b.modifiers ?? []].sort().join() }
+function mergeable(waiting: NativeInput, input: NativeInput): boolean {
+  return waiting.kind === input.kind && sameModifiers(waiting, input) && (input.kind === 'scroll' || (waiting.button ?? -1) === (input.button ?? -1))
+}
+function merge(waiting: NativeInput, input: NativeInput): NativeInput {
+  if (input.kind !== 'scroll') return input
+  const add = (axis: 'deltaX'|'deltaY') => Math.max(-2000, Math.min(2000, (waiting[axis] ?? 0) + (input[axis] ?? 0)))
+  return { ...input, deltaX: add('deltaX'), deltaY: add('deltaY') }
+}
+
 /** native/SwarmControl.swift on macOS, native/swarm-control-win.c on Windows; same line protocol. */
 export function helperName(platform: string = process.platform): string { return platform === 'win32' ? 'swarm-control.exe' : 'swarm-control' }
 
@@ -172,12 +183,54 @@ export class NativeControl {
       const buttons=this.held.get(owner)??new Map<string,NativeInput>()
       buttons.set(key,input);this.held.set(owner,buttons)
     }
-    await this.request({ ...input, mode: 'input', returnPid, expectedPid:this.allowed.get(input.windowId) })
+    if (!owner && coalescable(input)) return this.coalesce(input, returnPid)
+    this.flush(input.windowId)
+    await this.dispatch(input, returnPid)
     // Failed dispatch may already have reached the app; keep the lease until a confirmed up.
     if(input.kind==='pointer'&&input.phase==='up') {
       if(owner)this.held.get(owner)?.delete(key)
       else this.manualButtons.get(input.windowId)?.delete(button)
     }
+  }
+  private dispatch(input: NativeInput, returnPid?: number): Promise<void> {
+    return this.request({ ...input, mode: 'input', returnPid, expectedPid:this.allowed.get(input.windowId) })
+  }
+  // A trackpad sends pointer moves and scrolls faster than the helper posts them. Each window keeps
+  // at most one in flight and one waiting: a newer move replaces the waiting one and scrolls add up,
+  // so the app follows the pointer as it is now instead of replaying a backlog.
+  private lanes = new Map<number,{ inFlight: number; next?: { input: NativeInput; returnPid?: number; waiters: { resolve(): void; reject(error: Error): void }[] } }>()
+  private coalesce(input: NativeInput, returnPid?: number): Promise<void> {
+    const lane = this.lanes.get(input.windowId) ?? { inFlight: 0 }
+    this.lanes.set(input.windowId, lane)
+    const next = lane.next
+    if (next && mergeable(next.input, input)) {
+      next.input = merge(next.input, input); next.returnPid = returnPid
+      return new Promise((resolve, reject) => next.waiters.push({ resolve, reject }))
+    }
+    if (next) this.flush(input.windowId)
+    if (!lane.inFlight) return this.send(input, returnPid)
+    return new Promise((resolve, reject) => { lane.next = { input, returnPid, waiters: [{ resolve, reject }] } })
+  }
+  private send(input: NativeInput, returnPid?: number): Promise<void> {
+    const lane = this.lanes.get(input.windowId) ?? { inFlight: 0 }
+    this.lanes.set(input.windowId, lane)
+    lane.inFlight++
+    const done = this.dispatch(input, returnPid)
+    const settled = () => {
+      lane.inFlight--
+      if (lane.inFlight || this.lanes.get(input.windowId) !== lane) return
+      if (lane.next) this.flush(input.windowId)
+      else this.lanes.delete(input.windowId)
+    }
+    done.then(settled, settled)
+    return done
+  }
+  /** Sends a waiting move or scroll now, so a click, key or release lands after it. */
+  private flush(windowId: number): void {
+    const next = this.lanes.get(windowId)?.next
+    if (!next) return
+    this.lanes.get(windowId)!.next = undefined
+    this.send(next.input, next.returnPid).then(() => next.waiters.forEach(waiter => waiter.resolve()), error => next.waiters.forEach(waiter => waiter.reject(error)))
   }
   async menu(windowId: number, returnPid?: number): Promise<NativeMenuItem[]> {
     if (!Number.isInteger(windowId) || !this.allowed.has(windowId)) throw new Error('Select this window before using its menu.')
@@ -240,6 +293,9 @@ export class NativeControl {
   async settings(kind: string): Promise<void> {
     if (!['screen','accessibility'].includes(kind)) throw new Error('Invalid permission')
     if (process.platform !== 'darwin') return
+    // Asking macOS is what puts this app in the list that pane shows; without it there is nothing to switch on.
+    if (kind === 'accessibility') systemPreferences.isTrustedAccessibilityClient(true)
+    else if (systemPreferences.getMediaAccessStatus('screen') !== 'granted') await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1, height: 1 } }).catch(() => undefined)
     await shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?${kind === 'screen' ? 'Privacy_ScreenCapture' : 'Privacy_Accessibility'}`)
   }
   /**

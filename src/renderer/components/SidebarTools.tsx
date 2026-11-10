@@ -10,6 +10,7 @@ import {useWorkspace} from '../lib/workspace'
 import type {SpotifyState} from '../../shared/bridge'
 import {setNowPlayingColor} from '../lib/now-playing'
 import {isWindows} from '../lib/platform'
+import { InlineMessage } from './ui/feedback'
 const clock=(seconds:number)=>`${Math.floor(seconds/60).toString().padStart(2,'0')}:${Math.floor(seconds%60).toString().padStart(2,'0')}`
 export default function SidebarTools() {
   const {directory,notify}=useWorkspace(),prefs=usePreferences()
@@ -56,6 +57,6 @@ function SpotifyWidget() {
       {!!track?.duration && <><ProgressBar label="Track playback" isLabelHidden value={track.position} max={track.duration} variant="neutral"/><HStack hAlign="between"><Text type="code" color="secondary">{clock(track.position)}</Text><Text type="code" color="secondary">{clock(track.duration)}</Text></HStack></>}
       <HStack hAlign="center" gap={2}><IconButton label="Previous track" variant="ghost" size="sm" icon={<SkipBack/>} isDisabled={busy || !track?.title} onClick={()=>void refresh('previous')}/><IconButton label={track?.state==='playing' ? 'Pause Spotify':'Play Spotify'} variant="ghost" size="sm" icon={track?.state==='playing' ? <Pause/>:<Play/>} isDisabled={busy || !track?.title} onClick={()=>void refresh('toggle')}/><IconButton label="Next track" variant="ghost" size="sm" icon={<SkipForward/>} isDisabled={busy || !track?.title} onClick={()=>void refresh('next')}/></HStack>
     </>}
-    {error && <Text type="supporting" role="alert" style={{color:'var(--color-error)'}}>{error}</Text>}
+    {error && <InlineMessage type="supporting">{error}</InlineMessage>}
   </VStack></Collapsible></VStack>
 }
