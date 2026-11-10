@@ -24,7 +24,7 @@ test('app launch creates a live pane, chooses among windows, and cancels a late 
       ipcMain.handle('native:windows',()=>state.windows)
       ipcMain.handle('native:prepare',(_event,id)=>{state.prepared.push(id);throw new Error('Fixture stream offline')})
     })
-    await page.getByRole('button',{name:'Skip to Workspace'}).click()
+    await page.getByRole('button',{name:'Skip'}).click()
     async function launch() {
       await page.keyboard.press('Meta+Shift+k')
       await page.getByRole('button',{name:/Pane Fixture/}).click()
@@ -74,7 +74,7 @@ test('native input follows the clicked pane and ignores inactive hover, wheel, a
       ipcMain.handle('apps:open',(_event,id)=>apps.find(app=>app.id===id))
       ipcMain.handle('native:windows',()=>windows)
       ipcMain.handle('native:prepare',()=>true)
-      ipcMain.handle('native:permissions',()=>({accessibility:true,screen:true}))
+      ipcMain.handle('native:permissions',()=>({accessibility:true,screen:'granted'}))
       ipcMain.handle('native:resize',()=>true)
       ipcMain.handle('native:input',(_event,input)=>{state.inputs.push(input);return true})
     })
@@ -90,7 +90,7 @@ test('native input follows the clicked pane and ignores inactive hover, wheel, a
         return stream
       }
     })
-    await page.getByRole('button',{name:'Skip to Workspace'}).click()
+    await page.getByRole('button',{name:'Skip'}).click()
     for(const name of ['First Fixture','Second Fixture']) {
       await page.keyboard.press('Meta+Shift+k')
       await page.getByRole('button',{name:new RegExp(name)}).click()
@@ -112,6 +112,10 @@ test('native input follows the clicked pane and ignores inactive hover, wheel, a
     await page.keyboard.type('a')
     await expect.poll(async()=>(await inputs()).find(input=>input.kind==='text')?.text).toBe('a')
     expect((await inputs()).every(input=>input.windowId===70)).toBe(true)
+    await page.keyboard.press('Escape')
+    await expect.poll(async()=>(await inputs()).some(input=>input.kind==='key' && (input as {key?:string}).key==='Escape')).toBe(true)
+    await page.keyboard.type('c')
+    await expect.poll(async()=>(await inputs()).filter(input=>input.kind==='text').at(-1)?.text).toBe('c')
     await clear()
     await second.hover()
     await page.mouse.wheel(0,40)

@@ -210,9 +210,9 @@ function NativeWindowPane({ api,containerApi,params }: IDockviewPanelProps<Nativ
   }, [connected, api, window.windowId])
   useEffect(() => {
     // Watching traffic stays at 30 fps; enabling input raises the live mirror to 60.
-    const frameRate = inputEnabled ? 60:30
+    const frameRate = inputEnabled && selected ? 60:30
     stream.current?.getVideoTracks().forEach(track => { void track.applyConstraints({frameRate:{ideal:frameRate,max:frameRate}}).catch(error => console.warn('native: could not adjust mirror frame rate', error)) })
-  },[connected,inputEnabled])
+  },[connected,inputEnabled,selected])
   useEffect(() => {
     const element = surface.current
     if (!element || !connected || !inputEnabled || !fitPane || owner) return
@@ -225,7 +225,7 @@ function NativeWindowPane({ api,containerApi,params }: IDockviewPanelProps<Nativ
       const key = `${size.width}:${size.height}`
       if (key === previous) return
       previous=key;pending=true
-      try { await globalThis.window.swarm!.native.resize(size) }
+      try { await globalThis.window.swarm!.native.resize(size); scheduleCalibration() }
       catch (failure) { if (alive.current&&!owned.current) {setFitPane(false);setError(`${String(failure)} The live view still scales to fit.`)} }
       finally {pending=false;if(again) {again=false;void resize()}}
     }
@@ -330,9 +330,6 @@ function NativeWindowPane({ api,containerApi,params }: IDockviewPanelProps<Nativ
         send({kind:'scroll',...point,deltaX:Math.max(-2000,Math.min(2000,e.deltaX)),deltaY:Math.max(-2000,Math.min(2000,e.deltaY))})
       }} onPaste={e => { e.preventDefault(); send({kind:'text',text:e.clipboardData.getData('text').slice(0,8192)}) }} onKeyDown={e => {
         if (!connected || !inputEnabled || owned.current || containerApi.activePanel?.id !== api.id) return
-        // Esc, the first key a trapped user tries, hands the keyboard back to
-        // the cockpit instead of swallowing it.
-        if (e.key === 'Escape') { e.preventDefault(); release(); setInputEnabled(false); return }
         // Lone modifiers stay local so menus and system chords keep working.
         if (['Meta','Control','Alt','Shift'].includes(e.key)) return
         // Cockpit chords bubble to the window listener in App.tsx; everything
@@ -366,7 +363,7 @@ function NativeWindowPane({ api,containerApi,params }: IDockviewPanelProps<Nativ
     </Dialog>}
     {assignment && <HStack padding={2} gap={2}><StatusDot variant={assignment.status === 'failed' ? 'error':assignment.status === 'completed' ? 'success':'neutral'} label={assignment.status} /><Text type="supporting">{assignment.title}</Text><Text type="supporting" color="secondary" style={{overflow:'hidden',whiteSpace:'nowrap',textOverflow:'ellipsis'}}>{assignment.error ?? assignment.output.trim().split('\n').at(-1)}</Text></HStack>}
     {error && <InlineMessage style={{margin:'var(--spacing-2)'}}>{error}</InlineMessage>}
-    <HStack padding={2} gap={2} style={{flexShrink:0}}>{controlsCollapsed && <HStack gap={1} vAlign="center"><Text type="supporting">{window.appName}</Text><StatusDot variant={captureState === 'Live' ? 'success':captureState === 'Stalled' ? 'warning':'neutral'} label={captureState} /><Text type="supporting" color="secondary">{captureState}</Text></HStack>}<Text type="supporting" color="secondary" maxLines={1}>{owner ? `Agent owns input · ${owner.status}`:inputEnabled ? 'Mouse · keyboard · paste':inputGranted ? 'Live view · input paused':'Live view · input requires Accessibility'}</Text>{connected&&!owner&&<Text type="supporting" color={selected?'primary':'secondary'}>{selected?(keyboardFocused?'Keyboard focused':'Selected target'):'Input inactive'}</Text>}<StackItem size="fill" /><IconButton size="sm" variant="ghost" label={`${window.appName} app menu`} tooltip="App menu · File, Edit, View and more" icon={<Menu />} isDisabled={!connected || !inputEnabled || Boolean(owner)} onClick={() => {setMenuQuery('');void globalThis.window.swarm!.native.menu(window.windowId).then(items => {if(alive.current) setMenu(items)}).catch(failure => {if(alive.current) setError(String(failure))})}} />{!controlsCollapsed && <Text type="supporting" color="secondary" aria-label="Capture resolution" style={{flexShrink:0}}>{resolution}</Text>}
+    <HStack padding={2} gap={2} style={{flexShrink:0}}>{controlsCollapsed && <HStack gap={1} vAlign="center"><Text type="supporting">{window.appName}</Text><StatusDot variant={captureState === 'Live' ? 'success':captureState === 'Stalled' ? 'warning':'neutral'} label={captureState} /><Text type="supporting" color="secondary">{captureState}</Text></HStack>}<Text type="supporting" color="secondary" maxLines={1}>{owner ? `Agent owns input · ${owner.status}`:inputEnabled ? 'Mouse · keyboard · paste':inputGranted ? 'Live view · input paused':'Live view · input requires Accessibility'}</Text>{connected&&!owner&&<Text type="supporting" color={selected?'primary':'secondary'}>{selected?(keyboardFocused?'Keyboard focused':'Selected target'):'Input inactive'}</Text>}<StackItem size="fill" />{connected && !inputEnabled && !owner && <Button label="Enable input" size="sm" variant="secondary" onClick={() => void enableInput().catch(failure => setError(String(failure)))} />}<IconButton size="sm" variant="ghost" label={`${window.appName} app menu`} tooltip="App menu · File, Edit, View and more" icon={<Menu />} isDisabled={!connected || !inputEnabled || Boolean(owner)} onClick={() => {setMenuQuery('');void globalThis.window.swarm!.native.menu(window.windowId).then(items => {if(alive.current) setMenu(items)}).catch(failure => {if(alive.current) setError(String(failure))})}} />{!controlsCollapsed && <Text type="supporting" color="secondary" aria-label="Capture resolution" style={{flexShrink:0}}>{resolution}</Text>}
       <DropdownMenu menuWidth={256} alignment="end" hasChevron={false} button={{label:`${window.appName} pane options`,isIconOnly:true,icon:<Ellipsis/>,variant:'ghost',size:'sm'}} items={[
         {label:'Agent customization',icon:SlidersHorizontal,onClick:()=>setCustomizing(true)},
         {label:'Change program',icon:AppWindow,onClick:()=>globalThis.window.dispatchEvent(new CustomEvent('swarm:program',{detail:api.id}))},

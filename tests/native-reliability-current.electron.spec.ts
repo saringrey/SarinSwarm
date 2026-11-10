@@ -32,7 +32,7 @@ test('current workspace isolates native receivers and verifies capture and playb
   page.on('crash',()=>diagnostics.push('Renderer page crashed'))
   page.on('close',()=>diagnostics.push('Renderer page closed'))
   page.on('pageerror',error=>diagnostics.push(error.stack??error.message))
-  page.on('console',message=>{if(message.type()==='error')diagnostics.push(message.text())})
+  page.on('console',message=>{if(message.type()==='error'||message.text().startsWith('native.mapping'))diagnostics.push(message.text())})
   const events=async(path=log)=> (await readFile(path,'utf8')).split('\n').filter(Boolean).map(line=>JSON.parse(line) as {kind:string;type:number;x:number;y:number;width:number;height:number;source:number;window:number;text:string})
   const focusSwarm=async()=>{await app.evaluate(({BrowserWindow,app})=>{BrowserWindow.getAllWindows()[0].show();app.focus({steal:true});BrowserWindow.getAllWindows()[0].focus()});await expect.poll(async()=>JSON.parse(await readFile(otherLog+'.state','utf8')).foreground).toBe(app.process().pid)}
   try {
@@ -48,8 +48,9 @@ test('current workspace isolates native receivers and verifies capture and playb
       ipcMain.handle('apps:list',()=>[fixture,other])
       ipcMain.handle('apps:open',(_event,id)=>id==='other-pointer-fixture'?other:fixture)
     },[bundle,otherBundle])
+    await page.evaluate(()=>localStorage.setItem('swarm.native.debug','1'))
     await focusSwarm()
-    await page.getByRole('button',{name:'Skip to Workspace',exact:true}).click()
+    await page.getByRole('button',{name:'Skip',exact:true}).click()
     await page.keyboard.press('Meta+Shift+k')
     await page.getByRole('button',{name:'Pointer Fixture',exact:true}).click()
     const pane=page.getByRole('region',{name:'Pointer Fixture mirrored window',exact:true}),video=pane.locator('video')
