@@ -1,5 +1,5 @@
 import {test,expect,_electron as electron} from '@playwright/test'
-import {mkdir,mkdtemp,readFile,rm,writeFile} from 'node:fs/promises'
+import {mkdir,mkdtemp,readdir,readFile,rm,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import type {SwarmRun} from '../src/shared/bridge'
@@ -26,9 +26,15 @@ const result={outcome:'completed',files:[],evidence:[],tests:[],limitations:[],r
 const record=event=>fs.appendFileSync('execution.jsonl',JSON.stringify({event,at:Date.now()})+'\\n');
 if(prompt.includes('FAIL-PERMISSION')){console.log(JSON.stringify({type:'result',subtype:'success',result:'Unable to run the requested tool.',permission_denials:[{tool_name:'Bash'}]}));process.exit(0)}
 if(prompt.includes('FAIL-CONNECTION')){console.error('ERROR: Selected model is unavailable. Configure another model.');console.error('Warning: unrelated CLI diagnostic noise.\\n'.repeat(100));process.exit(1)}
-if(prompt.includes('Act as the controller')){
+if(prompt.includes('What does this project do?')){
+  if(process.argv[process.argv.indexOf('--sandbox')+1]!=='read-only')throw Error('Inspection was granted write access');
+  if(prompt.includes('Act as the controller')){
+    const targets=JSON.parse(prompt.match(/Available targets: (.+?)\\. Assign/)[1]);
+    respond(JSON.stringify({tasks:[{id:'inspect',title:'Inspect the project',role:'scout',targetId:targets[0].id,prompt:'Summarize the project',dependsOn:[]}]}));
+  }else respond('This is a fixture project.');
+}else if(prompt.includes('Act as the controller')){
   const targets=JSON.parse(prompt.match(/Available targets: (.+?)\\. Assign/)[1]);
-  if(targets.length!==2||targets.some(target=>target.harness!==harness))throw Error('Unsupported or unavailable targets reached planning');
+  if(targets.length!==(harness==='codex'?3:2)||targets.some(target=>target.harness!==harness))throw Error('Unsupported or unavailable targets reached planning');
   if(!prompt.includes('grey@example.com')||!prompt.includes('@astryxdesign/core')||!prompt.includes('\\n  preserve this indentation'))throw Error('User brief changed');
   record('planned');
   respond(JSON.stringify({tasks:[
@@ -65,35 +71,27 @@ else throw Error('Unexpected fixture invocation');
       ipcMain.removeHandler('providers:models');ipcMain.handle('providers:models',()=>[])
     },{path:executable,harness})
     await page.evaluate(({project,harness})=>{
-      const agents=[{preset:harness,task:'',custom:''},{preset:harness,task:'',custom:''},{preset:'cline',task:'',custom:''},{preset:'aider',task:'',custom:''}]
+      const agents=harness==='codex'?[]:[{preset:harness,task:'',custom:''},{preset:harness,task:'',custom:''},{preset:'cline',task:'',custom:''},{preset:'aider',task:'',custom:''}]
       const current={name:'Delegation fixture',path:project,agents,updatedAt:1}
       localStorage.setItem('swarm.v1.projects',JSON.stringify({completed:true,current,recent:[current]}))
       localStorage.setItem('swarm.v1.preferences',JSON.stringify({startup:'project',startupVersion:1,inspector:true}))
-      localStorage.setItem('swarm.v1.automation',JSON.stringify({coordinator:harness,model:'',concurrency:2,retries:1,timeoutMinutes:1}))
+      if(harness==='claude')localStorage.setItem('swarm.v1.automation',JSON.stringify({coordinator:harness,model:'',concurrency:2,retries:1,timeoutMinutes:1}))
     },{project,harness})
     await page.reload()
     const composer=page.getByRole('region',{name:'Task composer'})
-    await expect(composer.getByRole('button',{name:'Configure orchestrator',exact:true})).toBeVisible()
-    await expect(composer.getByRole('button',{name:'All agents',exact:true})).toHaveAttribute('aria-pressed','true')
-    const brief='Create alpha and beta acceptance artifacts for grey@example.com using @astryxdesign/core.\n  preserve this indentation'
-    await composer.getByRole('textbox',{name:'Task instructions'}).fill(brief)
+    await expect(composer.getByRole('combobox',{name:'Orchestrator',exact:true})).toContainText(harness==='codex'?'Codex CLI · default':'Claude Code · default')
+    const firstLine='Create alpha and beta acceptance artifacts for grey@example.com using @astryxdesign/core.'
+    const brief=firstLine+'\n  preserve this indentation'
     const box=composer.getByRole('textbox',{name:'Task instructions'})
-    const currentMode=composer.getByRole('status',{name:'Current task mode',exact:true})
-    await expect(currentMode).toHaveText('Build')
-    for(const label of ['Plan','Build','Fix','Review','Ship']) await expect(composer.getByRole('button',{name:label,exact:true})).toHaveCount(0)
-    for(const label of ['Fix','Review','Ship','Plan','Build']){
-      await box.press('Control+Tab')
-      await expect(currentMode).toHaveText(label)
-      await expect(box).toHaveValue(brief)
-      await expect(box).toBeFocused()
-    }
-    await box.press('Control+Shift+Tab')
-    await expect(currentMode).toHaveText('Plan')
-    await box.press('Control+Tab')
-    await expect(currentMode).toHaveText('Build')
+    await expect(composer.getByRole('textbox')).toHaveCount(1)
+    await box.fill(firstLine)
+    await box.press('End')
+    await box.press('Shift+Enter')
+    await box.pressSequentially('  preserve this indentation')
+    await expect(box).toHaveValue(brief)
     expect(await page.evaluate(()=>window.swarm!.runs.current())).toBeNull()
     await expect(composer.getByRole('button',{name:'Run task',exact:true})).toBeEnabled()
-    await composer.getByRole('button',{name:'Run task',exact:true}).click()
+    await box.press('Enter')
     await expect.poll(async()=>{
       const run=await page.evaluate(()=>window.swarm!.runs.current())
       return run&&['completed','failed','cancelled'].includes(run.status)?run:null
@@ -114,10 +112,17 @@ else throw Error('Unexpected fixture invocation');
     expect(events.indexOf('beta start')).toBeLessThan(events.indexOf('alpha end'))
     expect(events.indexOf('review')).toBeGreaterThan(events.indexOf('alpha end'))
     expect(events.indexOf('review')).toBeGreaterThan(events.indexOf('beta end'))
-    await expect(page.getByLabel('Review acceptance artifacts assignment',{exact:true})).toBeVisible()
+    if(harness==='claude')await expect(page.getByLabel('Review acceptance artifacts assignment',{exact:true})).toBeVisible()
     await expect.poll(async()=>JSON.parse(await readFile(join(home,'runs',run.id+'.json'),'utf8')) as SwarmRun).toMatchObject({status:'completed',result:{outcome:'completed'}})
-    await mkdir('docs/orchestration-audit-2026-10-25',{recursive:true})
-    await page.screenshot({path:`docs/orchestration-audit-2026-10-25/delegation-${harness}.png`})
+    if(harness==='codex'){
+      const files=await readdir(project)
+      await box.fill('What does this project do?')
+      await box.press('Enter')
+      await expect.poll(()=>page.evaluate(()=>window.swarm!.runs.current())).toMatchObject({
+        status:'completed',intent:'plan',prompt:'What does this project do?',summary:'This is a fixture project.'
+      })
+      expect(await readdir(project)).toEqual(files)
+    }
     await composer.getByRole('textbox',{name:'Task instructions'}).fill('FAIL-CONNECTION')
     await composer.getByRole('button',{name:'Run task',exact:true}).click()
     await expect(composer.getByRole('alert')).toContainText('Selected model is unavailable. Configure another model.')

@@ -190,7 +190,7 @@ export default function CommandDeck({
         setSlashIndex(index => (index + (event.key === 'ArrowDown' ? 1 : count - 1)) % count)
         return
       }
-      if ((event.key === 'Enter' && !event.metaKey && !event.ctrlKey) || event.key === 'Tab') {
+      if ((event.key === 'Enter' && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) || event.key === 'Tab') {
         if (slashList[slashIndex]) { event.preventDefault(); pickSkill(slashList[slashIndex]); return }
       }
       if (event.key === 'Escape') { event.preventDefault(); setSlashClosed(true); return }
@@ -298,7 +298,7 @@ export default function CommandDeck({
         <OrchestratorPicker catalog={orchestrator} onSetup={() => setSetupOrchestrator(true)} />
         {mode === 'Task' && <IconButton
           data-mission-submit
-          label={running ? 'Queue update · ↵' : 'Run task · ↵'}
+          label={running ? 'Queue update' : 'Run task'}
           tooltip={running ? 'Queue update · ↵' : 'Run task · ↵'}
           icon={running ? <Send /> : <ArrowUp />}
           variant="primary"

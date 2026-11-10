@@ -27,7 +27,7 @@ describe('orchestration plans',() => {
       return 'Repository map.'
     })
     try {
-      await f.orchestrator.start(request)
+      await f.orchestrator.start({...request,intent:'build'})
       const result = await f.finished
       expect(result.status).toBe('completed')
       expect(seen[0].prompt).toContain('role')
@@ -38,17 +38,18 @@ describe('orchestration plans',() => {
   })
   it('lets the coordinator choose the kind of work when no intent is given',async () => {
     for (const [intent,expected] of [[undefined,'YOU DECIDE'],['build','MISSION INTENT: BUILD']] as const) {
-      const prompts: string[] = []
+      const coordinatorCalls: {prompt: string; readOnly: boolean}[] = []
       const f = await fixture(async (target,prompt,readOnly) => {
-        if (target.id === 'coordinator') prompts.push(prompt)
-        if (target.id === 'coordinator' && readOnly) return JSON.stringify({tasks:[task('scout','a',[],'scout')]})
-        return target.id === 'coordinator' ? verified('Answered from the scout report.') : 'Repository map.'
+        if (target.id !== 'coordinator') return 'Repository map.'
+        coordinatorCalls.push({prompt,readOnly})
+        if (coordinatorCalls.length === 1) return JSON.stringify({tasks:[task('scout','a',[],'scout')]})
+        return intent ? verified('Checked the workspace.') : 'Answered from the scout report.'
       })
       try {
         await f.orchestrator.start({...request,intent})
-        expect((await f.finished).status).toBe('completed')
-        expect(prompts[0]).toContain(expected)
-        expect(prompts.at(-1)!.includes('only asked for information')).toBe(intent === undefined)
+        expect(await f.finished).toMatchObject({status:'completed',intent:intent ?? 'plan'})
+        expect(coordinatorCalls[0].prompt).toContain(expected)
+        expect(coordinatorCalls[1].readOnly).toBe(intent === undefined)
       } finally { await f.cleanup() }
     }
   })
