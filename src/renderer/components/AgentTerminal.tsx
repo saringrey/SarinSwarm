@@ -16,7 +16,7 @@ import { connectedProviders } from '../lib/providers'
 import { createFitScheduler } from '../lib/fit-scheduler'
 import IconButton from './ui/animated-icon-button'
 import PaneCustomization from './PaneCustomization'
-import {usePaneAppearance,paneAccent,paneBackground,paneGlow,normalizePane,type PaneAppearance} from '../lib/pane-appearance'
+import {usePaneAppearance,paneAccent,paneBackground,paneGlow,paneShowsThrough,luminance,normalizePane,type PaneAppearance} from '../lib/pane-appearance'
 import PaneStatusStrip from './PaneStatusStrip'
 import { onPtyData, onPtyExit } from '../lib/pty-router'
 
@@ -32,12 +32,11 @@ export interface TerminalParams { preset?: AgentPreset; number?: number; custom?
 function terminalTheme(appearance: PaneAppearance) {
   // At night an uncoloured pane takes the moonlit indigo of the glass around it.
   const background = paneBackground(appearance) || (getPreferences().splashNightMode ? '#0d0b1d' : cssVar('--bg', '#060606'))
-  const rgb = /^#([0-9a-f]{6})$/i.exec(background)?.[1]
-  const luminance = rgb ? [0, 2, 4].map(index => parseInt(rgb.slice(index, index + 2), 16) / 255).map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4).reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0) : 0
-  const wallpaper = appearance.wallpaper !== 'none'
+  const light = /^#[0-9a-f]{6}$/i.test(background) && luminance(background) > 0.48
   return {
-    background: wallpaper ? '#00000000' : background,
-    foreground: wallpaper ? '#f5f5f5' : rgb ? luminance > 0.48 ? '#161616' : '#f5f5f5' : cssVar('--fg', '#f5f5f5'),
+    // A pane that shows through draws no background of its own: the pane behind it is the background.
+    background: paneShowsThrough(appearance) ? '#00000000' : background,
+    foreground: appearance.wallpaper !== 'none' ? '#f5f5f5' : /^#[0-9a-f]{6}$/i.test(background) ? light ? '#161616' : '#f5f5f5' : cssVar('--fg', '#f5f5f5'),
     cursor: appearance.accent === 'custom' ? appearance.accentColor : cssVar('--accent', '#f5f5f5'),
     selectionBackground: cssVar('--accent-line', 'rgb(56 189 248 / 0.46)'),
     black: '#0d1a22', red: '#f4796b', green: '#5fce9a', yellow: '#e5bd63',
@@ -301,7 +300,7 @@ export default function AgentTerminal({ api, params }: IDockviewPanelProps<Termi
     </VStack>
     </VStack>
     <StackItem size="fill" style={{ minHeight: 0, overflow: 'hidden', padding: `var(--spacing-${appearance.padding==='tight' ? '1':appearance.padding==='roomy' ? '4':'2'})` }}>
-      <div className="pane-terminal-surface">
+      <div className="pane-terminal-surface" data-pane-through={paneShowsThrough(appearance) || undefined}>
         {appearance.wallpaper !== 'none' && <PaneWallpaper wallpaper={appearance.wallpaper} strength={appearance.wallpaperStrength} />}
         <VStack height="100%" ref={host} style={{ position: 'relative' }} />
       </div>

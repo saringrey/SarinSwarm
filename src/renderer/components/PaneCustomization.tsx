@@ -71,7 +71,7 @@ export default function PaneCustomization({ name, native, appearance, onChange, 
 
           <VStack gap={3} aria-label="Pane background">
             <Text type="label">BACKGROUND</Text>
-            {!native && <>
+            <>
               <div data-wallpaper-picker role="group" aria-label="Pane wallpaper">
                 {paneWallpapers.map(({ value, label }) => <button key={value} type="button" aria-pressed={appearance.wallpaper === value} onClick={() => onChange({ wallpaper: value })}>
                   <span data-wallpaper-thumbnail aria-hidden="true" style={value === 'none' ? { backgroundColor: backgroundHex } : undefined}>
@@ -84,7 +84,7 @@ export default function PaneCustomization({ name, native, appearance, onChange, 
                 <span>Wallpaper visibility · {appearance.wallpaperStrength}%</span>
                 <input type="range" aria-label="Wallpaper visibility" min="0" max="100" step="5" value={appearance.wallpaperStrength} onChange={event => onChange({ wallpaperStrength: Number(event.currentTarget.value) })} />
               </label>}
-            </>}
+            </>
             <Switch label="Tint this pane" value={Boolean(appearance.backgroundColor)} onChange={enabled => onChange({ backgroundColor: enabled ? backgroundHex : '' })} />
             {appearance.backgroundColor && <>
               <HStack gap={3} vAlign="end" wrap="wrap">
@@ -95,7 +95,7 @@ export default function PaneCustomization({ name, native, appearance, onChange, 
             </>}
           </VStack>
 
-          {native && <Text type="supporting" color="secondary">The live window keeps its original resolution. Color and edge controls style this pane only.</Text>}
+          {native && <Text type="supporting" color="secondary">The wallpaper or tint shows through the dark areas of the window. The window itself is not changed.</Text>}
           {!native && <VStack gap={2}>
             <Button label={showTerminalDetails ? 'Hide terminal details' : 'Terminal details'} aria-expanded={showTerminalDetails} variant="ghost" size="sm" onClick={() => setShowTerminalDetails(!showTerminalDetails)} />
             {showTerminalDetails && <VStack gap={3} aria-label="Terminal appearance">

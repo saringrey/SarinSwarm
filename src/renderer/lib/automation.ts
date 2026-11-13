@@ -48,9 +48,11 @@ export function clearRunSelection(): void { if (selection) {selection = null;lis
 export function useRunSelection(): typeof selection { return useSyncExternalStore(fn => {listeners.add(fn);return () => {listeners.delete(fn)}},() => selection) }
 let windows: NativeWindow[] = []
 const windowListeners = new Set<() => void>()
+// The main process keeps covered apps drawing only while something is mirrored; tell it when that changes.
+function announce(before: number): void { if ((before > 0) !== (windows.length > 0)) void globalThis.window?.swarm?.native.mirroring(windows.length > 0).catch(() => undefined) }
 export const mirroredWindows = {
-  add(window: NativeWindow): void { windows = [...windows.filter(item => item.windowId !== window.windowId),window]; windowListeners.forEach(fn => fn()) },
-  remove(id: number): void { windows = windows.filter(item => item.windowId !== id); windowListeners.forEach(fn => fn()) }
+  add(window: NativeWindow): void { const before = windows.length; windows = [...windows.filter(item => item.windowId !== window.windowId),window]; windowListeners.forEach(fn => fn()); announce(before) },
+  remove(id: number): void { const before = windows.length; windows = windows.filter(item => item.windowId !== id); windowListeners.forEach(fn => fn()); announce(before) }
 }
 export function useMirroredWindows(): NativeWindow[] { return useSyncExternalStore(fn => { windowListeners.add(fn); return () => { windowListeners.delete(fn) } },() => windows) }
 /** Chromium's display request handler consumes one selected source; serialize selection and acquisition. */

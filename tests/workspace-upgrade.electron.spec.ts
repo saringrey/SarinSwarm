@@ -11,7 +11,7 @@ test('visual launcher, settings sections, and header snapping preserve a running
   const errors: string[]=[];page.on('pageerror',error=>errors.push(error.message))
   try {
     const setup=page.getByRole('dialog',{name:'Launch Workspace'})
-    await setup.getByRole('button',{name:'Skip to Workspace'}).click()
+    await setup.getByRole('button',{name:'Skip',exact:true}).click()
     if(await page.getByRole('button',{name:'Expand sidebar',exact:true}).isVisible()) await page.getByRole('button',{name:'Expand sidebar',exact:true}).click()
     const rail=page.getByRole('navigation',{name:'Agents'}),projects=rail.getByRole('button',{name:'Projects',exact:true})
     await expect(projects).toHaveAttribute('aria-expanded','false')
@@ -117,7 +117,7 @@ test('a native app streams real frames and accepts mouse, text, and save shortcu
     await writeFile(home+'/SECOND-'+title+'.txt','Other document')
     execFileSync('open',['-n','-a','TextEdit',file,home+'/SECOND-'+title+'.txt'])
     await app.evaluate(({app,BrowserWindow})=>{app.focus({steal:true});BrowserWindow.getAllWindows()[0].focus()})
-    await page.getByRole('button',{name:'Skip to Workspace'}).click()
+    await page.getByRole('button',{name:'Skip',exact:true}).click()
     await page.keyboard.press('Meta+Shift+k')
     await page.getByRole('textbox',{name:'Find an app',exact:true}).fill('TextEdit')
     await page.getByRole('button',{name:'TextEdit',exact:true}).click()

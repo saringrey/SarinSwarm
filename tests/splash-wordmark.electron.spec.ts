@@ -90,17 +90,17 @@ test('splash scrolls bright serif lettering seamlessly from bottom to top with v
     expect(await scrollY()).toBe(scrollReduced)
     for(const [width,height] of [[1120,760],[900,640],[720,640]]){
       await app.evaluate(({BrowserWindow},size)=>{const window=BrowserWindow.getAllWindows()[0];window.setMinimumSize(600,500);window.setSize(size[0],size[1])},[width,height])
-      await expect(setup.getByRole('button',{name:'Start agents',exact:true})).toBeInViewport()
+      await expect(setup.getByRole('button',{name:'Start',exact:true})).toBeInViewport()
       expect(await setup.evaluate(node=>node.scrollWidth<=node.clientWidth+1)).toBe(true)
     }
-    await setup.getByRole('button',{name:'Start agents',exact:true}).click()
+    await setup.getByRole('button',{name:'Start',exact:true}).click()
     await expect(setup.getByRole('alert')).toContainText('Select a project directory')
     await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(1120,760))
     await page.evaluate(()=>localStorage.setItem('swarm.v1.preferences',JSON.stringify({reducedMotion:true})))
     await page.reload()
     await page.emulateMedia({reducedMotion:'no-preference'})
     await expect(wordmark).toHaveAttribute('data-wordmark-motion','still')
-    await setup.getByRole('button',{name:'Skip to Workspace',exact:true}).click()
+    await setup.getByRole('button',{name:'Skip',exact:true}).click()
     await expect(setup).toHaveCount(0)
     expect(errors).toEqual([])
   }finally{await app.close();await rm(home,{recursive:true,force:true})}

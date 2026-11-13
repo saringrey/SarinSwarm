@@ -70,7 +70,7 @@ test('valley animation pauses, respects motion preferences, and survives graphic
     const restoredFrame = Number(await canvas.getAttribute('data-scene-frame'))
     await expect.poll(async () => Number(await canvas.getAttribute('data-scene-frame'))).toBeGreaterThan(restoredFrame)
     await loss.dispose()
-    await setup.getByRole('button', { name: 'Start agents', exact: true }).click()
+    await setup.getByRole('button', {name:'Start',exact:true}).click()
     await expect(setup.getByRole('alert')).toContainText('Select a project directory')
     for (const [width, height] of [[1480, 960], [900, 640], [720, 640]]) {
       await app.evaluate(({ BrowserWindow }, size) => {
@@ -78,14 +78,14 @@ test('valley animation pauses, respects motion preferences, and survives graphic
         window.setMinimumSize(600, 500)
         window.setSize(size[0], size[1])
       }, [width, height])
-      await expect(setup.getByRole('button', { name: 'Start agents', exact: true })).toBeInViewport()
+      await expect(setup.getByRole('button', {name:'Start',exact:true})).toBeInViewport()
       expect(await setup.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true)
     }
     await page.evaluate(() => localStorage.setItem('swarm.v1.preferences', JSON.stringify({ reducedMotion: true })))
     await page.reload()
     await expect(scene).toHaveAttribute('data-scene-state', 'still')
     await expect(canvas).toBeHidden()
-    await setup.getByRole('button', { name: 'Skip to Workspace', exact: true }).click()
+    await setup.getByRole('button', {name:'Skip',exact:true}).click()
     await expect(setup).toHaveCount(0)
     expect(errors).toEqual([])
   } finally {

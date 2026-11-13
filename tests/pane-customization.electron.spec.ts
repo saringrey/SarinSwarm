@@ -19,7 +19,7 @@ test('per-agent pane appearance persists and customization actions fit without c
   try {
     const setup = page.getByRole('dialog', { name: 'Launch Workspace', exact: true })
     await setup.getByRole('textbox', { name: 'Project directory', exact: true }).fill(process.cwd())
-    await setup.getByRole('button', { name: 'Start agents', exact: true }).click()
+    await setup.getByRole('button', {name:'Start',exact:true}).click()
     await expect(setup).toHaveCount(0, { timeout: 20_000 })
 
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(900, 640))

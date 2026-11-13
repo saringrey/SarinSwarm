@@ -14,7 +14,7 @@ test('minimal workspace keeps agent navigation and task controls accessible', as
 
   try {
     const page = await app.firstWindow()
-    await page.getByRole('button', { name: 'Skip to Workspace', exact: true }).click()
+    await page.getByRole('button', {name:'Skip',exact:true}).click()
     await page.evaluate(path => {
       const project = {
         name: 'Sidebar acceptance', path, updatedAt: 1,

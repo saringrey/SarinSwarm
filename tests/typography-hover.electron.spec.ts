@@ -7,7 +7,7 @@ async function launchWorkspace(page: Page): Promise<void> {
   const setup = page.getByRole('dialog', { name: "Launch Workspace" })
   await setup.getByRole('textbox', { name: 'Project directory', exact: true }).fill(process.cwd())
   await setup.getByRole('button', { name: '4 agents', exact: true }).click()
-  await setup.getByRole('button', { name: 'Start agents', exact: true }).click()
+  await setup.getByRole('button', {name:'Start',exact:true}).click()
   await expect(setup).toHaveCount(0, { timeout: 20_000 })
 }
 
@@ -104,7 +104,7 @@ test('project and launcher buttons use hard edges without moving or delaying act
     await expect.poll(() => project.evaluate(node => getComputedStyle(node).backgroundColor)).not.toBe(projectBackground)
     await project.click()
     await expect(setup).toBeVisible()
-    await setup.getByRole('button', { name: 'Skip to Workspace', exact: true }).click()
+    await setup.getByRole('button', {name:'Skip',exact:true}).click()
     await page.keyboard.press('Meta+Shift+k')
     const launcher = page.getByRole('dialog', { name: 'Open macOS app' })
     await launcher.getByRole('radio', { name: 'Agents', exact: true }).click()
@@ -135,10 +135,10 @@ test('square buttons respect reduced motion and disabled actions stay inert', as
   try {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     const setup = page.getByRole('dialog', { name: "Launch Workspace" })
-    const launch = setup.getByRole('button', { name: 'Start agents', exact: true })
+    const launch = setup.getByRole('button', {name:'Start',exact:true})
     await expect(setup).toHaveAttribute('data-launch-screen', 'true')
     await expectNearInstant(launch)
-    await setup.getByRole('button', { name: 'Skip to Workspace', exact: true }).click()
+    await setup.getByRole('button', {name:'Skip',exact:true}).click()
     const addAgent = page.getByRole('button', { name: 'Add agent', exact: true })
     await expect(addAgent).toHaveCSS('border-width', '1px')
     await expect(addAgent).toHaveCSS('border-radius', '6px')
@@ -177,7 +177,7 @@ test('launchpad adapts to window sizes and startup preferences persist', async (
     await expect(setup.getByRole('heading', { name: 'Launch Workspace', exact: true })).toHaveCount(0)
     for (const [width, height] of [[1480, 960], [900, 640]]) {
       await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setSize(...size as [number, number]), [width, height])
-      await expect(setup.getByRole('button', { name: 'Start agents', exact: true })).toBeInViewport()
+      await expect(setup.getByRole('button', {name:'Start',exact:true})).toBeInViewport()
       const viewport = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
       expect(await setup.boundingBox()).toEqual({ x: 0, y: 0, ...viewport })
       const main = (await setup.locator('[data-splash-main]').boundingBox())!
@@ -193,13 +193,13 @@ test('launchpad adapts to window sizes and startup preferences persist', async (
       expect(await setup.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true)
     }
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    const launch = setup.getByRole('button', { name: 'Start agents', exact: true })
+    const launch = setup.getByRole('button', {name:'Start',exact:true})
     await expectNearInstant(launch)
     await launch.click()
     await expect(setup.getByRole('alert')).toContainText('Select a project directory to launch.')
     await setup.getByRole('textbox', { name: 'Project directory', exact: true }).fill(process.cwd())
     await setup.getByRole('button', { name: '4 agents', exact: true }).click()
-    await setup.getByRole('button', { name: 'Customize agents', exact: true }).click()
+    await setup.getByRole('button', {name:'Advanced',exact:true}).click()
     await expect(setup.getByRole('combobox', { name: 'Agent 2 runtime', exact: true })).toBeVisible()
     await setup.locator('[data-splash-look="ice"]').click()
     await setup.getByRole('textbox', { name: 'Agent 2 brief', exact: true }).fill('Map the critical path')

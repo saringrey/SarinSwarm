@@ -11456,6 +11456,14 @@ button[aria-haspopup="dialog"]:hover:not(:disabled) {
 }
 
 .pane-terminal-surface { position: relative; width: 100%; height: 100%; }
+/* xterm paints the theme background on its scroll element. This older layer under it is always
+   black, and hid every wallpaper. */
+.pane-terminal-surface .xterm .xterm-viewport { background-color: transparent; }
+/* A program that paints its own dark background (a full-screen agent, an editor) or a mirrored app
+   would cover the pane's wallpaper or tint. Screened onto the pane, its dark areas let the pane
+   through and its text stays bright. */
+[data-pane-through] .xterm .xterm-screen,
+[data-pane-through] > video { mix-blend-mode: screen; }
 .pane-terminal-surface:has(> [data-pane-wallpaper]) { background: #080910; }
 [data-pane-wallpaper] { position: absolute; inset: 0; pointer-events: none; background-size: cover; background-position: center; }
 [data-wallpaper-picker] { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; }
@@ -11594,6 +11602,8 @@ button[aria-haspopup="dialog"]:hover:not(:disabled) {
   border-color: color-mix(in srgb, var(--color-success) 45%, transparent);
 }
 [data-inline-message-icon] { flex: none; margin-block-start: 0.2em; }
+/* Over a mirrored app the tint needs a solid backing, or the app's own pixels show through the text. */
+[data-mirror-notice] [data-inline-message] { background: color-mix(in srgb, var(--color-error) 14%, var(--color-background-surface, #101418)); box-shadow: 0 6px 24px rgb(0 0 0 / 0.35); }
 
 /* Loading placeholders (ui/feedback.tsx). */
 [data-skeleton] { display: flex; flex-direction: column; gap: 8px; width: 100%; }

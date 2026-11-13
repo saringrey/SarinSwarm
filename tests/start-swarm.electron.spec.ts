@@ -9,7 +9,7 @@ test('Start agents launches composed panes once; customization and sidebar tools
   const app=await electron.launch(process.env.SWARM_PACKAGED_EXECUTABLE ? {executablePath:process.env.SWARM_PACKAGED_EXECUTABLE,args:[],env}:{args:['out/main/index.js'],env}),page=await app.firstWindow()
   const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message))
   try {
-    await page.getByRole('button',{name:'Skip to Workspace',exact:true}).click()
+    await page.getByRole('button',{name:'Skip',exact:true}).click()
     const configured=await page.evaluate(home=>{
       const project={name:'Launch check',path:home,updatedAt:1,agents:[1,2].map(n=>({preset:'custom',task:'',custom:`printf 'SWARM-START-${n}:%s\\n' $$`}))}
       localStorage.setItem('swarm.v1.projects',JSON.stringify({completed:true,current:project,recent:[project]}))
@@ -18,8 +18,8 @@ test('Start agents launches composed panes once; customization and sidebar tools
     },home)
     await page.reload()
     const setup=page.getByRole('dialog',{name:'Launch Workspace',exact:true})
-    await setup.getByRole('button',{name:'Customize agents',exact:true}).click()
-    const start=setup.getByRole('button',{name:'Start agents',exact:true})
+    await setup.getByRole('button',{name:'Advanced',exact:true}).click()
+    const start=setup.getByRole('button',{name:'Start',exact:true})
     await expect(start).toBeVisible()
     for(const number of [1,2])await expect(setup.getByRole('textbox',{name:`Agent ${number} command`,exact:true})).toHaveValue(configured.agents[number-1].custom)
     await page.evaluate(()=>{
@@ -74,7 +74,7 @@ test('Start agents launches composed panes once; customization and sidebar tools
     await page.keyboard.press('Escape')
     await page.screenshot({path:'docs/start-swarm.png'})
     await page.reload()
-    await setup.getByRole('button',{name:'Skip to Workspace',exact:true}).click()
+    await setup.getByRole('button',{name:'Skip',exact:true}).click()
     expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('swarm.v1.automation') ?? '{}').displayName)).toBe('Launch tester')
     await expect(rail.getByRole('textbox',{name:'Project notes',exact:true})).toHaveValue('Project scratchpad survives reload')
     await expect(pane.getByRole('button',{name:'Agent 1 show controls',exact:true})).toBeVisible()

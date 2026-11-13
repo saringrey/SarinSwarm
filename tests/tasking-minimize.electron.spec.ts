@@ -10,7 +10,7 @@ test('tasking minimizes without losing drafts or run controls and restores with 
   const page=await app.firstWindow(),errors:string[]=[]
   page.on('pageerror',error=>errors.push(error.message))
   try {
-    await page.getByRole('button',{name:'Skip to Workspace',exact:true}).click()
+    await page.getByRole('button',{name:'Skip',exact:true}).click()
     const composer=page.getByRole('region',{name:'Task composer'})
     const instructions=composer.getByRole('textbox',{name:'Task instructions'})
     const minimize=composer.getByRole('button',{name:'Minimize tasking',exact:true})

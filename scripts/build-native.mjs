@@ -11,4 +11,6 @@ if (process.platform === 'darwin') {
   for (const arch of ['arm64', 'x86_64']) execFileSync('swiftc', ['-O', '-target', `${arch}-apple-macos12`, 'native/SwarmControl.swift', '-o', `build/native/swarm-control-${arch}`], { stdio: 'inherit' })
   execFileSync('lipo', ['-create', 'build/native/swarm-control-arm64', 'build/native/swarm-control-x86_64', '-output', 'build/native/swarm-control'], { stdio: 'inherit' })
   for (const arch of ['arm64', 'x86_64']) rmSync(`build/native/swarm-control-${arch}`)
+  // Loaded by the main process so captured windows carry no pointer (native/capture-pointer.m).
+  execFileSync('clang', ['-shared', '-undefined', 'dynamic_lookup', '-fobjc-arc', '-O2', '-framework', 'Foundation', '-arch', 'arm64', '-arch', 'x86_64', '-mmacosx-version-min=12.0', 'native/capture-pointer.m', '-o', 'build/native/capture-pointer.node'], { stdio: 'inherit' })
 }

@@ -38,7 +38,9 @@ export default function SplashPermissions() {
         <Button label={access.accessibility ? 'Accessibility' : 'Allow Accessibility'} icon={access.accessibility ? <Check /> : undefined} size="sm" variant="ghost" aria-pressed={access.accessibility} isDisabled={access.accessibility} onClick={() => allow('accessibility')} />
         {screen && screenWasOff.current && <Button label="Relaunch to apply" icon={<RotateCcw />} size="sm" variant="ghost" onClick={() => void window.swarm?.native.relaunch()} />}
       </HStack>
-      <Text type="supporting" color="secondary">Lets you show and control Mac apps inside panes. Optional, and you only do it once.</Text>
+      {access.signed === false
+        ? <Text type="supporting" color="secondary" role="alert">This copy of SarinSwarm is not fully signed, so macOS will not keep these permissions. Install a finished build again.</Text>
+        : <Text type="supporting" color="secondary">Lets you show and control Mac apps inside panes. Optional, and you only do it once.</Text>}
     </VStack>
   )
 }

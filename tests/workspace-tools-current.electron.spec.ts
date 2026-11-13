@@ -10,7 +10,7 @@ test('workspace commands, persisted limits, explicit recovery, review and diagno
   const page=await app.firstWindow(),errors:string[]=[]
   page.on('pageerror',error=>errors.push(error.message))
   try {
-    await page.getByRole('button',{name:'Skip to Workspace',exact:true}).click()
+    await page.getByRole('button',{name:'Skip',exact:true}).click()
     await page.keyboard.press('Meta+Shift+p')
     const palette=page.getByRole('dialog',{name:'Workspace commands'})
     await expect(palette).toBeVisible()
@@ -27,7 +27,7 @@ test('workspace commands, persisted limits, explicit recovery, review and diagno
     await tools.getByRole('button',{name:'Close workspace tools'}).click()
     await page.reload()
     expect(await page.evaluate(async()=>(await window.swarm!.runtime.snapshot()).limits.maxConcurrentAgents)).toBe(2)
-    await page.getByRole('button',{name:'Skip to Workspace',exact:true}).click()
+    await page.getByRole('button',{name:'Skip',exact:true}).click()
 
     // These IPC fixtures exercise renderer decisions; disposable-project backend tests verify the real mutations.
     await app.evaluate(({ipcMain,BrowserWindow})=>{

@@ -40,6 +40,27 @@ describe('native input boundary',() => {
     for(const path of [[],[-1],[0.5],Array(13).fill(0)]) expect(()=>validateNativeInput({windowId:7,kind:'menu',path,text:'Save'})).toThrow()
     await expect(control.menu(8)).rejects.toThrow()
   })
+  it('tucks a window behind its pane and puts it back',async()=>{
+    const control=new NativeControl()
+    const inside=internals(control)
+    inside.allowed.set(7,4242)
+    const request=vi.spyOn(inside,'request').mockResolvedValue({ok:true})
+    await control.resize({windowId:7,x:240,y:-120,width:640,height:480})
+    expect(request).toHaveBeenLastCalledWith({windowId:7,x:240,y:-120,width:640,height:480,fit:true,mode:'resize',expectedPid:4242})
+    await control.resize({windowId:7,x:240,y:120,width:640,height:480,fit:false})
+    expect(request).toHaveBeenLastCalledWith(expect.objectContaining({fit:false}))
+    for(const bad of [{x:1.5,y:0},{x:0},{x:Infinity,y:0},{x:0,y:200000},{x:0,y:0,fit:'yes'}]) await expect(control.resize({windowId:7,width:640,height:480,...bad})).rejects.toThrow()
+    await control.restore(7)
+    expect(request).toHaveBeenLastCalledWith({windowId:7,mode:'restore',expectedPid:4242})
+    request.mockClear()
+    await control.restore(8)
+    expect(request).not.toHaveBeenCalled()
+  })
+  it('accepts a key position and rejects anything that is not one',()=>{
+    expect(validateNativeInput({windowId:7,kind:'key',key:'}',code:'BracketRight',modifiers:['meta','shift']})).toMatchObject({code:'BracketRight'})
+    expect(validateNativeInput({windowId:7,kind:'text',text:'é',code:''})).toMatchObject({text:'é'})
+    for(const code of [7,'Key A','x'.repeat(31),'../etc']) expect(()=>validateNativeInput({windowId:7,kind:'key',key:'a',code})).toThrow()
+  })
   it('keeps input and caret requests scoped to the selected window',async()=>{
     const control=new NativeControl()
     const inside=internals(control)
@@ -201,6 +222,8 @@ describe('native window capabilities',() => {
   })
   it('kills the helper and respawns it after a request timeout',async()=>{
     vi.useFakeTimers()
+    const platform=Object.getOwnPropertyDescriptor(process,'platform')!
+    Object.defineProperty(process,'platform',{value:'darwin'})
     try {
       const children:{kill:Mock;stdin:PassThrough}[]=[]
       mocked.spawn=()=>{ const child={stdin:new PassThrough(),stdout:new PassThrough(),stderr:new PassThrough(),kill:vi.fn(),on:vi.fn()};children.push(child);return child }
@@ -212,9 +235,13 @@ describe('native window capabilities',() => {
       expect(children[0].kill).toHaveBeenCalledTimes(1)
       void control.icon('/Applications/TextEdit.app').catch(()=>undefined)
       expect(children).toHaveLength(2)
+      // Closing the helper's input lets it put docked windows back before it is stopped.
       control.dispose()
+      expect(children[1].stdin.writableEnded).toBe(true)
+      expect(children[1].kill).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(2000)
       expect(children[1].kill).toHaveBeenCalledTimes(1)
-    } finally { vi.useRealTimers() }
+    } finally { Object.defineProperty(process,'platform',platform); vi.useRealTimers() }
   })
 })
 
