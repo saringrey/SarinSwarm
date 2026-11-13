@@ -1,4 +1,4 @@
-import { ambientResting, onAmbientChange } from '../../lib/ambient'
+import { ambientResting, beat, onAmbientChange } from '../../lib/ambient'
 import {useEffect,useRef} from 'react'
 import {useThemedPreferences,useSystemReducedMotion} from '../../lib/preferences'
 import branch from '../../assets/botanical-branch.webp'
@@ -9,7 +9,7 @@ const characters=' .:+*#@'
 const MAX_PIXELS=1_400_000
 
 /** Rasterize the original botanical art into glyphs once per resize, then sway
- * cached strips at 24 fps. No per-frame image readback or character allocation. */
+ * cached strips on the shared decoration beat. No per-frame image readback or character allocation. */
 /** `paused` holds the last frame while panes cover the flower, so it costs nothing unseen. */
 export default function AsciiFlower({paused=false}:{paused?:boolean}) {
   const ref=useRef<HTMLCanvasElement>(null)
@@ -28,7 +28,7 @@ export default function AsciiFlower({paused=false}:{paused?:boolean}) {
     const stop=()=>{cancelAnimationFrame(frame);frame=0}
     const tick=(now:number)=>{
       if(ambientResting()||!alive||still){stop();return}
-      if(now-last>=1000/24){paint?.(now/1000*animationSpeed);last=now}
+      if(beat(now)!==last){paint?.(now/1000*animationSpeed);last=beat(now)}
       frame=requestAnimationFrame(tick)
     }
     const resume=()=>{stop();if(paint&&!still&&!ambientResting())frame=requestAnimationFrame(tick)}

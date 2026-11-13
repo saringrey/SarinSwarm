@@ -1,4 +1,4 @@
-import { ambientResting, onAmbientChange } from '../../lib/ambient'
+import { ambientResting, beat, onAmbientChange } from '../../lib/ambient'
 import {useEffect,useRef,useSyncExternalStore} from 'react'
 import {usePreferences} from '../../lib/preferences'
 import {asciiRecipe as recipe} from '../../lib/ascii-recipe'
@@ -6,7 +6,6 @@ import photoUrl from '../../assets/ascii-earth.jpg'
 import maskUrl from '../../assets/ascii-mask.png'
 
 const MAX_PIXELS=2_400_000
-const FRAME_INTERVAL=1000/30
 const chars=' .:-=+*#%@'
 const clamp=(value: number)=>Math.max(0,Math.min(1,value))
 const luminance=(r: number,g: number,b: number)=>.2126*r+.7152*g+.0722*b
@@ -75,7 +74,7 @@ export default function AsciiBackground() {
     const stop=()=>{cancelAnimationFrame(frame);frame=0}
     const tick=(time: number)=>{
       if(!alive || ambientResting() || paused) {stop();return}
-      if(time-last>=FRAME_INTERVAL) {paint?.(time/1000);last=time}
+      if(beat(time)!==last) {paint?.(time/1000);last=beat(time)}
       frame=requestAnimationFrame(tick)
     }
     const resume=()=>{stop();if(paint && !paused && !ambientResting()) frame=requestAnimationFrame(tick)}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ambientResting, onAmbientChange } from '../lib/ambient'
+import { ambientResting, beat, onAmbientChange } from '../lib/ambient'
 import { spectrumFeed } from '../lib/audio'
 import { isReactiveShader, shaderStyles } from '../lib/live-shaders'
 import { useThemedPreferences } from '../lib/preferences'
@@ -271,18 +271,17 @@ export default function SplashShader({ variant = 'splash', previewSource }: { va
     let frameCount = 0
     let disposed = false
     let animationFrame = 0
-    let lastDraw = -Infinity
+    let lastBeat = -Infinity
     let targetX = 0.5, targetY = 0.5, currentX = 0.5, currentY = 0.5
     let targetActive = 0, currentActive = 0
     const draw = (time: number) => {
       if (disposed || gl.isContextLost()) return
-      // Every frame the shader draws makes the compositor redraw the whole window, glass blur
-      // included, so the header strip keeps to 30 frames a second on any display.
-      if ((reactive || variant === 'chrome') && time - lastDraw < 31) {
+      // The header strip and the reactive shaders keep to the shared decoration beat.
+      if ((reactive || variant === 'chrome') && beat(time) === lastBeat) {
         if (!ambientResting()) animationFrame = window.requestAnimationFrame(draw)
         return
       }
-      lastDraw = time
+      lastBeat = beat(time)
       const bounds = canvas.getBoundingClientRect()
       const ratio = reactive ? 0.7 : Math.min(window.devicePixelRatio || 1, variant === 'chrome' ? 1 : 1.35)
       const width = Math.max(1, Math.round(bounds.width * ratio))
@@ -321,7 +320,7 @@ export default function SplashShader({ variant = 'splash', previewSource }: { va
     }
     const render = () => {
       window.cancelAnimationFrame(animationFrame)
-      lastDraw = -Infinity
+      lastBeat = -Infinity
       draw(performance.now())
     }
     const onPointerMove = (event: PointerEvent) => {

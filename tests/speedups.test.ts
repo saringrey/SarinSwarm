@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { commandArgs } from '../src/main/pty-manager'
 import { validateSpawn } from '../src/main/validation'
 import { captureCaps, captureConstraints, captureRate } from '../src/renderer/lib/automation'
+import { beat } from '../src/renderer/lib/ambient'
 
 describe('starting an agent directly', () => {
   it('runs the program from a login, interactive shell and leaves a shell behind', () => {
@@ -39,5 +40,19 @@ describe('mirror capture rate', () => {
     for (const fps of [15, 30, 60]) expect(captureConstraints(800, 600, fps).frameRate).toEqual({ ideal: fps, max: fps })
     expect(captureConstraints(800, 600, 24).frameRate).toEqual({ ideal: 30, max: 30 })
     expect(captureConstraints(800, 600).frameRate).toEqual({ ideal: 30, max: 30 })
+  })
+})
+
+describe('the decoration beat', () => {
+  const beats = (hz: number, offset: number) => new Set(Array.from({ length: hz }, (_, frame) => beat(offset + frame * 1000 / hz))).size
+  it('gives 30 draws a second on a 120 Hz and on a 60 Hz display', () => {
+    expect(beats(120, 3)).toBe(30)
+    expect(beats(60, 11)).toBe(30)
+  })
+  it('lands separate animations on the same frames', () => {
+    const frames = Array.from({ length: 120 }, (_, frame) => 5 + frame * 1000 / 120)
+    const draws = (start: number) => { let last = -1; return frames.slice(start).filter(time => { const changed = beat(time) !== last; last = beat(time); return changed }) }
+    // An animation that starts a few frames late still draws on the first one's frames.
+    expect(draws(0)).toEqual(expect.arrayContaining(draws(3).slice(1)))
   })
 })
