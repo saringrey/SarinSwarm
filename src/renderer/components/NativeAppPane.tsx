@@ -4,7 +4,8 @@ import type { IDockviewPanelProps } from 'dockview-react'
 import { Dialog, HStack, StackItem, StatusDot, Text, TextInput, VStack, DropdownMenu } from '@astryxdesign/core'
 import Button from './ui/code-button'
 import PaneCustomization from './PaneCustomization'
-import {usePaneAppearance,paneAccent,paneBackground,paneGlow,type PaneAppearance} from '../lib/pane-appearance'
+import {usePaneAppearance,paneAccent,paneBackground,paneGlow,paneShowsThrough,type PaneAppearance} from '../lib/pane-appearance'
+import PaneWallpaper from './PaneWallpaper'
 import { Icons } from '../lib/icons'
 const {AppWindow, RefreshCw, X, ChevronDown, ChevronUp, Scaling, Menu, PanelsTopLeft, Ellipsis, SlidersHorizontal} = Icons
 import type { NativeInput, NativeWindow, NativeMenuItem } from '../../shared/bridge'
@@ -366,7 +367,8 @@ function NativeWindowPane({ api,containerApi,params }: IDockviewPanelProps<Nativ
       <AppWindow /><Text weight="medium">{appearance.title || window.appName}</Text><Text type="supporting" color="secondary" style={{minWidth:0,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{window.title}</Text><StackItem size="fill" /><StatusDot variant={captureState === 'Live' ? 'success':captureState === 'Stalled' ? 'warning':'neutral'} label={captureState} /><Text type="supporting" color="secondary" aria-live="polite">{captureState}</Text><IconButton label={`Close ${window.appName} mirror`} icon={<X />} variant="ghost" onClick={() => void api.close()} />
     </HStack>
     <StackItem size="fill" style={{ minHeight:0,position:'relative',overflow:'hidden' }}>
-      <VStack ref={surface} height="100%" tabIndex={0} aria-label={`Interact with ${window.appName}`} style={{cursor:'default'}} onFocus={()=>setKeyboardFocused(true)} onPointerDown={e => pointer(e,'down')} onPointerUp={e => pointer(e,'up')} onPointerMove={e => pointer(e,'move')} onPointerCancel={release} onLostPointerCapture={lostCapture} onBlur={()=>{release();setKeyboardFocused(false)}} onContextMenu={e => e.preventDefault()} onWheel={e => {
+      {appearance.wallpaper !== 'none' && <PaneWallpaper wallpaper={appearance.wallpaper} strength={appearance.wallpaperStrength} />}
+      <VStack ref={surface} height="100%" tabIndex={0} aria-label={`Interact with ${window.appName}`} data-pane-through={paneShowsThrough(appearance) || undefined} style={{cursor:'default',position:'relative'}} onFocus={()=>setKeyboardFocused(true)} onPointerDown={e => pointer(e,'down')} onPointerUp={e => pointer(e,'up')} onPointerMove={e => pointer(e,'move')} onPointerCancel={release} onLostPointerCapture={lostCapture} onBlur={()=>{release();setKeyboardFocused(false)}} onContextMenu={e => e.preventDefault()} onWheel={e => {
         const point = position(e)
         if (!point || point.x < 0 || point.x > 1 || point.y < 0 || point.y > 1) return
         send({kind:'scroll',...point,deltaX:Math.max(-2000,Math.min(2000,e.deltaX)),deltaY:Math.max(-2000,Math.min(2000,e.deltaY))})

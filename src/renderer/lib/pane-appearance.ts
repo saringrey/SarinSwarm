@@ -88,6 +88,20 @@ function blendHex(foreground: string, background: string, opacity: number): stri
 
 export const paneBackground = (appearance: PaneAppearance): string =>
   appearance.backgroundColor ? blendHex(appearance.backgroundColor, '#060606', appearance.backgroundOpacity / 100) : ''
+/** Relative luminance of a `#rrggbb` colour, 0 (black) to 1 (white). */
+export function luminance(hex: string): number {
+  return [1, 3, 5].map(index => parseInt(hex.slice(index, index + 2), 16) / 255)
+    .map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4)
+    .reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0)
+}
+/**
+ * Whether the pane's own background should show through what the pane holds. A full-screen agent
+ * or a mirrored app paints its own dark background over the pane; screened onto the pane instead,
+ * its dark areas let the wallpaper or tint through and its text stays bright. That only reads on a
+ * dark background, so a light tint keeps the plain, opaque treatment.
+ */
+export const paneShowsThrough = (appearance: PaneAppearance): boolean =>
+  appearance.wallpaper !== 'none' || (Boolean(appearance.backgroundColor) && luminance(paneBackground(appearance)) <= 0.48)
 export const paneAccent = (appearance: PaneAppearance) => appearance.accent === 'custom' ? appearance.accentColor : appearance.accent === 'neutral' ? 'var(--color-border)' : `var(--color-${appearance.accent})`
 export const paneGlow = (appearance: PaneAppearance) => appearance.glowColor || paneAccent(appearance)
 
