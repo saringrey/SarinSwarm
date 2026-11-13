@@ -17,6 +17,8 @@ function update(): void {
   if (next === resting) return
   resting = next
   document.documentElement.toggleAttribute('data-ambient-resting', resting)
+  // Animations that were held start again at an arbitrary moment; bring them back onto the beat.
+  if (!resting) setTimeout(settleAll, 100)
   for (const listener of [...listeners]) listener()
 }
 
@@ -30,6 +32,35 @@ export const beatMs = 1000 / 30
 /** The beat a frame time (as given to requestAnimationFrame) belongs to. Draw when it changes. */
 export const beat = (time: number): number => Math.floor(time / beatMs)
 
+const waiting = new Map<number, FrameRequestCallback>()
+let handles = 0, timer = 0, frame = 0, delivered = -1
+function pump(time: number): void {
+  frame = 0
+  // Woken a frame early: the beat has not turned over yet.
+  if (beat(time) === delivered) { frame = requestAnimationFrame(pump); return }
+  delivered = beat(time)
+  const due = [...waiting.values()]
+  waiting.clear()
+  for (const callback of due) callback(time)
+}
+function arm(): void {
+  if (frame || timer) return
+  const wait = (delivered + 1) * beatMs - performance.now() - 3
+  if (wait > 3) timer = window.setTimeout(() => { timer = 0; frame = requestAnimationFrame(pump) }, wait)
+  else frame = requestAnimationFrame(pump)
+}
+/**
+ * requestAnimationFrame for decoration: calls back on the frame that opens the next beat, together
+ * with everything else waiting for it. The page sleeps in between instead of waking on every
+ * screen frame to find it has nothing to draw.
+ */
+export function requestBeat(callback: FrameRequestCallback): number {
+  waiting.set(++handles, callback)
+  arm()
+  return handles
+}
+export function cancelBeat(handle: number): void { waiting.delete(handle) }
+
 /**
  * Puts a slow, endless CSS animation on the beat. Spinners, pulses and anything else that cycles
  * in under three seconds is left alone, and so is anything that ends. The animation keeps its
@@ -42,13 +73,16 @@ function settle(animation: Animation): void {
   const timing = effect.getTiming(), length = Number(timing.duration)
   if (timing.iterations !== Infinity || !(length >= 3000)) return
   const easing = `steps(${Math.round(length / beatMs)})`
-  // Already stepped for this length, or eased as a whole by someone else: nothing to do.
-  if (timing.easing === easing || (timing.easing !== 'linear' && !String(timing.easing).startsWith('steps('))) return
-  effect.updateTiming({ easing })
+  if (timing.easing !== easing) {
+    // Eased as a whole by someone else: not ours to change.
+    if (timing.easing !== 'linear' && !String(timing.easing).startsWith('steps(')) return
+    effect.updateTiming({ easing })
+  }
+  // Its steps only share frames with everything else if it also began on a beat.
   const started = animation.startTime
-  if (typeof started !== 'number' || animation.playState !== 'running') return
-  const begins = started + (timing.delay ?? 0)
-  animation.startTime = started + Math.ceil(begins / beatMs) * beatMs - begins
+  if (typeof started !== 'number' || animation.pending || animation.playState !== 'running') return
+  const begins = started + (timing.delay ?? 0), late = Math.ceil(begins / beatMs - 1e-6) * beatMs - begins
+  if (late > .01) animation.startTime = started + late
 }
 function settleAll(target?: EventTarget | null): void {
   for (const animation of document.getAnimations()) {
@@ -74,9 +108,9 @@ export function watchAmbient(): void {
   window.addEventListener('blur', update)
   document.addEventListener('visibilitychange', update)
   subscribePreferences(update)
-  // Motion speed changes an animation's length, and with it the number of steps it needs.
-  subscribePreferences(() => { setTimeout(settleAll, 200) })
   document.addEventListener('animationstart', event => settleAll(event.target))
-  settleAll()
+  // An animation's length can change after it starts (theme values, motion speed), and one paused
+  // by a style rule resumes off the beat. Nothing announces either, so look again now and then.
+  setInterval(() => { if (!resting) settleAll() }, 2000)
   update()
 }

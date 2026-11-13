@@ -1,4 +1,4 @@
-import { ambientResting, beat, onAmbientChange } from '../../lib/ambient'
+import { ambientResting, cancelBeat, onAmbientChange, requestBeat } from '../../lib/ambient'
 import {useEffect,useRef} from 'react'
 import {useThemedPreferences,useSystemReducedMotion} from '../../lib/preferences'
 import branch from '../../assets/botanical-branch.webp'
@@ -19,19 +19,19 @@ export default function AsciiFlower({paused=false}:{paused?:boolean}) {
   useEffect(()=>{
     const canvas=ref.current!,ctx=canvas.getContext('2d')
     if(!ctx)return
-    let alive=true,frame=0,resizeFrame=0,last=0
+    let alive=true,frame=0,resizeFrame=0
     let paint:((time:number)=>void)|undefined
     let pointer={x:0,y:0},hovering=false
     // The lit point trails the cursor and fades in and out, so the light drifts rather than snaps.
     const lit={x:0,y:0,on:0}
     const image=new Image()
-    const stop=()=>{cancelAnimationFrame(frame);frame=0}
+    const stop=()=>{cancelBeat(frame);frame=0}
     const tick=(now:number)=>{
       if(ambientResting()||!alive||still){stop();return}
-      if(beat(now)!==last){paint?.(now/1000*animationSpeed);last=beat(now)}
-      frame=requestAnimationFrame(tick)
+      paint?.(now/1000*animationSpeed)
+      frame=requestBeat(tick)
     }
-    const resume=()=>{stop();if(paint&&!still&&!ambientResting())frame=requestAnimationFrame(tick)}
+    const resume=()=>{stop();if(paint&&!still&&!ambientResting())frame=requestBeat(tick)}
     const rebuild=()=>{
       if(!alive||!image.naturalWidth)return
       const bounds=canvas.getBoundingClientRect(),scale=Math.min(1,Math.sqrt(MAX_PIXELS/Math.max(1,bounds.width*bounds.height)))

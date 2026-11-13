@@ -1,4 +1,4 @@
-import { ambientResting, beat, onAmbientChange } from '../../lib/ambient'
+import { ambientResting, cancelBeat, onAmbientChange, requestBeat } from '../../lib/ambient'
 import {useEffect,useRef,useSyncExternalStore} from 'react'
 import {usePreferences} from '../../lib/preferences'
 import {asciiRecipe as recipe} from '../../lib/ascii-recipe'
@@ -68,16 +68,16 @@ export default function AsciiBackground() {
     const canvas=ref.current!
     const output=canvas.getContext('2d',{alpha:false})
     if(!output) return
-    let alive=true,frame=0,last=0,resizeFrame=0
+    let alive=true,frame=0,resizeFrame=0
     let paint: ((time: number)=>void)|undefined
     let rebuild: (()=>void)|undefined
-    const stop=()=>{cancelAnimationFrame(frame);frame=0}
+    const stop=()=>{cancelBeat(frame);frame=0}
     const tick=(time: number)=>{
       if(!alive || ambientResting() || paused) {stop();return}
-      if(beat(time)!==last) {paint?.(time/1000);last=beat(time)}
-      frame=requestAnimationFrame(tick)
+      paint?.(time/1000)
+      frame=requestBeat(tick)
     }
-    const resume=()=>{stop();if(paint && !paused && !ambientResting()) frame=requestAnimationFrame(tick)}
+    const resume=()=>{stop();if(paint && !paused && !ambientResting()) frame=requestBeat(tick)}
     const visibility=()=>{if(ambientResting()) stop();else {paint?.(0);resume()}}
     const offAmbient=onAmbientChange(visibility)
     const observer=new ResizeObserver(()=>{

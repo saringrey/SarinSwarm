@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ambientResting, beat, onAmbientChange } from '../lib/ambient'
+import { ambientResting, cancelBeat, onAmbientChange, requestBeat } from '../lib/ambient'
 import { spectrumFeed } from '../lib/audio'
 import { isReactiveShader, shaderStyles } from '../lib/live-shaders'
 import { useThemedPreferences } from '../lib/preferences'
@@ -271,17 +271,15 @@ export default function SplashShader({ variant = 'splash', previewSource }: { va
     let frameCount = 0
     let disposed = false
     let animationFrame = 0
-    let lastBeat = -Infinity
+    // The header strip and the reactive shaders keep to the shared decoration beat; the large
+    // launch shader draws on every screen frame.
+    const onBeat = reactive || variant === 'chrome'
+    const next = () => { animationFrame = onBeat ? requestBeat(draw) : window.requestAnimationFrame(draw) }
+    const cancel = () => { if (onBeat) cancelBeat(animationFrame); else window.cancelAnimationFrame(animationFrame) }
     let targetX = 0.5, targetY = 0.5, currentX = 0.5, currentY = 0.5
     let targetActive = 0, currentActive = 0
     const draw = (time: number) => {
       if (disposed || gl.isContextLost()) return
-      // The header strip and the reactive shaders keep to the shared decoration beat.
-      if ((reactive || variant === 'chrome') && beat(time) === lastBeat) {
-        if (!ambientResting()) animationFrame = window.requestAnimationFrame(draw)
-        return
-      }
-      lastBeat = beat(time)
       const bounds = canvas.getBoundingClientRect()
       const ratio = reactive ? 0.7 : Math.min(window.devicePixelRatio || 1, variant === 'chrome' ? 1 : 1.35)
       const width = Math.max(1, Math.round(bounds.width * ratio))
@@ -316,11 +314,10 @@ export default function SplashShader({ variant = 'splash', previewSource }: { va
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       frameCount += 1
       if (frameCount % 12 === 0) canvas.dataset.shaderFrame = String(frameCount)
-      if (!motionOff && !ambientResting()) animationFrame = window.requestAnimationFrame(draw)
+      if (!motionOff && !ambientResting()) next()
     }
     const render = () => {
-      window.cancelAnimationFrame(animationFrame)
-      lastBeat = -Infinity
+      cancel()
       draw(performance.now())
     }
     const onPointerMove = (event: PointerEvent) => {
@@ -346,13 +343,13 @@ export default function SplashShader({ variant = 'splash', previewSource }: { va
       render()
     }
     const onVisibility = () => {
-      if (ambientResting()) window.cancelAnimationFrame(animationFrame)
+      if (ambientResting()) cancel()
       else render()
     }
     const offAmbient = onAmbientChange(onVisibility)
     const onContextLost = (event: Event) => {
       event.preventDefault()
-      window.cancelAnimationFrame(animationFrame)
+      cancel()
       surface.dataset.shaderStatus = 'fallback'
     }
     const onContextRestored = () => setGeneration(value => value + 1)
@@ -365,7 +362,7 @@ export default function SplashShader({ variant = 'splash', previewSource }: { va
 
     return () => {
       disposed = true
-      window.cancelAnimationFrame(animationFrame)
+      cancel()
       resize.disconnect()
       canvas.removeEventListener('webglcontextlost', onContextLost)
       canvas.removeEventListener('webglcontextrestored', onContextRestored)
