@@ -12,7 +12,7 @@ test('sage setup balances the wordmark and keeps animated controls functional an
   try{
     await page.emulateMedia({reducedMotion:'no-preference'})
     const setup=page.getByRole('dialog',{name:'Launch Workspace',exact:true}),panel=setup.locator('[data-setup-surface]'),wordmark=setup.locator('[data-splash-wordmark]')
-    const start=setup.getByRole('button',{name:'Start agents',exact:true})
+    const start=setup.getByRole('button',{name:'Start',exact:true})
     for(const [width,height] of [[1480,960],[1120,760]]){
       await app.evaluate(({BrowserWindow},size)=>BrowserWindow.getAllWindows()[0].setSize(size[0],size[1]),[width,height])
       await expect(panel).toHaveCSS('transform','none')
@@ -55,7 +55,7 @@ test('sage setup balances the wordmark and keeps animated controls functional an
     await setup.getByRole('textbox',{name:'New project name',exact:true}).fill('Sage workspace')
     await expect(setup.getByRole('textbox',{name:'New project name',exact:true})).toHaveValue('Sage workspace')
     await setup.getByRole('button',{name:'Open Existing',exact:true}).click()
-    await setup.getByRole('button',{name:'Customize agents',exact:true}).click()
+    await setup.getByRole('button',{name:'Advanced',exact:true}).click()
     const brief=setup.getByRole('textbox',{name:'Agent 8 brief',exact:true})
     for(const [width,height] of [[1120,760],[900,640],[720,640]]){
       await app.evaluate(({BrowserWindow},size)=>{const window=BrowserWindow.getAllWindows()[0];window.setMinimumSize(600,500);window.setSize(size[0],size[1])},[width,height])
@@ -78,7 +78,7 @@ test('sage setup balances the wordmark and keeps animated controls functional an
     await eight.hover()
     await expect(eight).toHaveCSS('transform','none')
     expect(await eight.evaluate(node=>getComputedStyle(node,'::after').display)).toBe('none')
-    await setup.getByRole('button',{name:'Skip to Workspace',exact:true}).click()
+    await setup.getByRole('button',{name:'Skip',exact:true}).click()
     await expect(setup).toHaveCount(0)
     expect(errors).toEqual([])
   }finally{await app.close();await rm(home,{recursive:true,force:true})}

@@ -27,7 +27,7 @@ test('captured titled-window targets receive clicks and complete drags after res
       ipcMain.handle('apps:list',()=>[fixture])
       ipcMain.handle('apps:open',()=>fixture)
     },bundle)
-    await page.getByRole('button',{name:'Skip to Workspace'}).click()
+    await page.getByRole('button',{name:'Skip',exact:true}).click()
     await page.keyboard.press('Meta+Shift+k')
     await page.getByRole('button',{name:'Pointer Fixture',exact:true}).click()
     const pane=page.getByRole('region',{name:/ mirrored window$/}),video=pane.locator('video')

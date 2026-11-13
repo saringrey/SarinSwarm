@@ -164,7 +164,7 @@ test('a first run scans the machine, then composes and starts the swarm', async 
   await expect(dialog).toBeVisible({ timeout: 20000 })
 
   // The launcher will not start without somewhere to run.
-  await dialog.getByRole('button', { name: 'Start agents', exact: true }).click()
+  await dialog.getByRole('button', {name:'Start',exact:true}).click()
   await expect(dialog.getByRole('alert')).toContainText('Select a project directory to launch.')
   await dialog.getByRole('textbox', { name: 'Project directory', exact: true }).fill(process.cwd())
 
@@ -176,12 +176,12 @@ test('a first run scans the machine, then composes and starts the swarm', async 
   // certain to have a prompt on any machine, so the brief test below is about
   // the cockpit, not about which vendor CLIs happen to be installed.
   await dialog.getByRole('button', { name: '2 agents', exact: true }).click()
-  await dialog.getByRole('button', { name: 'Customize agents', exact: true }).click()
+  await dialog.getByRole('button', {name:'Advanced',exact:true}).click()
   await pick(page, dialog, 'Agent 1 runtime', 'Local shell')
   await pick(page, dialog, 'Agent 2 runtime', 'Local shell')
   await dialog.getByRole('textbox', { name: 'Agent 1 brief', exact: true }).fill(BRIEF_ONE)
   await dialog.getByRole('textbox', { name: 'Agent 2 brief', exact: true }).fill(BRIEF_TWO)
-  await dialog.getByRole('button', { name: 'Start agents', exact: true }).click()
+  await dialog.getByRole('button', {name:'Start',exact:true}).click()
 
   // The composed swarm is the workspace: two agents running, briefs attached.
   await expect(dialog).toHaveCount(0, { timeout: 20000 })
@@ -439,7 +439,7 @@ test('a relaunch opens the composed swarm, never the last session', async () => 
   await launch()
   // Setup is visible on launch, and resuming keeps the composed swarm stopped.
   await expect(setup(page)).toBeVisible()
-  await setup(page).getByRole('button', {name:'Skip to Workspace',exact:true}).click()
+  await setup(page).getByRole('button', {name:'Skip',exact:true}).click()
   await expect(setup(page)).toHaveCount(0)
   await expect(page.getByRole('combobox', { name: 'Agent 1 runtime' })).toBeVisible()
   // The composed swarm, and nothing that was arranged afterwards.
@@ -470,13 +470,13 @@ test('a first run can be skipped without ceremony, and returned to', async () =>
   try {
     const dialog = setup(fresh.page)
     await expect(dialog).toBeVisible({ timeout: 20000 })
-    await dialog.getByRole('button', { name: 'Skip to Workspace', exact: true }).click()
+    await dialog.getByRole('button', {name:'Skip',exact:true}).click()
     await expect(dialog).toHaveCount(0)
     await expect(fresh.page.locator('#swarm-workspace')).toBeVisible()
     // Setup comes back on demand from the project switcher in the titlebar.
     await fresh.page.getByRole('button', { name: 'Choose project' }).click()
     await expect(dialog).toBeVisible()
-    await dialog.getByRole('button', { name: 'Skip to Workspace', exact: true }).click()
+    await dialog.getByRole('button', {name:'Skip',exact:true}).click()
     await expect(dialog).toHaveCount(0)
   } finally {
     await fresh.app.close()
@@ -509,7 +509,7 @@ test('a four-agent grid fills four even quadrants', async () => {
 })
 
 test('the workspace opens a searchable macOS app launcher', async () => {
-  if (await setup(page).isVisible()) await setup(page).getByRole('button', { name: 'Skip to Workspace' }).click()
+  if (await setup(page).isVisible()) await setup(page).getByRole('button', {name:'Skip',exact:true}).click()
   await page.getByRole('button', { name: 'Add agent', exact:true }).click()
   await page.getByRole('menuitem', { name: 'Mac Apps', exact:true }).click()
   const launcher = page.getByRole('dialog', { name: 'Open macOS app' })
@@ -529,7 +529,7 @@ test('the workspace opens a searchable macOS app launcher', async () => {
 })
 
 test('the cockpit is drivable from the keyboard, and says so', async () => {
-  if (await setup(page).isVisible()) await setup(page).getByRole('button', { name: 'Skip to Workspace' }).click()
+  if (await setup(page).isVisible()) await setup(page).getByRole('button', {name:'Skip',exact:true}).click()
   const rail = page.getByRole('navigation', { name: 'Agents' })
   const missionCommand = page.getByRole('textbox', {name:'Task instructions'})
 
@@ -598,7 +598,7 @@ test('the camera body is choosable, and choosing one actually moves the accent',
 
   // And it survives a reload, which is the whole point of storing it.
   await page.reload()
-  await setup(page).getByRole('button',{name:'Skip to Workspace',exact:true}).click()
+  await setup(page).getByRole('button',{name:'Skip',exact:true}).click()
   await expect(setup(page)).toHaveCount(0)
   await expect(page.getByRole('textbox',{name:'Task instructions'})).toBeVisible()
   await page.keyboard.press('Meta+Comma')
@@ -610,7 +610,7 @@ test('the camera body is choosable, and choosing one actually moves the accent',
 })
 
 test('the rail filter narrows the swarm to what you are looking for', async () => {
-  if (await setup(page).isVisible()) await setup(page).getByRole('button', { name: 'Skip to Workspace' }).click()
+  if (await setup(page).isVisible()) await setup(page).getByRole('button', {name:'Skip',exact:true}).click()
   const rail = page.getByRole('navigation', { name: 'Agents' })
   const filter = rail.getByRole('textbox', { name: 'Filter agents' })
   await expect(filter).toBeVisible()
@@ -633,7 +633,7 @@ test('the rail filter narrows the swarm to what you are looking for', async () =
 })
 
 test('a swarm size builds the most square arrangement that fits it', async () => {
-  if (await setup(page).isVisible()) await setup(page).getByRole('button', { name: 'Skip to Workspace' }).click()
+  if (await setup(page).isVisible()) await setup(page).getByRole('button', {name:'Skip',exact:true}).click()
   await page.keyboard.press('Meta+Comma')
   const dialog = page.getByRole('dialog', { name: 'Settings' })
   await expect(dialog).toBeVisible()

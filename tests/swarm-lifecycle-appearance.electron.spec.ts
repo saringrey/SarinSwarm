@@ -13,7 +13,7 @@ async function launch(dir: string): Promise<{app:ElectronApplication,page:Page}>
 async function createSwarm(page:Page): Promise<void> {
   const setup=page.getByRole('dialog',{name:'Launch Workspace',exact:true})
   await setup.getByRole('textbox',{name:'Project directory',exact:true}).fill(process.cwd())
-  await setup.getByRole('button',{name:'Start agents',exact:true}).click()
+  await setup.getByRole('button',{name:'Start',exact:true}).click()
   await expect(page.getByRole('region',{name:'Agent 4 terminal',exact:true})).toBeVisible({timeout:20000})
 }
 
@@ -73,7 +73,7 @@ test('clears stale PTY sessions instead of restoring duplicate agent rows',async
     ])))
     await app.close();app=undefined
     const reopened=await launch(dir);app=reopened.app
-    await reopened.page.getByRole('button',{name:'Skip to Workspace',exact:true}).click()
+    await reopened.page.getByRole('button',{name:'Skip',exact:true}).click()
     await expect(reopened.page.getByRole('button',{name:'Settings',exact:true})).toBeVisible()
     await expect(reopened.page.locator('[data-agent-selection-row]')).toHaveCount(0)
     expect(await reopened.page.evaluate(()=>localStorage.getItem('swarm.v1.sessions'))).toBeNull()
@@ -102,7 +102,7 @@ test('appearance controls update live tokens and survive app reload',async()=>{
   const dir=await mkdtemp(join(tmpdir(),'swarm-appearance-'));let app:ElectronApplication|undefined
   try {
     const opened=await launch(dir);app=opened.app;const {page}=opened
-    await page.getByRole('button',{name:'Skip to Workspace',exact:true}).click()
+    await page.getByRole('button',{name:'Skip',exact:true}).click()
     await page.getByRole('button',{name:'Settings',exact:true}).click()
     const settings=page.getByRole('dialog',{name:'Settings',exact:true})
     await settings.getByRole('button',{name:'Appearance',exact:true}).click()
@@ -116,7 +116,7 @@ test('appearance controls update live tokens and survive app reload',async()=>{
     expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('swarm.v1.body')!))).toBe('rec')
     expect(await page.evaluate(()=>getComputedStyle(document.querySelector('[data-astryx-theme]')!).getPropertyValue('--color-accent').trim())).toBe('#35aaff')
     await settings.getByRole('button',{name:'Close settings',exact:true}).click();await page.reload()
-    await page.getByRole('button',{name:'Skip to Workspace',exact:true}).click();await page.getByRole('button',{name:'Settings',exact:true}).click()
+    await page.getByRole('button',{name:'Skip',exact:true}).click();await page.getByRole('button',{name:'Settings',exact:true}).click()
     const reopened=page.getByRole('dialog',{name:'Settings',exact:true});await reopened.getByRole('button',{name:'Appearance',exact:true}).click()
     expect(await page.evaluate(()=>document.documentElement.getAttribute('data-theme'))).toBe('rec')
     await expect(reopened.getByLabel('Accent & focus',{exact:true})).toHaveValue('#35aaff')

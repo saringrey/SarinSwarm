@@ -13,7 +13,7 @@ test('forest workspace has a living ASCII flower, compact tasking, functional pa
     await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(1120,760))
     await expect(page.locator('[data-splash-landscape]')).toBeVisible()
     await expect(page.locator('[data-splash-landscape] img')).toHaveAttribute('src',/forest-valley/)
-    const start=page.getByRole('button',{name:'Start agents',exact:true})
+    const start=page.getByRole('button',{name:'Start',exact:true})
     const contrast=()=>start.evaluate(node=>{
       const style=getComputedStyle(node),canvas=document.createElement('canvas');canvas.width=canvas.height=1
       const ctx=canvas.getContext('2d')!
@@ -25,7 +25,7 @@ test('forest workspace has a living ASCII flower, compact tasking, functional pa
     await start.hover();expect(await contrast()).toBeGreaterThanOrEqual(4.5)
     await mkdir('docs/forest-ui-2026-10-21',{recursive:true})
     await page.screenshot({path:'docs/forest-ui-2026-10-21/valley-setup.png'})
-    await page.getByRole('button',{name:'Skip to Workspace',exact:true}).click()
+    await page.getByRole('button',{name:'Skip',exact:true}).click()
     const flower=page.locator('[data-ascii-flower]'),particles=page.locator('[data-button-particles]')
     await expect(flower).toHaveAttribute('data-flower-state','ready')
     await expect(page.locator('.swarm-dock .dv-grid-view.dv-dockview').first()).toHaveCSS('background-color','rgba(0, 0, 0, 0)')
