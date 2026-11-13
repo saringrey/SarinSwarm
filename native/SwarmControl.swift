@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import Carbon
 
 let debugInput = ProcessInfo.processInfo.environment["SWARM_NATIVE_DEBUG"] == "1"
 var lastTrace = Date.distantPast
@@ -17,15 +18,53 @@ let getWindowNumber: (@convention(c) (AXUIElement, UnsafeMutablePointer<CGWindow
     return unsafeBitCast(symbol,to:(@convention(c) (AXUIElement,UnsafeMutablePointer<CGWindowID>) -> AXError).self)
 }()
 
+// Background pointer routing is not exposed by public AppKit. Resolve the SPI
+// at runtime so an OS change produces an error, never a crash or a raised app.
+private let skyLight = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight",RTLD_LAZY)
+private let postWindowEvent = skyLight.flatMap {dlsym($0,"SLEventPostToPid")}.map {
+    unsafeBitCast($0,to:(@convention(c) (pid_t,CGEvent)->Void).self)
+}
+private let setWindowEventField = skyLight.flatMap {dlsym($0,"SLEventSetIntegerValueField")}.map {
+    unsafeBitCast($0,to:(@convention(c) (CGEvent,UInt32,Int64)->Void).self)
+}
+private let postWindowFocus = skyLight.flatMap {dlsym($0,"SLPSPostEventRecordTo")}.map {
+    unsafeBitCast($0,to:(@convention(c) (UnsafeRawPointer,UnsafeRawPointer)->Int32).self)
+}
+private let identifyProcess = dlopen(nil,RTLD_LAZY).flatMap {dlsym($0,"GetProcessForPID")}.map {
+    unsafeBitCast($0,to:(@convention(c) (pid_t,UnsafeMutableRawPointer)->Int32).self)
+}
+func primeWindow(pid:pid_t,id:Int) throws {
+    var serial = ProcessSerialNumber()
+    guard let identify = identifyProcess, let postFocus = postWindowFocus,
+          withUnsafeMutablePointer(to:&serial,{identify(pid,UnsafeMutableRawPointer($0))}) == 0 else {
+        throw NSError(domain:"Swarm",code:7,userInfo:[NSLocalizedDescriptionKey:"Background window focus is unavailable on this macOS version."])
+    }
+    // WindowServer's 248-byte focus record names the window inside its app;
+    // it does not make that process the user's frontmost application.
+    var record = Data(repeating:0,count:248)
+    record[4]=248; record[8]=13; record[0x8a]=1
+    var number=UInt32(id).littleEndian
+    withUnsafeBytes(of:&number) {record.replaceSubrange(0x3c..<0x40,with:$0)}
+    let result = withUnsafePointer(to:&serial) {psn in record.withUnsafeBytes {postFocus(UnsafeRawPointer(psn),$0.baseAddress!)} }
+    guard result == 0 else {
+        throw NSError(domain:"Swarm",code:4,userInfo:[NSLocalizedDescriptionKey:"This window could not receive background focus. Select it again before controlling it."])
+    }
+    usleep(50000)
+}
+
 func targetPointer(_ event: CGEvent?, windowId: Int, origin: CGPoint, point: CGPoint) throws -> CGEvent {
-    guard let event = event, let setWindowLocation = setWindowLocation else {
+    guard let event = event, let setWindowLocation = setWindowLocation,
+          let setWindowEventField = setWindowEventField, postWindowEvent != nil else {
         throw NSError(domain:"Swarm",code:7,userInfo:[NSLocalizedDescriptionKey:"Window-local pointer input is unavailable on this macOS version."])
     }
     event.location = point
+    event.setIntegerValueField(.mouseEventSubtype,value:3)
+    event.setIntegerValueField(.mouseEventNumber,value:event.type == .mouseMoved ? 2:3)
     setWindowLocation(event,CGPoint(x:point.x-origin.x,y:point.y-origin.y))
     // The WindowServer normally fills these before delivery. Direct process
     // delivery skips that step, including the window identity (Quartz field 51).
-    event.setIntegerValueField(CGEventField(rawValue:51)!,value:Int64(windowId))
+    setWindowEventField(event,51,Int64(windowId))
+    setWindowEventField(event,58,Int64(windowId))
     event.setIntegerValueField(.mouseEventWindowUnderMousePointer,value:Int64(windowId))
     event.setIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent,value:Int64(windowId))
     return event
@@ -203,7 +242,6 @@ func handle(_ request: [String: Any]) throws -> Any {
     if let expectedPid = request["expectedPid"] as? Int, expectedPid != pid {
         throw NSError(domain: "Swarm", code: 2, userInfo: [NSLocalizedDescriptionKey: "This window belongs to a different app. Choose it again before controlling it."])
     }
-    let command = request["kind"] as? String == "key" && (request["modifiers"] as? [String] ?? []).contains("meta")
     let kindStr = request["kind"] as? String ?? ""
     let phaseStr = request["phase"] as? String ?? ""
     let click = kindStr == "pointer" && phaseStr == "down"
@@ -213,41 +251,22 @@ func handle(_ request: [String: Any]) throws -> Any {
     let isMove = kindStr == "pointer" && phaseStr == "move"
     let isScroll = kindStr == "scroll"
     let focusWindow = click || isScroll || ["key", "text", "menu"].contains(kindStr) || mode == "menu"
-    // AppKit rejects the first document click while inactive; return focus after delivery.
+    // Keep Swarm frontmost while the selected app consumes addressed input.
     // stdin blocks the main run loop; refresh AppKit's cached activation state, but not for
     // moves, which arrive every frame and never switch apps.
     if !isMove { RunLoop.current.run(until: Date().addingTimeInterval(0.001)) }
     let foreground = isMove ? nil : NSWorkspace.shared.frontmostApplication
     let returnPid = request["returnPid"] as? Int
-    let returnApp = returnPid.flatMap { NSRunningApplication(processIdentifier: pid_t($0)) } ?? foreground
     if focusWindow, let returnPid = returnPid,
        foreground?.processIdentifier != pid_t(returnPid), foreground?.processIdentifier != pid_t(pid) {
         throw NSError(domain: "Swarm", code: 4, userInfo: [NSLocalizedDescriptionKey: "Return to Swarm before controlling this app."])
     }
-    let activate = (click || command || mode == "menu" || request["kind"] as? String == "menu") && foreground?.processIdentifier != pid_t(pid)
-    defer {
-        if activate || (returnPid != nil && focusWindow) {
-            RunLoop.current.run(until: Date().addingTimeInterval(0.001))
-            // Preserve an intentional switch to another app while input was pending.
-            if NSWorkspace.shared.frontmostApplication?.processIdentifier == pid_t(pid) { returnApp?.activate(options: []) }
-        }
-    }
     // Focus the selected sibling so input and menu actions reach this pane.
     let application = AXUIElementCreateApplication(pid_t(pid))
-    let needsWindow = focusWindow || activate || mode == "resize" || mode == "caret"
+    let needsWindow = focusWindow || mode == "resize" || mode == "caret"
     let selectedWindow: AXUIElement? = needsWindow ? axWindow(application, id: id) : nil
     if needsWindow && selectedWindow == nil {
         throw NSError(domain:"Swarm",code:2,userInfo:[NSLocalizedDescriptionKey:"This window has closed or no longer exposes its controls. Choose another window."])
-    }
-    if activate {
-        NSRunningApplication(processIdentifier: pid_t(pid))?.activate(options: [])
-        let deadline = Date().addingTimeInterval(1)
-        while NSWorkspace.shared.frontmostApplication?.processIdentifier != pid_t(pid) && Date() < deadline {
-            RunLoop.current.run(until: Date().addingTimeInterval(0.005))
-        }
-        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid_t(pid) else {
-            throw NSError(domain: "Swarm", code: 4, userInfo: [NSLocalizedDescriptionKey: "The app could not receive this shortcut. Try again."])
-        }
     }
     if focusWindow, let selectedWindow = selectedWindow, !focus(application, selectedWindow) {
         axWindows[id] = nil
@@ -324,12 +343,15 @@ func handle(_ request: [String: Any]) throws -> Any {
     let post: (CGEvent?) -> Void = { event in
         guard let event = event else { return }
         event.flags = flags
-        event.postToPid(pid_t(pid))
+        if kind == "pointer" || kind == "scroll" {
+            setWindowEventField?(event,40,Int64(pid))
+            postWindowEvent?(pid_t(pid),event)
+        } else {event.postToPid(pid_t(pid))}
         if debugInput && traceCount < 512 && Date().timeIntervalSince(lastTrace) >= 0.25 {
             lastTrace = Date()
             traceCount += 1
             let origin = CGPoint(x:window["x"] as? Double ?? 0,y:window["y"] as? Double ?? 0)
-            var trace: [String:Any] = ["event":"native.input.posted","at":lastTrace.timeIntervalSince1970,"requestId":request["requestId"] as? Int ?? 0,"windowId":id,"pid":pid,"dispatch":"CGEvent.postToPid","kind":kind,"type":event.type.rawValue]
+            var trace: [String:Any] = ["event":"native.input.posted","at":lastTrace.timeIntervalSince1970,"requestId":request["requestId"] as? Int ?? 0,"windowId":id,"pid":pid,"dispatch":kind == "pointer" || kind == "scroll" ? "SLEventPostToPid":"CGEvent.postToPid","kind":kind,"type":event.type.rawValue]
             if kind == "pointer" || kind == "scroll" {
                 trace["bounds"] = ["x":origin.x,"y":origin.y,"width":window["width"] as? Double ?? 0,"height":window["height"] as? Double ?? 0]
                 trace["global"] = ["x":event.location.x,"y":event.location.y]
@@ -337,6 +359,22 @@ func handle(_ request: [String: Any]) throws -> Any {
             }
             if let data = try? JSONSerialization.data(withJSONObject:trace) { FileHandle.standardError.write(data+Data([10])) }
         }
+    }
+    if click {
+        try primeWindow(pid:pid_t(pid),id:id)
+        let origin = CGPoint(x:window["x"] as? Double ?? 0,y:window["y"] as? Double ?? 0)
+        // AppKit consumes an inactive window's first click. Prime its event
+        // routing outside the entire frame before delivering the user's actual press.
+        // (-1,-1) is too close: a resizable window can treat it as its resize corner.
+        for (type,number) in [(CGEventType.leftMouseDown,1),(CGEventType.leftMouseUp,2)] {
+            let event = try targetPointer(CGEvent(mouseEventSource:source,mouseType:type,mouseCursorPosition:CGPoint(x:-10000,y:-10000),mouseButton:.left),windowId:id,origin:origin,point:CGPoint(x:-10000,y:-10000))
+            setWindowLocation?(event,CGPoint(x:-10000,y:-10000))
+            event.setIntegerValueField(.mouseEventNumber,value:Int64(number))
+            setWindowEventField?(event,40,Int64(pid))
+            postWindowEvent?(pid_t(pid),event)
+            usleep(1000)
+        }
+        usleep(20000)
     }
     if kind == "text" {
         let text = request["text"] as? String ?? ""
@@ -386,9 +424,6 @@ func handle(_ request: [String: Any]) throws -> Any {
         if phase == "up", var click = clicks[clickKey] { click.held = false; clicks[clickKey] = click }
         post(event)
     }
-    // Only an app switch needs the app to consume the event before focus returns to Swarm;
-    // keys, text, scrolls and moves go straight back so the next event is not held up.
-    if activate { usleep(20000) }
     return ["ok": true]
 }
 

@@ -33,7 +33,7 @@ test('current workspace isolates native receivers and verifies capture and playb
   page.on('close',()=>diagnostics.push('Renderer page closed'))
   page.on('pageerror',error=>diagnostics.push(error.stack??error.message))
   page.on('console',message=>{if(message.type()==='error'||message.text().startsWith('native.mapping'))diagnostics.push(message.text())})
-  const events=async(path=log)=> (await readFile(path,'utf8')).split('\n').filter(Boolean).map(line=>JSON.parse(line) as {kind:string;type:number;x:number;y:number;width:number;height:number;source:number;window:number;text:string})
+  const events=async(path=log)=> (await readFile(path,'utf8')).split('\n').filter(Boolean).map(line=>JSON.parse(line) as {kind:string;type:number;x:number;y:number;width:number;height:number;source:number;window:number;text:string;foreground:number;frontOwner:number})
   const focusSwarm=async()=>{await app.evaluate(({BrowserWindow,app})=>{BrowserWindow.getAllWindows()[0].show();app.focus({steal:true});BrowserWindow.getAllWindows()[0].focus()});await expect.poll(async()=>JSON.parse(await readFile(otherLog+'.state','utf8')).foreground).toBe(app.process().pid)}
   try {
     await expect.poll(async()=>readFile(log+'.state','utf8').then(JSON.parse).catch(()=>null)).not.toBeNull()
@@ -83,6 +83,9 @@ test('current workspace isolates native receivers and verifies capture and playb
         await page.mouse.click(point.x,point.y)
         await expect.poll(async()=>(await events()).slice(offset).filter(value=>value.kind==='hit' && value.type===2)).toHaveLength(1)
         const hit=(await events()).slice(offset).find(value=>value.kind==='hit' && value.type===2)!
+        for(const delivered of (await events()).slice(offset).filter(value=>value.kind==='hit')) {
+          expect(delivered.frontOwner,'the native window must not rise above Swarm during a click').toBe(app.process().pid)
+        }
         const expected=[{x:.15,y:.2},{x:.5,y:.5},{x:.85,y:.8}][index]
         expect(Math.abs(hit.x-expected.x*hit.width),`target ${index} horizontal offset at ${size.width}x${size.height}`).toBeLessThan(3)
         expect(Math.abs(hit.y-expected.y*hit.height),`target ${index} vertical offset at ${size.width}x${size.height}`).toBeLessThan(3)
@@ -141,6 +144,15 @@ test('current workspace isolates native receivers and verifies capture and playb
     await interaction.focus()
     await page.keyboard.type('native-receiver-marker')
     await expect.poll(async()=>(await events()).filter(value=>value.kind==='hit' && value.type===10).map(value=>value.text).join('')).toContain('native-receiver-marker')
+    const receiverBeforeMenu=JSON.parse(await readFile(log+'.state','utf8'))
+    await page.keyboard.press('Meta+y')
+    const menuActions=()=>readFile(log+'.menu','utf8').then(text=>text.trim().split('\n')).catch(()=>[])
+    await expect.poll(menuActions).toEqual([`${receiverBeforeMenu.ids[0]},${app.process().pid}`])
+    await page.evaluate(async windowId=>{
+      const command=(await window.swarm!.native.menu(windowId)).find(item=>item.title==='Record shortcut')!
+      await window.swarm!.native.input({windowId,kind:'menu',path:command.path,text:command.title})
+    },receiverBeforeMenu.ids[0])
+    await expect.poll(menuActions).toEqual(Array(2).fill(`${receiverBeforeMenu.ids[0]},${app.process().pid}`))
     const rect=await video.boundingBox()
     await page.mouse.move(rect!.x+rect!.width/2,rect!.y+rect!.height/2)
     await page.mouse.wheel(10,40)
@@ -157,6 +169,10 @@ test('current workspace isolates native receivers and verifies capture and playb
     expect(stateAfter.foreground).toBe(app.process().pid)
     const helperPid=(await events()).find(value=>value.kind==='hit'&&value.type===2)!.source
     expect(helperPid).toBeGreaterThan(0)
+    for(const event of (await events()).filter(value=>value.kind==='hit'&&value.source===helperPid)) {
+      expect(event.foreground,'input must leave the user focused on Swarm').toBe(app.process().pid)
+      expect(event.frontOwner,'clicks, drags, typing and scroll must stay behind Swarm').toBe(app.process().pid)
+    }
     expect((await events(otherLog)).slice(otherBefore).filter(value=>value.source===helperPid)).toHaveLength(0)
     await page.keyboard.press('Meta+Shift+k')
     await page.getByRole('button',{name:'Other Pointer Fixture',exact:true}).click()

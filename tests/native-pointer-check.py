@@ -13,6 +13,17 @@ func append(_ value:[String:Any]) {
  let file = FileHandle(forWritingAtPath:log)!
  file.seekToEndOfFile();file.write(data);try! file.close()
 }
+final class MenuTarget:NSObject {
+ @objc func recordShortcut() {
+  let value = "\(app.keyWindow?.windowNumber ?? 0),\(NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0)\n"
+  let path=log+".menu"
+  if !FileManager.default.fileExists(atPath:path) {FileManager.default.createFile(atPath:path,contents:nil)}
+  let file=FileHandle(forWritingAtPath:path)!;file.seekToEndOfFile();file.write(Data(value.utf8));try! file.close()
+ }
+}
+let menuTarget=MenuTarget(),bar=NSMenu(),root=NSMenuItem(title:"Fixture",action:nil,keyEquivalent:""),submenu=NSMenu(title:"Fixture")
+let command=NSMenuItem(title:"Record shortcut",action:#selector(MenuTarget.recordShortcut),keyEquivalent:"y")
+command.target=menuTarget;submenu.addItem(command);root.submenu=submenu;bar.addItem(root);app.mainMenu=bar
 final class ProbeView:NSView {
  override var acceptsFirstResponder:Bool {true}
  override func draw(_ dirtyRect:NSRect) {
@@ -26,7 +37,10 @@ final class ProbeView:NSView {
   guard let window else {return}
   let point=convert(event.locationInWindow,from:nil)
   let clicks=event.type == .scrollWheel || event.type == .keyDown || event.type == .keyUp ? 0:event.clickCount
+  let frontWindows = CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements],kCGNullWindowID) as? [[String:Any]] ?? []
+  let frontOwner = frontWindows.first(where:{($0[kCGWindowLayer as String] as? Int) == 0})?[kCGWindowOwnerPID as String] as? Int ?? 0
   append(["kind":"hit","window":window.windowNumber,"type":event.type.rawValue,"source":event.cgEvent?.getIntegerValueField(.eventSourceUnixProcessID) ?? 0,
+   "foreground":NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0,"frontOwner":frontOwner,
    "x":point.x,"y":window.frame.height-point.y,"width":window.frame.width,"height":window.frame.height,
    "button":event.buttonNumber,"clicks":clicks,"text":event.type == .keyDown || event.type == .keyUp ? event.characters ?? "":""])
  }
@@ -55,7 +69,7 @@ for index in 0..<Int(CommandLine.arguments[2])! {
  windows.append(window)
 }
 let monitor=NSEvent.addLocalMonitorForEvents(matching:[.leftMouseDown,.leftMouseUp,.mouseMoved,.leftMouseDragged,.rightMouseDown,.rightMouseUp,.rightMouseDragged,.otherMouseDown,.otherMouseUp,.otherMouseDragged,.scrollWheel,.keyDown,.keyUp]) { event in
- append(["kind":"received","window":event.windowNumber,"type":event.type.rawValue,"source":event.cgEvent?.getIntegerValueField(.eventSourceUnixProcessID) ?? 0,"x":event.locationInWindow.x,"y":event.locationInWindow.y]);return event
+ append(["resolved":event.window?.windowNumber ?? -1,"active":app.isActive,"key":app.keyWindow?.windowNumber ?? 0,"main":app.mainWindow?.windowNumber ?? 0,"foreground":NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0,"kind":"received","window":event.windowNumber,"type":event.type.rawValue,"source":event.cgEvent?.getIntegerValueField(.eventSourceUnixProcessID) ?? 0,"x":event.locationInWindow.x,"y":event.locationInWindow.y]);return event
 }
 let timer=Timer.scheduledTimer(withTimeInterval:0.02,repeats:true) {_ in
  if FileManager.default.fileExists(atPath:log+".overlap") {
@@ -103,10 +117,12 @@ with tempfile.TemporaryDirectory(prefix='swarm-pointer-') as folder:
             if value:return value
             time.sleep(.02)
         raise AssertionError('Timed out waiting for probe: '+str([(state(log) if Path(str(log)+'.state').exists() else None,events(log)[-5:]) for log in logs]))
+    # Background delivery primes AppKit inside the receiver. WindowServer
+    # foreground (and the foreground app staying active) is the user-focus invariant.
     def activate(log):
         subprocess.run(['/usr/bin/open','-a',str(apps[logs.index(log)])],check=True)
         pid=state(log)['pid']
-        wait_for(lambda:all(state(item)['foreground']==pid and state(item)['active']==(item==log) for item in logs))
+        wait_for(lambda:all(state(item)['foreground']==pid and (item!=log or state(item)['active']) for item in logs))
     def input_to(window,**value):return request({'mode':'input','windowId':window,'expectedPid':owners[window],**value})
     def click(window,x=.5,y=.5,button=0):
         for phase in ['down','up']:input_to(window,kind='pointer',phase=phase,button=button,x=x,y=y)
@@ -195,21 +211,21 @@ with tempfile.TemporaryDirectory(prefix='swarm-pointer-') as folder:
         time.sleep(.15)
         after=[state(log) for log in logs]
         assert [(s['key'],s['main'],s['active'],s['foreground']) for s in before]==[(s['key'],s['main'],s['active'],s['foreground']) for s in after],('hover/resize stole selected window',before,after)
-        # Manual input returns to its explicit owner and never revives a departed owner.
+        # Manual input preserves the current foreground app; returnPid is a focus guard, not permission to steal focus.
         for foreground in logs:
             activate(foreground)
             offsets=[len(events(log)) for log in logs]
             for phase in ['down','up']:
                 input_to(other,kind='pointer',phase=phase,button=0,x=.5,y=.5,returnPid=state(logs[0])['pid'])
             wait_for(lambda:any(value['kind']=='hit' and value['type']==2 for value in events(logs[1])[offsets[1]:]))
-            wait_for(lambda:all(state(log)['foreground']==state(logs[0])['pid'] and state(log)['active']==(log==logs[0]) for log in logs))
+            wait_for(lambda:all(state(log)['foreground']==state(foreground)['pid'] and (log!=foreground or state(log)['active']) for log in logs))
             only_target(other,offsets)
         activate(logs[1])
         offsets=[len(events(log)) for log in logs]
         request({'mode':'input','windowId':window,'expectedPid':owners[window],'kind':'text','text':'must not arrive','returnPid':owners[window]},expect_error=True)
         time.sleep(.1)
         assert [len(events(log)) for log in logs]==offsets,'Rejected manual input reached a window'
-        assert all(state(log)['foreground']==state(logs[1])['pid'] and state(log)['active']==(log==logs[1]) for log in logs),'Rejected manual input stole focus'
+        assert all(state(log)['foreground']==state(logs[1])['pid'] and (log!=logs[1] or state(log)['active']) for log in logs),'Rejected manual input stole focus'
         # A prepared window's identity must be checked before focus or input delivery.
         activate(logs[0])
         wait_for(lambda:state(logs[0])['key']==window and state(logs[0])['main']==window)
@@ -232,13 +248,13 @@ with tempfile.TemporaryDirectory(prefix='swarm-pointer-') as folder:
         traces=[json.loads(line) for line in trace_log.read_text().splitlines()]
         assert 0<len(traces)<=512,'Missing or unbounded routing diagnostics'
         for trace in traces:
-            assert trace['event']=='native.input.posted' and trace['dispatch']=='CGEvent.postToPid',trace
+            assert trace['event']=='native.input.posted' and trace['dispatch']==('SLEventPostToPid' if trace['kind'] in ['pointer','scroll'] else 'CGEvent.postToPid'),trace
             assert owners[trace['windowId']]==trace['pid'],trace
             assert not {'text','key','characters'} & trace.keys(),'Diagnostics exposed typed input'
             if trace['kind'] in ['pointer','scroll']:
                 for axis in ['x','y']:
                     assert abs(trace['local'][axis]-(trace['global'][axis]-trace['bounds'][axis]))<.001,trace
-        print('PASS: titled view clicks/scroll at 7 points and 2 sizes; left/middle/right drag and double-click counts; interleaved sibling click history; overlapping sibling/process isolation; hover/resize preserve selection; explicit focus return and stale manual input rejection; expected PID mismatch and closed window rejection; bounded routing diagnostics without typed text')
+        print('PASS: titled view clicks/scroll at 7 points and 2 sizes; left/middle/right drag and double-click counts; interleaved sibling click history; overlapping sibling/process isolation; hover/resize preserve selection; foreground preservation and stale manual input rejection; expected PID mismatch and closed window rejection; bounded routing diagnostics without typed text')
     finally:
         helper.terminate()
         for log in logs:
