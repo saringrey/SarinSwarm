@@ -11258,6 +11258,7 @@ button[aria-haspopup="dialog"]:hover:not(:disabled) {
 :root[data-ambient-resting] [data-spring-photo="brand"],
 :root[data-ambient-resting] [data-masthead],
 :root[data-ambient-resting] [data-wordmark-orbit],
+:root[data-ambient-resting] [data-empty-invite],
 :root[data-ambient-resting] [data-launch-screen] [data-splash-footer] .astryx-button { animation-play-state: paused; }
 @keyframes sidebar-drift {
   from { transform: scale(1.06) translate3d(-18px, 10px, 0); }

@@ -209,6 +209,13 @@ export default function SplashLandscape({ night = false }: { night?: boolean }) 
     return () => query.removeEventListener('change', update)
   }, [])
 
+  // The scene's drawing buffer is the size of the whole window. Leaving the launch screen gives it
+  // back at once instead of whenever the canvas happens to be collected. Only on unmount: a lost
+  // context cannot be handed out again to the same canvas when the effect below re-runs.
+  useEffect(() => {
+    const canvas = canvasRef.current
+    return () => { canvas?.getContext('webgl')?.getExtension('WEBGL_lose_context')?.loseContext() }
+  }, [])
   useEffect(() => {
     if (still) return
     const canvas = canvasRef.current
