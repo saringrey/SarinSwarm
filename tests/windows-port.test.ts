@@ -80,7 +80,7 @@ describe('Windows packaging', () => {
     expect(build.win.icon).toBe('build/icon.ico')
     expect(build.nsis.perMachine).toBe(false)
     expect(build.extraResources).toBeUndefined()
-    expect(build.mac.extraResources[0].filter).toEqual(['swarm-control'])
+    expect(build.mac.extraResources[0].filter).toEqual(['swarm-control', 'capture-pointer.node'])
     expect(build.asarUnpack).toContain('node_modules/node-pty/**/*')
   })
 })

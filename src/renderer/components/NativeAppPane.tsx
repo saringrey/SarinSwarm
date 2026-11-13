@@ -238,8 +238,8 @@ function NativeWindowPane({ api,containerApi,params }: IDockviewPanelProps<Nativ
   },[connected,inputEnabled,selected])
   useEffect(() => {
     // The real window is kept exactly behind this pane, at the pane's size unless the user chose
-    // to keep its own. The pointer is then over the same spot in the window and in its picture,
-    // and switching to the app finds its window where the pane showed it.
+    // to keep its own. Behind Swarm it keeps drawing, and switching to the app finds its window
+    // where the pane showed it.
     const element = surface.current
     const windows = isWindows()
     if (!element || !connected || !inputEnabled || owner || (windows && !fitPane)) return

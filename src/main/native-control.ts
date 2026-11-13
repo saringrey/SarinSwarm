@@ -34,6 +34,19 @@ function merge(waiting: NativeInput, input: NativeInput): NativeInput {
 /** native/SwarmControl.swift on macOS, native/swarm-control-win.c on Windows; same line protocol. */
 export function helperName(platform: string = process.platform): string { return platform === 'win32' ? 'swarm-control.exe' : 'swarm-control' }
 
+/** Where the packaged helpers live: next to the app's resources, or in the checkout while developing. */
+function nativeFile(name: string): string { return app.isPackaged ? join(process.resourcesPath, 'native', name) : join(import.meta.dirname, '../../build/native', name) }
+
+/**
+ * Stops macOS drawing the pointer into captured windows (native/capture-pointer.m). Without it a
+ * mirrored app shows a second pointer under the real one. Call once, before the first capture.
+ */
+export function keepPointerOutOfCaptures(): void {
+  if (process.platform !== 'darwin') return
+  try { process.dlopen({ exports: {} }, nativeFile('capture-pointer.node')) }
+  catch (error) { console.warn('Mirrored apps will show a second pointer:', error instanceof Error ? error.message : error) }
+}
+
 export class NativeControl {
   private child?: ChildProcessWithoutNullStreams
   private sequence = 0
@@ -46,7 +59,7 @@ export class NativeControl {
   private start(): ChildProcessWithoutNullStreams {
     if (process.platform !== 'darwin' && process.platform !== 'win32') throw new Error('Native app control requires macOS or Windows.')
     if (this.child) return this.child
-    const binary = app.isPackaged ? join(process.resourcesPath, 'native', helperName()) : join(import.meta.dirname, '../../build/native', helperName())
+    const binary = nativeFile(helperName())
     const child = spawn(binary, [], { stdio: ['pipe','pipe','pipe'] })
     this.child = child
     createInterface({ input: child.stdout }).on('line', line => {

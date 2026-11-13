@@ -12,7 +12,7 @@ import { existsSync } from 'node:fs'
 import { record } from './validation'
 import { createProject, openProject } from './projects'
 import { NativeApps } from './native-apps'
-import { NativeControl } from './native-control'
+import { NativeControl, keepPointerOutOfCaptures } from './native-control'
 import { Skills } from './skills'
 import { usageSummary } from './usage'
 import { Orchestrator } from './orchestrator'
@@ -336,6 +336,7 @@ if (process.platform === 'win32') app.setAppUserModelId('dev.sarin.swarm')
 if (process.env.SWARM_TEST_USER_DATA) app.setPath('userData', process.env.SWARM_TEST_USER_DATA)
 app.whenReady().then(async () => {
   void adoptShellPath()
+  keepPointerOutOfCaptures()
   media = new MediaStore(join(app.getPath('userData'), 'media-cache'))
   nativeApps = new NativeApps({ userData: app.getPath('userData') })
   skills = new Skills(app.getPath('userData'))
