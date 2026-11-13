@@ -15,7 +15,8 @@
     "test:electron": "npm run build && playwright test",
     "rebuild": "electron-rebuild -f -w node-pty",
     "postinstall": "node -e \"process.platform==='win32'||require('node:child_process').execSync('npm run rebuild',{stdio:'inherit'})\"",
-    "package": "npm run build && electron-builder --dir",
+    "package": "npm run build && electron-builder --dir && node scripts/mac-app.mjs verify",
+    "install:mac": "node scripts/mac-app.mjs install",
     "package:win": "node scripts/patch-node-pty.mjs && npm run build && electron-builder --win nsis --x64 -c.npmRebuild=false --publish never",
     "build:native:win": "node scripts/build-native-win.mjs"
   },
@@ -69,6 +70,7 @@
       "icon": "build/icon.icns",
       "identity": "FF417077624D167A35EC929C9AEC9CEE453A0318",
       "hardenedRuntime": true,
+      "timestamp": "none",
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.plist",
       "binaries": [

@@ -13,6 +13,7 @@ export function validateNativeInput(raw: unknown): NativeInput {
   if (input.button !== undefined && (!Number.isInteger(input.button) || ![-1,0,1,2].includes(input.button) || (input.kind === 'pointer' && input.phase !== 'move' && input.button < 0))) throw new Error('Invalid mouse button')
   if (input.text !== undefined && (typeof input.text !== 'string' || input.text.length > 8192 || input.text.includes('\0'))) throw new Error('Invalid text input')
   if (input.key !== undefined && (typeof input.key !== 'string' || input.key.length > 30)) throw new Error('Invalid key')
+  if (input.code !== undefined && (typeof input.code !== 'string' || !/^[A-Za-z0-9]{0,30}$/.test(input.code))) throw new Error('Invalid key')
   if (input.modifiers !== undefined && (!Array.isArray(input.modifiers) || input.modifiers.some(value => !['meta','ctrl','alt','shift'].includes(value)))) throw new Error('Invalid modifiers')
   for (const axis of ['deltaX','deltaY'] as const) if (input[axis] !== undefined && (!Number.isFinite(input[axis]) || Math.abs(input[axis]!) > 2000)) throw new Error('Invalid scroll event')
   if (input.kind === 'menu' && (!Array.isArray(input.path) || input.path.length < 1 || input.path.length > 12 || input.path.some(index => !Number.isInteger(index) || index < 0 || index > 2000) || typeof input.text !== 'string' || !input.text.length)) throw new Error('Invalid app menu action')
@@ -99,19 +100,32 @@ export class NativeControl {
     catch (error) {
       // macOS refuses window capture outright when Screen Recording is off,
       // and Electron reports it only as "Failed to get sources".
-      if (process.platform === 'darwin' && systemPreferences.getMediaAccessStatus('screen') !== 'granted') throw new Error(NativeControl.screenRecordingMessage)
+      if (process.platform === 'darwin' && systemPreferences.getMediaAccessStatus('screen') !== 'granted') throw new Error(await this.signed() ? NativeControl.screenRecordingMessage : NativeControl.unsignedMessage)
       throw error
     }
     this.sourceCache.set(key, { at: Date.now(), value })
     return value
   }
   static readonly screenRecordingMessage = "Screen Recording is off for SarinSwarm. Turn it on in System Settings → Privacy & Security → Screen & System Audio Recording, then quit and reopen the app."
+  static readonly unsignedMessage = "This copy of SarinSwarm is not fully signed, so macOS does not apply its Screen Recording or Accessibility permission. Install a finished build again (npm run package, then npm run install:mac)."
+  /**
+   * macOS keys privacy grants to the app's signature. A copy taken before signing finished still
+   * opens, but macOS treats it as an unknown app: the toggles in System Settings show on and do
+   * nothing. Saying so beats sending the user to flip them again.
+   */
+  private signature?: Promise<boolean>
+  private signed(): Promise<boolean> {
+    if (process.platform !== 'darwin' || !app.isPackaged) return Promise.resolve(true)
+    return this.signature ??= import('node:child_process').then(({ execFile }) => new Promise<boolean>(resolve => {
+      execFile('/usr/bin/codesign', ['-dv', '--verbose=2', join(process.execPath, '../../..')], { timeout: 10_000 }, (_error, _stdout, stderr) => resolve(!/TeamIdentifier=not set|not signed at all/.test(String(stderr))))
+    })).catch(() => true)
+  }
   async permissions(): Promise<NativePermissions> {
     // Windows has no capture or input permission to grant; elevated apps are refused per input instead.
     if (process.platform === 'win32') return { screen: 'granted', accessibility: true }
     if (process.platform !== 'darwin') return { screen: 'unavailable', accessibility: false }
     const result = await this.request<{ accessibility: boolean }>({ mode: 'permissions' })
-    return { screen: systemPreferences.getMediaAccessStatus('screen'), accessibility: result.accessibility }
+    return { screen: systemPreferences.getMediaAccessStatus('screen'), accessibility: result.accessibility, signed: await this.signed() }
   }
   async windows(): Promise<NativeWindow[]> {
     const [metadata, sources] = await Promise.all([this.windowMetadata(), this.windowSources({ types: ['window'], fetchWindowIcons: true, thumbnailSize: { width: 156, height: 96 } })])
@@ -244,8 +258,17 @@ export class NativeControl {
   async resize(raw: unknown): Promise<void> {
     const size = raw as NativeSize
     if (!size || !Number.isInteger(size.windowId) || !this.allowed.has(size.windowId) || ![size.width,size.height].every(value => Number.isInteger(value) && value >= 128 && value <= 8192)) throw new Error('Invalid native window size.')
+    const docked = size.x !== undefined || size.y !== undefined
+    if (docked && ![size.x,size.y].every(value => Number.isInteger(value) && Math.abs(value!) <= 100_000)) throw new Error('Invalid native window position.')
+    if (size.fit !== undefined && typeof size.fit !== 'boolean') throw new Error('Invalid native window size.')
     this.checkOwner(size.windowId)
-    await this.request({...size,mode:'resize',expectedPid:this.allowed.get(size.windowId)})
+    await this.request({windowId:size.windowId,width:size.width,height:size.height,...(docked ? {x:size.x,y:size.y,fit:size.fit !== false} : {}),mode:'resize',expectedPid:this.allowed.get(size.windowId)})
+    this.metadataCache = undefined
+  }
+  /** Puts a mirrored window back where it was before its pane resized or moved it. */
+  async restore(windowId: number): Promise<void> {
+    if (!Number.isInteger(windowId) || !this.allowed.has(windowId)) return
+    await this.request({windowId,mode:'restore',expectedPid:this.allowed.get(windowId)}).catch(() => undefined)
     this.metadataCache = undefined
   }
   async screenshot(windowId: number): Promise<Buffer> {
@@ -314,5 +337,9 @@ export class NativeControl {
     await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1, height: 1 } }).catch(() => undefined)
     await this.settings('screen')
   }
-  dispose(): void { this.stop('Native app control stopped.'); this.selected = undefined; this.allowed.clear(); this.owners.clear(); this.manualButtons.clear(); this.held.clear(); this.metadataCache = undefined; this.sourceCache.clear() }
+  dispose(): void {
+    // Closing its input lets the helper put every mirrored window back before it exits by itself.
+    const child = this.child
+    if (child) { this.child = undefined; child.stdin.end(); setTimeout(() => child.kill(), 2000).unref?.() }
+    this.stop('Native app control stopped.'); this.selected = undefined; this.allowed.clear(); this.owners.clear(); this.manualButtons.clear(); this.held.clear(); this.metadataCache = undefined; this.sourceCache.clear() }
 }

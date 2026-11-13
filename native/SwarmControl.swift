@@ -33,6 +33,12 @@ private let postWindowFocus = skyLight.flatMap {dlsym($0,"SLPSPostEventRecordTo"
 private let identifyProcess = dlopen(nil,RTLD_LAZY).flatMap {dlsym($0,"GetProcessForPID")}.map {
     unsafeBitCast($0,to:(@convention(c) (pid_t,UnsafeMutableRawPointer)->Int32).self)
 }
+func tuning(_ name: String, _ fallback: Double) -> Double { ProcessInfo.processInfo.environment[name].flatMap(Double.init) ?? fallback }
+// How long the app gets to act on the focus record, and on the introductory click, before the real press follows.
+let primeWait = useconds_t(tuning("SWARM_PRIME_WAIT_MS", 50) * 1000), primeSettle = useconds_t(tuning("SWARM_PRIME_SETTLE_MS", 20) * 1000)
+// A window stays introduced for a moment: the second press of a double-click must not pay for it again.
+let primeKeep = tuning("SWARM_PRIME_KEEP_MS", 700) / 1000
+var primedAt: [Int: Date] = [:]
 func primeWindow(pid:pid_t,id:Int) throws {
     var serial = ProcessSerialNumber()
     guard let identify = identifyProcess, let postFocus = postWindowFocus,
@@ -49,7 +55,7 @@ func primeWindow(pid:pid_t,id:Int) throws {
     guard result == 0 else {
         throw NSError(domain:"Swarm",code:4,userInfo:[NSLocalizedDescriptionKey:"This window could not receive background focus. Select it again before controlling it."])
     }
-    usleep(50000)
+    usleep(primeWait)
 }
 
 func targetPointer(_ event: CGEvent?, windowId: Int, origin: CGPoint, point: CGPoint) throws -> CGEvent {
@@ -136,15 +142,70 @@ func focus(_ application: AXUIElement, _ selectedWindow: AXUIElement) -> Bool {
         && focused.map { CFEqual($0, selectedWindow) } == true
 }
 
-let keys: [String: CGKeyCode] = ["Enter":36, "Tab":48, "Space":49, "Backspace":51, "Escape":53,
-    "ArrowLeft":123, "ArrowRight":124, "ArrowDown":125, "ArrowUp":126, "Delete":117,
+// Where each mirrored window was before it was tucked behind its pane, so it can go back there
+// when the pane closes or Swarm quits.
+var originals: [Int: (pid: pid_t, frame: CGRect)] = [:]
+func windowFrame(_ window: AXUIElement) -> CGRect? {
+    var rawPosition: CFTypeRef?, rawSize: CFTypeRef?
+    guard AXUIElementCopyAttributeValue(window, kAXPositionAttribute as CFString, &rawPosition) == .success,
+          AXUIElementCopyAttributeValue(window, kAXSizeAttribute as CFString, &rawSize) == .success,
+          let position = rawPosition, let size = rawSize,
+          CFGetTypeID(position) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID() else { return nil }
+    var origin = CGPoint.zero, extent = CGSize.zero
+    guard AXValueGetValue(unsafeBitCast(position, to: AXValue.self), .cgPoint, &origin),
+          AXValueGetValue(unsafeBitCast(size, to: AXValue.self), .cgSize, &extent) else { return nil }
+    return CGRect(origin: origin, size: extent)
+}
+@discardableResult func setOrigin(_ window: AXUIElement, _ point: CGPoint) -> Bool {
+    var origin = point
+    guard let value = AXValueCreate(.cgPoint, &origin) else { return false }
+    return AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, value) == .success
+}
+@discardableResult func setExtent(_ window: AXUIElement, _ extent: CGSize) -> Bool {
+    var extent = extent
+    guard let value = AXValueCreate(.cgSize, &extent) else { return false }
+    return AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, value) == .success
+}
+func restore(_ id: Int) {
+    guard let saved = originals.removeValue(forKey: id),
+          let window = axWindow(AXUIElementCreateApplication(saved.pid), id: id) else { return }
+    // Position first: AppKit limits a window's size to the screen it is on at the time.
+    setOrigin(window, saved.frame.origin); setExtent(window, saved.frame.size); setOrigin(window, saved.frame.origin)
+}
+
+// Virtual key for each physical key position, named as the DOM names them (KeyboardEvent.code).
+// Shortcuts are sent by position, so they match what a real keyboard produces on any layout.
+let codes: [String: CGKeyCode] = ["KeyA":0,"KeyS":1,"KeyD":2,"KeyF":3,"KeyH":4,"KeyG":5,"KeyZ":6,"KeyX":7,"KeyC":8,"KeyV":9,"IntlBackslash":10,"KeyB":11,
+    "KeyQ":12,"KeyW":13,"KeyE":14,"KeyR":15,"KeyY":16,"KeyT":17,"Digit1":18,"Digit2":19,"Digit3":20,"Digit4":21,"Digit6":22,"Digit5":23,
+    "Equal":24,"Digit9":25,"Digit7":26,"Minus":27,"Digit8":28,"Digit0":29,"BracketRight":30,"KeyO":31,"KeyU":32,"BracketLeft":33,"KeyI":34,"KeyP":35,
+    "Enter":36,"KeyL":37,"KeyJ":38,"Quote":39,"KeyK":40,"Semicolon":41,"Backslash":42,"Comma":43,"Slash":44,"KeyN":45,"KeyM":46,"Period":47,
+    "Tab":48,"Space":49,"Backquote":50,"Backspace":51,"Escape":53,
+    "NumpadDecimal":65,"NumpadMultiply":67,"NumpadAdd":69,"NumLock":71,"NumpadDivide":75,"NumpadEnter":76,"NumpadSubtract":78,"NumpadEqual":81,
+    "Numpad0":82,"Numpad1":83,"Numpad2":84,"Numpad3":85,"Numpad4":86,"Numpad5":87,"Numpad6":88,"Numpad7":89,"Numpad8":91,"Numpad9":92,
+    "F5":96,"F6":97,"F7":98,"F3":99,"F8":100,"F9":101,"F11":103,"F13":105,"F16":106,"F14":107,"F10":109,"F12":111,"F15":113,
+    "Help":114,"Insert":114,"Home":115,"PageUp":116,"Delete":117,"F4":118,"End":119,"F2":120,"PageDown":121,"F1":122,
+    "ArrowLeft":123,"ArrowRight":124,"ArrowDown":125,"ArrowUp":126]
+// The same keys by the character or name they produce, for callers that only know that.
+let keys: [String: CGKeyCode] = ["Enter":36, "Tab":48, "Space":49, " ":49, "Backspace":51, "Escape":53,
+    "ArrowLeft":123, "ArrowRight":124, "ArrowDown":125, "ArrowUp":126, "Delete":117, "Clear":71, "Help":114, "Insert":114,
     "Home":115, "End":119, "PageUp":116, "PageDown":121,
+    "F1":122,"F2":120,"F3":99,"F4":118,"F5":96,"F6":97,"F7":98,"F8":100,"F9":101,"F10":109,"F11":103,"F12":111,"F13":105,"F14":107,"F15":113,"F16":106,
     "1":18,"2":19,"3":20,"4":21,"6":22,"5":23,"9":25,"7":26,"8":28,"0":29,"=":24,"-":27,"[":33,"]":30,"\\":42,";":41,"\'":39,",":43,".":47,"/":44,"`":50,
+    "!":18,"@":19,"#":20,"$":21,"^":22,"%":23,"(":25,"&":26,"*":28,")":29,"+":24,"_":27,"{":33,"}":30,"|":42,":":41,"\"":39,"<":43,">":47,"?":44,"~":50,
     "a":0,"s":1,"d":2,"f":3,"h":4,"g":5,"z":6,"x":7,"c":8,"v":9,"b":11,"q":12,"w":13,"e":14,"r":15,"y":16,"t":17,"o":31,"u":32,"i":34,"p":35,"l":37,"j":38,"k":40,"n":45,"m":46]
+// What AppKit reports as the characters of a key that types nothing.
+let keyCharacters: [String: String] = ["Enter":"\r","Tab":"\t","Backspace":"\u{7F}","Escape":"\u{1B}","ArrowUp":"\u{F700}","ArrowDown":"\u{F701}","ArrowLeft":"\u{F702}","ArrowRight":"\u{F703}",
+    "F1":"\u{F704}","F2":"\u{F705}","F3":"\u{F706}","F4":"\u{F707}","F5":"\u{F708}","F6":"\u{F709}","F7":"\u{F70A}","F8":"\u{F70B}","F9":"\u{F70C}","F10":"\u{F70D}","F11":"\u{F70E}","F12":"\u{F70F}",
+    "F13":"\u{F710}","F14":"\u{F711}","F15":"\u{F712}","F16":"\u{F713}","Insert":"\u{F727}","Help":"\u{F746}","Delete":"\u{F728}","Home":"\u{F729}","End":"\u{F72B}","PageUp":"\u{F72C}","PageDown":"\u{F72D}","Clear":"\u{F739}","Space":" "]
+// Keys a real keyboard marks as function or keypad keys; apps read these flags to tell them apart.
+let functionKeys: Set<CGKeyCode> = [96,97,98,99,100,101,103,105,106,107,109,111,113,114,115,116,117,118,119,120,121,122,123,124,125,126]
+let keypadKeys: Set<CGKeyCode> = [65,67,69,71,75,76,78,81,82,83,84,85,86,87,88,89,91,92,123,124,125,126]
+// The unshifted U.S. character at each position, to find a shortcut's menu item when Shift changed the character.
+let baseCharacters: [CGKeyCode: String] = { var table: [CGKeyCode: String] = [:]; for (name, code) in keys where name.count == 1 && !"!@#$^%(&*)+_{}|:\"<>?~ ".contains(name) { table[code] = name }; return table }()
 
 // AppKit menu shortcuts in inactive apps do not consistently consume Quartz
 // key equivalents. Invoke the application's actual menu action when available.
-func pressShortcut(_ application: AXUIElement, key: String, modifiers: [String]) -> Bool {
+func pressShortcut(_ application: AXUIElement, key: String, base: String?, modifiers: [String]) -> Bool {
     guard modifiers.contains("meta") else { return false }
     var bar: CFTypeRef?
     guard AXUIElementCopyAttributeValue(application, kAXMenuBarAttribute as CFString, &bar) == .success,
@@ -152,14 +213,18 @@ func pressShortcut(_ application: AXUIElement, key: String, modifiers: [String])
     var stack: [AXUIElement] = [unsafeBitCast(bar, to: AXUIElement.self)]
     var remaining = 2000
     let mask = (modifiers.contains("shift") ? 1 : 0) | (modifiers.contains("alt") ? 2 : 0) | (modifiers.contains("ctrl") ? 4 : 0)
+    // ⌘⇧] reaches us as "}". A menu may list that shortcut as "}" or as ⇧ with "]", so accept either spelling.
+    var wanted: [(String, Int)] = [(key.lowercased(), mask)]
+    if let base = base, base != key.lowercased() { wanted.append((base, mask)) }
+    if mask & 1 == 1, key.lowercased() != base { wanted.append((key.lowercased(), mask & ~1)) }
     while let element = stack.popLast(), remaining > 0 {
         remaining -= 1
         var character: CFTypeRef?, flags: CFTypeRef?, enabled: CFTypeRef?
         AXUIElementCopyAttributeValue(element, kAXMenuItemCmdCharAttribute as CFString, &character)
         AXUIElementCopyAttributeValue(element, kAXMenuItemCmdModifiersAttribute as CFString, &flags)
         AXUIElementCopyAttributeValue(element, kAXEnabledAttribute as CFString, &enabled)
-        if let character = character as? String, character.lowercased() == key.lowercased(),
-           (flags as? NSNumber)?.intValue ?? 0 == mask, (enabled as? Bool) != false,
+        if let character = character as? String, !character.isEmpty,
+           wanted.contains(where: { $0.0 == character.lowercased() && $0.1 == ((flags as? NSNumber)?.intValue ?? 0) & 7 }), (enabled as? Bool) != false,
            AXUIElementPerformAction(element, kAXPressAction as CFString) == .success { return true }
         var children: CFTypeRef?
         if AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &children) == .success,
@@ -257,13 +322,16 @@ func handle(_ request: [String: Any]) throws -> Any {
     if !isMove { RunLoop.current.run(until: Date().addingTimeInterval(0.001)) }
     let foreground = isMove ? nil : NSWorkspace.shared.frontmostApplication
     let returnPid = request["returnPid"] as? Int
-    if focusWindow, let returnPid = returnPid,
+    // Scrolling works over a window that is not in front, in macOS and so here; clicks and keys
+    // only count while Swarm (or the app itself) is the app the user is in.
+    if focusWindow, !isScroll, let returnPid = returnPid,
        foreground?.processIdentifier != pid_t(returnPid), foreground?.processIdentifier != pid_t(pid) {
         throw NSError(domain: "Swarm", code: 4, userInfo: [NSLocalizedDescriptionKey: "Return to Swarm before controlling this app."])
     }
     // Focus the selected sibling so input and menu actions reach this pane.
     let application = AXUIElementCreateApplication(pid_t(pid))
     let needsWindow = focusWindow || mode == "resize" || mode == "caret"
+    if mode == "restore" { restore(id); return ["ok": true] }
     let selectedWindow: AXUIElement? = needsWindow ? axWindow(application, id: id) : nil
     if needsWindow && selectedWindow == nil {
         throw NSError(domain:"Swarm",code:2,userInfo:[NSLocalizedDescriptionKey:"This window has closed or no longer exposes its controls. Choose another window."])
@@ -306,6 +374,25 @@ func handle(_ request: [String: Any]) throws -> Any {
               width >= 128, width <= 8192, height >= 128, height <= 8192 else {
             throw NSError(domain: "Swarm", code: 5, userInfo: [NSLocalizedDescriptionKey: "This app does not expose a resizable window."])
         }
+        if originals[id] == nil, let current = windowFrame(selectedWindow!) {
+            if originals.count > 64 { originals.removeAll() }
+            originals[id] = (pid_t(pid), current)
+        }
+        if let x = request["x"] as? Double, let y = request["y"] as? Double {
+            // Docked: the window sits exactly behind the pane that shows it. The pointer is then over
+            // the same spot in both, switching to the app finds its window where its picture was,
+            // and nothing of it shows around Swarm.
+            let pane = CGRect(x: x, y: y, width: width, height: height)
+            setOrigin(selectedWindow!, pane.origin)
+            if request["fit"] as? Bool ?? true, !setExtent(selectedWindow!, pane.size) {
+                throw NSError(domain: "Swarm", code: 5, userInfo: [NSLocalizedDescriptionKey: "This app does not allow its window to be resized."])
+            }
+            // An app may refuse the exact size (a minimum width, say). The picture is centred in the pane, so centre the window too.
+            let actual = windowFrame(selectedWindow!)?.size ?? pane.size
+            let origin = CGPoint(x: (pane.midX - actual.width / 2).rounded(), y: (pane.midY - actual.height / 2).rounded())
+            if origin != pane.origin { setOrigin(selectedWindow!, origin) }
+            return ["ok": true, "x": Double(origin.x), "y": Double(origin.y), "width": Double(actual.width), "height": Double(actual.height)]
+        }
         var size = CGSize(width: width, height: height)
         // AppKit clamps growth at the screen edge; make room before resizing.
         let top = NSScreen.screens.first?.frame.maxY ?? 0
@@ -326,8 +413,10 @@ func handle(_ request: [String: Any]) throws -> Any {
         }
         return ["ok": true]
     }
-    if request["kind"] as? String == "key", let key = request["key"] as? String,
-       pressShortcut(application, key: key, modifiers: request["modifiers"] as? [String] ?? []) {
+    let keyName = request["key"] as? String ?? ""
+    let virtualKey: CGKeyCode? = codes[request["code"] as? String ?? ""] ?? keys[keyName] ?? keys[keyName.lowercased()]
+    if request["kind"] as? String == "key", !keyName.isEmpty,
+       pressShortcut(application, key: keyName, base: virtualKey.flatMap { baseCharacters[$0] }, modifiers: request["modifiers"] as? [String] ?? []) {
         usleep(20000)
         return ["ok": true]
     }
@@ -360,7 +449,7 @@ func handle(_ request: [String: Any]) throws -> Any {
             if let data = try? JSONSerialization.data(withJSONObject:trace) { FileHandle.standardError.write(data+Data([10])) }
         }
     }
-    if click {
+    if click, primedAt[id].map({ Date().timeIntervalSince($0) > primeKeep }) ?? true {
         try primeWindow(pid:pid_t(pid),id:id)
         let origin = CGPoint(x:window["x"] as? Double ?? 0,y:window["y"] as? Double ?? 0)
         // AppKit consumes an inactive window's first click. Prime its event
@@ -374,24 +463,28 @@ func handle(_ request: [String: Any]) throws -> Any {
             postWindowEvent?(pid_t(pid),event)
             usleep(1000)
         }
-        usleep(20000)
+        usleep(primeSettle)
     }
+    if click { if primedAt.count > 64 { primedAt.removeAll() }; primedAt[id] = Date() }
     if kind == "text" {
         let text = request["text"] as? String ?? ""
         let units = Array(text.utf16)
+        // One typed character keeps the key it came from, so apps that read key positions see the real key.
+        let typedKey: CGKeyCode = text.count == 1 ? virtualKey ?? 0 : 0
         for offset in stride(from: 0, to: units.count, by: 20) {
             let chunk = Array(units[offset..<min(offset + 20, units.count)])
             for down in [true, false] {
-                let event = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: down)
+                let event = CGEvent(keyboardEventSource: source, virtualKey: typedKey, keyDown: down)
                 chunk.withUnsafeBufferPointer { event?.keyboardSetUnicodeString(stringLength: chunk.count, unicodeString: $0.baseAddress) }
                 post(event)
             }
         }
     } else if kind == "key" {
-        guard let key = keys[request["key"] as? String ?? ""] ?? keys[(request["key"] as? String ?? "").lowercased()] else { throw NSError(domain: "Swarm", code: 3, userInfo: [NSLocalizedDescriptionKey: "Unsupported shortcut key"]) }
-        let name = request["key"] as? String ?? ""
-        let characters: [String:String] = ["Enter":"\r","Tab":"\t","Backspace":"\u{8}","Escape":"\u{1B}","ArrowUp":"\u{F700}","ArrowDown":"\u{F701}","ArrowLeft":"\u{F702}","ArrowRight":"\u{F703}","Home":"\u{F729}","End":"\u{F72B}","PageUp":"\u{F72C}","PageDown":"\u{F72D}","Delete":"\u{F728}"]
-        let unicode = Array((characters[name] ?? name).utf16)
+        // A key this keyboard table does not know (a media key, say) is dropped, as it would be by an app that has no use for it.
+        guard let key = virtualKey else { return ["ok": false] }
+        let unicode = Array((keyCharacters[keyName] ?? (keyName.count == 1 ? keyName : "")).utf16)
+        if functionKeys.contains(key) { flags.insert(.maskSecondaryFn) }
+        if keypadKeys.contains(key) { flags.insert(.maskNumericPad) }
         for down in [true,false] {
             let event = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: down)
             unicode.withUnsafeBufferPointer { event?.keyboardSetUnicodeString(stringLength: unicode.count, unicodeString: $0.baseAddress) }
@@ -443,3 +536,5 @@ while let line = readLine() {
         fflush(stdout)
     } catch { }
 }
+// Swarm has quit or gone away: put every window back where its owner left it.
+for id in Array(originals.keys) { restore(id) }

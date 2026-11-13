@@ -43,12 +43,13 @@ export interface AgentCli { command: string; label: string; path: string }
 export interface ProviderScan { providers: ProviderRecord[]; agents: AgentCli[]; scannedAt: number }
 export interface NativeAppRecord { id: string; name: string; path: string; installed: boolean; source: 'featured' | 'installed' | 'added'; icon?: string }
 export interface NativeWindow { id: string; windowId: number; pid: number; title: string; appName: string; appPath: string; icon?: string; preview?: string; x?: number; y?: number; width?: number; height?: number }
-export interface NativeInput { windowId: number; kind: 'pointer' | 'scroll' | 'key' | 'text' | 'menu'; path?: number[]; x?: number; y?: number; phase?: 'down' | 'up' | 'move'; button?: number; key?: string; text?: string; modifiers?: string[]; deltaX?: number; deltaY?: number }
+export interface NativeInput { windowId: number; kind: 'pointer' | 'scroll' | 'key' | 'text' | 'menu'; path?: number[]; x?: number; y?: number; phase?: 'down' | 'up' | 'move'; button?: number; key?: string; /** Physical key position (KeyboardEvent.code), so shortcuts match on any layout. */ code?: string; text?: string; modifiers?: string[]; deltaX?: number; deltaY?: number }
 export interface NativeMenuItem { path: number[]; label: string; title: string; enabled: boolean }
-export interface NativeSize { windowId: number; width: number; height: number }
+/** A pane's size in screen points. With `x` and `y` (the pane's top left on screen) the window is also tucked behind the pane; `fit: false` moves it there without resizing. */
+export interface NativeSize { windowId: number; width: number; height: number; x?: number; y?: number; fit?: boolean }
 /** Text caret geometry in global screen points, for verified pointer mapping. */
 export interface NativeCaret { x: number; y: number; width: number; height: number; length: number }
-export interface NativePermissions { screen: string; accessibility: boolean }
+export interface NativePermissions { screen: string; accessibility: boolean; /** False when this copy of the app has no real signature, so macOS will not keep either grant. */ signed?: boolean }
 export interface SkillRecord { id: string; name: string; description: string; path: string; source: string }
 export interface ModelRecord { id: string; provider: string; name: string }
 export type RunRole = 'controller' | 'planner' | 'builder' | 'debugger' | 'reviewer' | 'scout'
@@ -84,7 +85,7 @@ export interface SwarmBridge {
   }
   app: { info(): Promise<{ home: string; version: string }>; chooseDirectory(): Promise<string | null>; openProject(path: string): Promise<string>; createProject(request: { parent: string; name: string }): Promise<string>; relaunch(): void; reportStatus(report: import('./status').StatusReport): void; snapshot(): Promise<string | null>; onTrayCommand(callback: (command: import('./status').TrayCommand) => void): () => void }
   apps: { list(): Promise<NativeAppRecord[]>; choose(replaceId?: string): Promise<NativeAppRecord | null>; open(id: string, background?: boolean): Promise<NativeAppRecord> }
-  native: { windows(): Promise<NativeWindow[]>; prepare(id: string): Promise<void>; input(request: NativeInput): Promise<void>; resize(request: NativeSize): Promise<void>; menu(windowId: number): Promise<NativeMenuItem[]>; caret(windowId: number): Promise<NativeCaret>; permissions(): Promise<NativePermissions>; settings(kind: 'screen' | 'accessibility'): Promise<void>; repair(): Promise<void>; relaunch(): Promise<void> }
+  native: { windows(): Promise<NativeWindow[]>; prepare(id: string): Promise<void>; input(request: NativeInput): Promise<void>; resize(request: NativeSize): Promise<void>; restore(windowId: number): Promise<void>; mirroring(live: boolean): Promise<void>; menu(windowId: number): Promise<NativeMenuItem[]>; caret(windowId: number): Promise<NativeCaret>; permissions(): Promise<NativePermissions>; settings(kind: 'screen' | 'accessibility'): Promise<void>; repair(): Promise<void>; relaunch(): Promise<void> }
   git: { worktree(request: { cwd: string; name: string; existing?: string }): Promise<{ path: string; branch: string } | null>; status(cwd: string): Promise<{ branch: string; changed: number } | null> }
   usage: { summary(): Promise<UsageSummary> }
   skills: { list(cwd?: string): Promise<SkillRecord[]>; add(): Promise<SkillRecord | null> }

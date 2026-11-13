@@ -13,6 +13,7 @@ import { appWindows, captureConstraints, captureWindow, mirroredWindows, useRun 
 import { workspaceChord } from '../lib/shortcuts'
 import { contentInsets, darkInsets, mapPointer, noInsets, transparentInsets, type FrameInsets } from '../../shared/pointer-mapping'
 import { InlineMessage } from './ui/feedback'
+import { failureText, mirroredKey, type KeyState } from '../../shared/native-keys'
 export interface NativeParams { window?: NativeWindow; app?: AppProgram;appearance?:PaneAppearance }
 export default function NativeAppPane(props: IDockviewPanelProps<NativeParams>) {
   const {api,params} = props
@@ -35,7 +36,7 @@ export default function NativeAppPane(props: IDockviewPanelProps<NativeParams>) 
       if (selected) api.updateParameters({...params,window:selected})
       else if (windows.length) setChoices(windows)
       else setError('No window is open yet. Open a window in the app, then retry.')
-    } catch (failure) { if (current === generation.current) setError(String(failure)) }
+    } catch (failure) { if (current === generation.current) setError(failureText(failure)) }
     finally { opening.current=false;if (current === generation.current) setBusy(false) }
   }
   useEffect(() => {
@@ -125,6 +126,7 @@ function NativeWindowPane({ api,containerApi,params }: IDockviewPanelProps<Nativ
   const lastPointer = useRef({x:0.5,y:0.5,button:0,modifiers:[] as string[]})
   const insets = useRef<FrameInsets>(noInsets)
   const calibrationTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const keyState = useRef<KeyState>({})
   const window = params.window
   const run = useRun()
   const target = run?.targets.find(item => item.windowId === window.windowId)
@@ -143,6 +145,8 @@ function NativeWindowPane({ api,containerApi,params }: IDockviewPanelProps<Nativ
       if (pressed.current) void globalThis.window.swarm?.native.input({...lastPointer.current,windowId:window.windowId,kind:'pointer',phase:'up'}).catch(error => console.warn('native: could not release the remote pointer button', error))
       pressed.current = false
       stream.current?.getTracks().forEach(track => track.stop()); mirroredWindows.remove(window.windowId)
+      // The window goes back to where it was before this pane borrowed it.
+      void globalThis.window.swarm?.native.restore(window.windowId).catch(() => undefined)
     }
   },[api,window.windowId,window.pid])
   useEffect(() => {
@@ -184,7 +188,7 @@ function NativeWindowPane({ api,containerApi,params }: IDockviewPanelProps<Nativ
     } catch (failure) {
       if (!alive.current || current !== connection.current) return
       stream.current?.getTracks().forEach(track=>track.stop());stream.current=null
-      if (alive.current) {setConnected(false);setCaptureState('Disconnected');setError(String(failure))}
+      if (alive.current) {setConnected(false);setCaptureState('Disconnected');setError(failureText(failure))}
     } finally { if (alive.current && current === connection.current) setBusy(false) }
   }
   useEffect(() => {
@@ -232,26 +236,45 @@ function NativeWindowPane({ api,containerApi,params }: IDockviewPanelProps<Nativ
     return () => { clearTimeout(timer); observer.disconnect() }
   },[connected,inputEnabled,selected])
   useEffect(() => {
+    // The real window is kept exactly behind this pane, at the pane's size unless the user chose
+    // to keep its own. The pointer is then over the same spot in the window and in its picture,
+    // and switching to the app finds its window where the pane showed it.
     const element = surface.current
-    if (!element || !connected || !inputEnabled || !fitPane || owner) return
+    if (!element || !connected || !inputEnabled || owner) return
     let timer: ReturnType<typeof setTimeout>,pending = false,again = false
     let previous = ''
-    const resize = async () => {
+    const place = async () => {
       if (!alive.current || owned.current || !api.isVisible || element.clientWidth < 128 || element.clientHeight < 128) return
       if (pending) {again=true;return}
-      const size = {windowId:window.windowId,width:Math.min(8192,Math.round(element.clientWidth)),height:Math.min(8192,Math.round(element.clientHeight))}
-      const key = `${size.width}:${size.height}`
+      const view = globalThis.window, rect = element.getBoundingClientRect()
+      // CSS pixels become screen points through the page zoom; this window has no frame of its own.
+      const zoom = view.innerWidth > 0 && view.outerWidth > 0 ? view.outerWidth / view.innerWidth : 1
+      const size = {windowId:window.windowId,x:Math.round(view.screenX + rect.left * zoom),y:Math.round(view.screenY + rect.top * zoom),width:Math.min(8192,Math.round(rect.width * zoom)),height:Math.min(8192,Math.round(rect.height * zoom)),fit:fitPane}
+      const key = JSON.stringify(size)
       if (key === previous) return
       previous=key;pending=true
-      try { await globalThis.window.swarm!.native.resize(size); scheduleCalibration() }
-      catch (failure) { if (alive.current&&!owned.current) {setFitPane(false);setError(`${String(failure)} The live view still scales to fit.`)} }
-      finally {pending=false;if(again) {again=false;void resize()}}
+      try { await view.swarm!.native.resize(size); scheduleCalibration() }
+      catch (failure) { if (alive.current&&!owned.current) {if (fitPane) setFitPane(false);setError(`${failureText(failure)} The live view still scales to fit.`)} }
+      finally {pending=false;if(again) {again=false;void place()}}
     }
-    const schedule = () => {clearTimeout(timer);timer=setTimeout(() => void resize(),120)}
+    const schedule = () => {clearTimeout(timer);timer=setTimeout(() => void place(),120)}
     const observer = new ResizeObserver(schedule);observer.observe(element)
     const visibility = api.onDidVisibilityChange(schedule);schedule()
-    return () => {clearTimeout(timer);observer.disconnect();visibility.dispose()}
+    // Nothing announces that the Swarm window itself moved, or that a neighbouring pane pushed this one sideways.
+    let corner = ''
+    const follow = setInterval(() => {
+      const rect = element.getBoundingClientRect(), now = `${globalThis.window.screenX}:${globalThis.window.screenY}:${Math.round(rect.left)}:${Math.round(rect.top)}`
+      if (now !== corner) {corner=now;schedule()}
+    },300)
+    return () => {clearTimeout(timer);clearInterval(follow);observer.disconnect();visibility.dispose()}
   },[api,connected,inputEnabled,fitPane,window.windowId,owner?.id])
+  useEffect(() => {
+    // A problem with one click or key is news for a moment, not a fixture: while the mirror is
+    // live it fades on its own. A mirror that is down keeps its reason until it is reconnected.
+    if (!error || !connected) return
+    const timer = setTimeout(() => setError(''),6000)
+    return () => clearTimeout(timer)
+  },[error,connected])
   async function enableInput(): Promise<void> {
     const permissions = await globalThis.window.swarm!.native.permissions()
     setInputGranted(permissions.accessibility); setInputEnabled(permissions.accessibility)
@@ -262,7 +285,7 @@ function NativeWindowPane({ api,containerApi,params }: IDockviewPanelProps<Nativ
     if (captureState !== 'Live' && !(request.kind === 'pointer' && request.phase === 'up')) return
     // Release a held button even if another pane became active mid-drag.
     if (containerApi.activePanel?.id !== api.id && !(request.kind === 'pointer' && request.phase === 'up')) return
-    void globalThis.window.swarm!.native.input({ ...request,windowId:window.windowId }).catch(failure => { if (alive.current) setError(String(failure)) })
+    void globalThis.window.swarm!.native.input({ ...request,windowId:window.windowId }).catch(failure => { if (alive.current) setError(failureText(failure)) })
   }
   function position(event: {clientX: number; clientY: number}): {x:number;y:number} | null {
     const media = video.current
@@ -345,19 +368,19 @@ function NativeWindowPane({ api,containerApi,params }: IDockviewPanelProps<Nativ
         send({kind:'scroll',...point,deltaX:Math.max(-2000,Math.min(2000,e.deltaX)),deltaY:Math.max(-2000,Math.min(2000,e.deltaY))})
       }} onPaste={e => { e.preventDefault(); send({kind:'text',text:e.clipboardData.getData('text').slice(0,8192)}) }} onKeyDown={e => {
         if (!connected || !inputEnabled || owned.current || containerApi.activePanel?.id !== api.id) return
-        // Lone modifiers stay local so menus and system chords keep working.
-        if (['Meta','Control','Alt','Shift'].includes(e.key)) return
         // Cockpit chords bubble to the window listener in App.tsx; everything
         // else belongs to the mirrored app.
         if (workspaceChord(e)) return
-        e.preventDefault(); e.stopPropagation()
-        const modifiers = [e.metaKey ? 'meta':'',e.ctrlKey ? 'ctrl':'',e.altKey ? 'alt':'',e.shiftKey ? 'shift':''].filter(Boolean)
-        if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) send({kind:'text',text:e.key})
-        else send({kind:'key',key:e.key,modifiers})
+        // Lone modifiers stay local so menus and system chords keep working.
+        const key = mirroredKey(e.nativeEvent,keyState.current)
+        if (!['Meta','Control','Alt','Shift'].includes(e.key)) { e.preventDefault(); e.stopPropagation() }
+        if (key) send(key)
       }}>
         <video ref={video} autoPlay muted playsInline onResize={() => { const media=video.current;if(media) setResolution(`${media.videoWidth} × ${media.videoHeight}`);scheduleCalibration() }} style={{ width:'100%',height:'100%',objectFit:'contain',visibility:connected || busy ? 'visible':'hidden' }} />
       </VStack>
       {(!connected || captureState === 'Stalled') && <VStack gap={3} padding={5} hAlign="center" vAlign="center" style={{position:'absolute',inset:0}}><AppWindow /><Text weight="medium">{captureState === 'Stalled' ? 'Capture stopped delivering frames' : `Bring ${window.appName} into your workspace`}</Text><Button label={busy ? 'Connecting…':captureState === 'Stalled' ? 'Reconnect mirror':'Start live mirror'} isDisabled={busy} onClick={() => void connect()} /><Button label="Screen Recording settings" variant="ghost" onClick={() => void globalThis.window.swarm?.native.settings('screen')} /></VStack>}
+      {/* Floats over the picture: a row here would shrink the pane and resize the mirrored app with it. */}
+      {error && <div data-mirror-notice style={{position:'absolute',insetInline:'var(--spacing-2)',bottom:'var(--spacing-2)',display:'flex',justifyContent:'center',pointerEvents:'none'}}><InlineMessage>{error}</InlineMessage></div>}
     </StackItem>
     {windowChoices && <Dialog isOpen onOpenChange={open => {if(!open) setWindowChoices(null)}} aria-label={`${window.appName} windows`} width="min(90vw, 600px)" maxHeight="80dvh">
       <VStack gap={3}><HStack hAlign="between"><Text weight="medium">{window.appName} · Choose window</Text><IconButton label="Close window picker" icon={<X />} variant="ghost" onClick={() => setWindowChoices(null)} /></HStack>
@@ -372,12 +395,11 @@ function NativeWindowPane({ api,containerApi,params }: IDockviewPanelProps<Nativ
       </VStack>
     </Dialog>}
     {assignment && <HStack padding={2} gap={2}><StatusDot variant={assignment.status === 'failed' ? 'error':assignment.status === 'completed' ? 'success':'neutral'} label={assignment.status} /><Text type="supporting">{assignment.title}</Text><Text type="supporting" color="secondary" style={{overflow:'hidden',whiteSpace:'nowrap',textOverflow:'ellipsis'}}>{assignment.error ?? assignment.output.trim().split('\n').at(-1)}</Text></HStack>}
-    {error && <InlineMessage style={{margin:'var(--spacing-2)'}}>{error}</InlineMessage>}
-    <HStack padding={2} gap={2} style={{flexShrink:0}}>{controlsCollapsed && <HStack gap={1} vAlign="center"><Text type="supporting">{window.appName}</Text><StatusDot variant={captureState === 'Live' ? 'success':captureState === 'Stalled' ? 'warning':'neutral'} label={captureState} /><Text type="supporting" color="secondary">{captureState}</Text></HStack>}<Text type="supporting" color="secondary" maxLines={1}>{owner ? `Agent owns input · ${owner.status}`:inputEnabled ? 'Mouse · keyboard · paste':inputGranted ? 'Live view · input paused':'Live view · input requires Accessibility'}</Text>{connected&&!owner&&<Text type="supporting" color={selected?'primary':'secondary'}>{selected?(keyboardFocused?'Keyboard focused':'Selected target'):'Input inactive'}</Text>}<StackItem size="fill" />{connected && !inputEnabled && !owner && <Button label="Enable input" size="sm" variant="secondary" onClick={() => void enableInput().catch(failure => setError(String(failure)))} />}<IconButton size="sm" variant="ghost" label={`${window.appName} app menu`} tooltip="App menu · File, Edit, View and more" icon={<Menu />} isDisabled={!connected || !inputEnabled || Boolean(owner)} onClick={() => {setMenuQuery('');void globalThis.window.swarm!.native.menu(window.windowId).then(items => {if(alive.current) setMenu(items)}).catch(failure => {if(alive.current) setError(String(failure))})}} />{!controlsCollapsed && <Text type="supporting" color="secondary" aria-label="Capture resolution" style={{flexShrink:0}}>{resolution}</Text>}
+    <HStack padding={2} gap={2} style={{flexShrink:0}}>{controlsCollapsed && <HStack gap={1} vAlign="center"><Text type="supporting">{window.appName}</Text><StatusDot variant={captureState === 'Live' ? 'success':captureState === 'Stalled' ? 'warning':'neutral'} label={captureState} /><Text type="supporting" color="secondary">{captureState}</Text></HStack>}<Text type="supporting" color="secondary" maxLines={1}>{owner ? `Agent owns input · ${owner.status}`:!connected ? 'Not connected':inputEnabled ? 'Mouse · keyboard · paste':inputGranted ? 'Live view · input paused':'Live view · input requires Accessibility'}</Text>{connected&&!owner&&<Text type="supporting" color={selected?'primary':'secondary'}>{selected?(keyboardFocused?'Keyboard focused':'Selected target'):'Input inactive'}</Text>}<StackItem size="fill" />{connected && !inputEnabled && !owner && <Button label="Enable input" size="sm" variant="secondary" onClick={() => void enableInput().catch(failure => setError(failureText(failure)))} />}<IconButton size="sm" variant="ghost" label={`${window.appName} app menu`} tooltip="App menu · File, Edit, View and more" icon={<Menu />} isDisabled={!connected || !inputEnabled || Boolean(owner)} onClick={() => {setMenuQuery('');void globalThis.window.swarm!.native.menu(window.windowId).then(items => {if(alive.current) setMenu(items)}).catch(failure => {if(alive.current) setError(failureText(failure))})}} />{!controlsCollapsed && <Text type="supporting" color="secondary" aria-label="Capture resolution" style={{flexShrink:0}}>{resolution}</Text>}
       <DropdownMenu menuWidth={256} alignment="end" hasChevron={false} button={{label:`${window.appName} pane options`,isIconOnly:true,icon:<Ellipsis/>,variant:'ghost',size:'sm'}} items={[
         {label:'Agent customization',icon:SlidersHorizontal,onClick:()=>setCustomizing(true)},
         {label:'Change program',icon:AppWindow,onClick:()=>globalThis.window.dispatchEvent(new CustomEvent('swarm:program',{detail:api.id}))},
-        {label:'Choose window',icon:PanelsTopLeft,onClick:()=>void globalThis.window.swarm!.native.windows().then(list=>{if(alive.current) setWindowChoices(list.filter(item=>item.appPath===window.appPath))}).catch(failure=>{if(alive.current) setError(String(failure))})},
+        {label:'Choose window',icon:PanelsTopLeft,onClick:()=>void globalThis.window.swarm!.native.windows().then(list=>{if(alive.current) setWindowChoices(list.filter(item=>item.appPath===window.appPath))}).catch(failure=>{if(alive.current) setError(failureText(failure))})},
         {type:'divider'},
         {label:'Reconnect mirror',icon:RefreshCw,isDisabled:busy,onClick:()=>void connect()},
         {label:fitPane ? 'Keep current window size':'Resize app to pane',icon:Scaling,isDisabled:Boolean(owner),onClick:()=>setFitPane(!fitPane)},

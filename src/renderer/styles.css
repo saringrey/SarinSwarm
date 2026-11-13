@@ -11594,6 +11594,8 @@ button[aria-haspopup="dialog"]:hover:not(:disabled) {
   border-color: color-mix(in srgb, var(--color-success) 45%, transparent);
 }
 [data-inline-message-icon] { flex: none; margin-block-start: 0.2em; }
+/* Over a mirrored app the tint needs a solid backing, or the app's own pixels show through the text. */
+[data-mirror-notice] [data-inline-message] { background: color-mix(in srgb, var(--color-error) 14%, var(--color-background-surface, #101418)); box-shadow: 0 6px 24px rgb(0 0 0 / 0.35); }
 
 /* Loading placeholders (ui/feedback.tsx). */
 [data-skeleton] { display: flex; flex-direction: column; gap: 8px; width: 100%; }

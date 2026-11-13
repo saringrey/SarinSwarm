@@ -42,6 +42,8 @@ let media: MediaStore
 let nativeApps: NativeApps
 let skills: Skills
 const native = new NativeControl()
+/** Just under opaque: about one step of an 8-bit alpha channel. See the 'native:mirroring' handler. */
+const mirroringOpacity = Number(process.env.SWARM_MIRROR_OPACITY) || 0.996
 // Provider and CLI discovery reads files and probes loopback servers; cache it until something it reads changes.
 let scanWatching = false
 const providerScan: ScanCache<ProviderScan> = new ScanCache(async () => {
@@ -154,6 +156,12 @@ function installIPC(): void {
   ipcMain.handle('native:menu', (event,windowId) => { trusted(event); return native.menu(windowId,process.pid) })
   ipcMain.handle('native:caret', (event,windowId) => { trusted(event); return native.caret(windowId) })
   ipcMain.handle('native:resize', (event,request) => { trusted(event); return native.resize(request) })
+  ipcMain.handle('native:restore', (event,windowId) => { trusted(event); return native.restore(windowId) })
+  // macOS tells a window that is completely covered that nobody can see it, and apps built on
+  // Chromium (most coding tools) then stop drawing: their mirror would freeze the moment Swarm
+  // sits on top of them. A window that is even faintly see-through covers nothing as far as macOS
+  // is concerned, so while an app is mirrored Swarm gives up a sliver of opacity no eye can see.
+  ipcMain.handle('native:mirroring', (event,live) => { trusted(event); if (process.platform === 'darwin' && window && !window.isDestroyed()) window.setOpacity(live === true ? mirroringOpacity : 1) })
   ipcMain.handle('native:input', (event,request) => { trusted(event); return native.input(request,process.pid) })
   ipcMain.handle('native:permissions', event => { trusted(event); return native.permissions() })
   ipcMain.handle('native:settings', (event,kind) => { trusted(event); return native.settings(kind) })

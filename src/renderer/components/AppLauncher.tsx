@@ -30,7 +30,8 @@ export default function AppLauncher({onClose,onAgent,onMirror,initialTab='Apps'}
   const [screen,setScreen] = useState<string>('granted')
   // macOS only applies a new Screen Recording grant after a relaunch, so remember it was off.
   const [wasOff,setWasOff] = useState(false)
-  async function checkScreen(): Promise<void> { try { const permissions = await window.swarm?.native.permissions(); if (permissions) { setScreen(permissions.screen); if (permissions.screen !== 'granted') setWasOff(true) } } catch { /* the window list will report it */ } }
+  const [signed,setSigned] = useState(true)
+  async function checkScreen(): Promise<void> { try { const permissions = await window.swarm?.native.permissions(); if (permissions) { setScreen(permissions.screen); setSigned(permissions.signed !== false); if (permissions.screen !== 'granted') setWasOff(true) } } catch { /* the window list will report it */ } }
   useEffect(() => { void checkScreen() },[])
   // While it is off, watch for the grant so the relaunch offer appears on its own.
   useEffect(() => { if (screen === 'granted') return; const timer = setInterval(() => void checkScreen(), 2000); return () => clearInterval(timer) },[screen])
@@ -76,7 +77,7 @@ export default function AppLauncher({onClose,onAgent,onMirror,initialTab='Apps'}
         {busy && <Text role="status" color="secondary">{selected ? `Opening ${selected.name} in a pane…`:'Loading…'}</Text>}
         {window.swarm?.platform === 'darwin' && screen !== 'granted' && <HStack data-permission-banner role="alert" gap={3} padding={3} vAlign="center" wrap="wrap">
           <TriangleAlert aria-hidden="true" />
-          <VStack gap={0.5} style={{flex:1,minWidth:200}}><Text weight="medium">Screen Recording is off for SarinSwarm</Text><Text type="supporting" color="secondary">Apps can still open, but showing them in a pane needs it. Turn it on in Privacy &amp; Security → Screen &amp; System Audio Recording, then quit and reopen SarinSwarm.</Text></VStack>
+          <VStack gap={0.5} style={{flex:1,minWidth:200}}><Text weight="medium">Screen Recording is off for SarinSwarm</Text><Text type="supporting" color="secondary">{signed ? <>Apps can still open, but showing them in a pane needs it. Turn it on in Privacy &amp; Security → Screen &amp; System Audio Recording, then quit and reopen SarinSwarm.</> : 'This copy of SarinSwarm is not fully signed, so macOS will not apply the permission even when it shows as on. Install a finished build again.'}</Text></VStack>
           <Button label="Open Screen Recording settings" size="sm" variant="secondary" onClick={() => void window.swarm?.native.settings('screen')} />
           <Button label="Already on? Fix access" size="sm" variant="ghost" onClick={() => void window.swarm?.native.repair()} />
           <Button label="Check again" size="sm" variant="ghost" onClick={() => { void checkScreen(); void refresh() }} />
