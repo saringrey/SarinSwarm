@@ -14,6 +14,7 @@ import { workspaceChord } from '../lib/shortcuts'
 import { contentInsets, darkInsets, mapPointer, noInsets, transparentInsets, type FrameInsets } from '../../shared/pointer-mapping'
 import { InlineMessage } from './ui/feedback'
 import { failureText, mirroredKey, type KeyState } from '../../shared/native-keys'
+import { isWindows } from '../lib/platform'
 export interface NativeParams { window?: NativeWindow; app?: AppProgram;appearance?:PaneAppearance }
 export default function NativeAppPane(props: IDockviewPanelProps<NativeParams>) {
   const {api,params} = props
@@ -240,7 +241,8 @@ function NativeWindowPane({ api,containerApi,params }: IDockviewPanelProps<Nativ
     // to keep its own. The pointer is then over the same spot in the window and in its picture,
     // and switching to the app finds its window where the pane showed it.
     const element = surface.current
-    if (!element || !connected || !inputEnabled || owner) return
+    const windows = isWindows()
+    if (!element || !connected || !inputEnabled || owner || (windows && !fitPane)) return
     let timer: ReturnType<typeof setTimeout>,pending = false,again = false
     let previous = ''
     const place = async () => {
@@ -249,7 +251,9 @@ function NativeWindowPane({ api,containerApi,params }: IDockviewPanelProps<Nativ
       const view = globalThis.window, rect = element.getBoundingClientRect()
       // CSS pixels become screen points through the page zoom; this window has no frame of its own.
       const zoom = view.innerWidth > 0 && view.outerWidth > 0 ? view.outerWidth / view.innerWidth : 1
-      const size = {windowId:window.windowId,x:Math.round(view.screenX + rect.left * zoom),y:Math.round(view.screenY + rect.top * zoom),width:Math.min(8192,Math.round(rect.width * zoom)),height:Math.min(8192,Math.round(rect.height * zoom)),fit:fitPane}
+      const extent = {windowId:window.windowId,width:Math.min(8192,Math.round(rect.width * zoom)),height:Math.min(8192,Math.round(rect.height * zoom))}
+      // Windows captures a covered window without drawing the pointer into it, so there the window only takes the pane's size.
+      const size = windows ? extent : {...extent,x:Math.round(view.screenX + rect.left * zoom),y:Math.round(view.screenY + rect.top * zoom),fit:fitPane}
       const key = JSON.stringify(size)
       if (key === previous) return
       previous=key;pending=true
