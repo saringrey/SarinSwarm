@@ -9,14 +9,15 @@ describe('starting an agent directly', () => {
     const args = commandArgs('/bin/zsh', 'claude --model opus', 'darwin')!
     expect(args.slice(0, 3)).toEqual(['-l', '-i', '-c'])
     expect(args[3].split('\n')).toEqual(['trap : INT', 'claude --model opus', 'while [ -n "$(jobs -s)" ]; do fg; done', 'trap - INT', "exec '/bin/zsh' -l"])
-    expect(commandArgs("/opt/it's/bash", 'gemini', 'darwin')![3].split('\n').at(-1)).toBe("exec '/opt/it'\\''s/bash' -l")
+    expect(commandArgs("/opt/it's/zsh", 'gemini', 'darwin')![3].split('\n').at(-1)).toBe("exec '/opt/it'\\''s/zsh' -l")
   })
   it('keeps the command on a line of its own, so a trailing comment cannot swallow the shell', () => {
-    expect(commandArgs('/bin/bash', 'aider # with notes', 'linux')![3].split('\n')[1]).toBe('aider # with notes')
+    expect(commandArgs('/bin/zsh', 'aider # with notes', 'linux')![3].split('\n')[1]).toBe('aider # with notes')
   })
   it('keeps the typed start for Windows and shells it does not know', () => {
     expect(commandArgs('C:\\Windows\\System32\\cmd.exe', 'claude', 'win32')).toBeUndefined()
     expect(commandArgs('/bin/zsh', 'claude', 'win32')).toBeUndefined()
+    expect(commandArgs('/bin/bash', 'claude', 'darwin')).toBeUndefined()
     expect(commandArgs('/usr/local/bin/fish', 'claude', 'darwin')).toBeUndefined()
     expect(commandArgs('/usr/bin/nu', 'claude', 'darwin')).toBeUndefined()
   })
