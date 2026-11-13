@@ -222,6 +222,8 @@ describe('native window capabilities',() => {
   })
   it('kills the helper and respawns it after a request timeout',async()=>{
     vi.useFakeTimers()
+    const platform=Object.getOwnPropertyDescriptor(process,'platform')!
+    Object.defineProperty(process,'platform',{value:'darwin'})
     try {
       const children:{kill:Mock;stdin:PassThrough}[]=[]
       mocked.spawn=()=>{ const child={stdin:new PassThrough(),stdout:new PassThrough(),stderr:new PassThrough(),kill:vi.fn(),on:vi.fn()};children.push(child);return child }
@@ -233,9 +235,13 @@ describe('native window capabilities',() => {
       expect(children[0].kill).toHaveBeenCalledTimes(1)
       void control.icon('/Applications/TextEdit.app').catch(()=>undefined)
       expect(children).toHaveLength(2)
+      // Closing the helper's input lets it put docked windows back before it is stopped.
       control.dispose()
+      expect(children[1].stdin.writableEnded).toBe(true)
+      expect(children[1].kill).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(2000)
       expect(children[1].kill).toHaveBeenCalledTimes(1)
-    } finally { vi.useRealTimers() }
+    } finally { Object.defineProperty(process,'platform',platform); vi.useRealTimers() }
   })
 })
 
