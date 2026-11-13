@@ -24,11 +24,16 @@ export function defaultShellArgs(shell: string, platform = process.platform): st
  * interactive one, so the same startup files run and the program gets the same PATH, variables and
  * aliases as if it had been typed. What it skips is the prompt: nothing waits for it to be drawn,
  * and prompt and history hooks (which can take seconds each) never run. When the program exits the
- * pane carries on as an ordinary shell, as before. Unknown shells and Windows keep the typed start.
+ * pane carries on as an ordinary shell, as before. Other shells and Windows keep the typed start.
+ *
+ * Each step is on its own line so a command that ends in a comment or `&` cannot swallow the next.
+ * - The trap is there because a shell abandons the rest of a script when its foreground program is
+ *   interrupted; with it, Ctrl-C ends the program and the pane still becomes a shell.
+ * - A suspended program (Ctrl-Z) would be orphaned by the `exec`, so it is resumed instead.
  */
 export function commandArgs(shell: string, command: string, platform = process.platform): string[] | undefined {
-  if (platform === 'win32' || !['zsh', 'bash', 'fish'].includes(basename(shell))) return undefined
-  return ['-l', '-i', '-c', `${command}; exec '${shell.replaceAll("'", "'\\''")}' -l`]
+  if (platform === 'win32' || !['zsh', 'bash'].includes(basename(shell))) return undefined
+  return ['-l', '-i', '-c', ['trap : INT', command, 'while [ -n "$(jobs -s)" ]; do fg; done', 'trap - INT', `exec '${shell.replaceAll("'", "'\\''")}' -l`].join('\n')]
 }
 type Entry = { process: pty.IPty; owner: number; startedAt: number; pending: string; timer?: ReturnType<typeof setTimeout>; subscriptions: pty.IDisposable[] }
 export class PtyManager {
