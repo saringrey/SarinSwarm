@@ -11250,6 +11250,15 @@ button[aria-haspopup="dialog"]:hover:not(:disabled) {
   opacity: .9;
 }
 [data-astryx-theme="swarm"] [data-sidebar-surface] > * { position: relative; z-index: 1; }
+/* Decoration holds still while Swarm is hidden or behind another app (see lib/ambient.ts).
+   Status lights, spinners and skeletons are not listed: they keep running. */
+:root[data-ambient-resting] [data-sidebar-surface]::before,
+:root[data-ambient-resting] [data-sidebar-surface]::after,
+:root[data-ambient-resting] [data-spring-photo]::after,
+:root[data-ambient-resting] [data-spring-photo="brand"],
+:root[data-ambient-resting] [data-masthead],
+:root[data-ambient-resting] [data-wordmark-orbit],
+:root[data-ambient-resting] [data-launch-screen] [data-splash-footer] .astryx-button { animation-play-state: paused; }
 @keyframes sidebar-drift {
   from { transform: scale(1.06) translate3d(-18px, 10px, 0); }
   to { transform: scale(1.16) translate3d(18px, -22px, 0); }

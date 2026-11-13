@@ -1,3 +1,4 @@
+import { ambientResting, onAmbientChange } from '../../lib/ambient'
 import {useEffect,useRef} from 'react'
 import {useThemedPreferences,useSystemReducedMotion} from '../../lib/preferences'
 import branch from '../../assets/botanical-branch.webp'
@@ -26,11 +27,11 @@ export default function AsciiFlower({paused=false}:{paused?:boolean}) {
     const image=new Image()
     const stop=()=>{cancelAnimationFrame(frame);frame=0}
     const tick=(now:number)=>{
-      if(document.hidden||!alive||still){stop();return}
+      if(ambientResting()||!alive||still){stop();return}
       if(now-last>=1000/24){paint?.(now/1000*animationSpeed);last=now}
       frame=requestAnimationFrame(tick)
     }
-    const resume=()=>{stop();if(paint&&!still&&!document.hidden)frame=requestAnimationFrame(tick)}
+    const resume=()=>{stop();if(paint&&!still&&!ambientResting())frame=requestAnimationFrame(tick)}
     const rebuild=()=>{
       if(!alive||!image.naturalWidth)return
       const bounds=canvas.getBoundingClientRect(),scale=Math.min(1,Math.sqrt(MAX_PIXELS/Math.max(1,bounds.width*bounds.height)))
@@ -94,10 +95,11 @@ export default function AsciiFlower({paused=false}:{paused?:boolean}) {
       const bounds=canvas.getBoundingClientRect();pointer={x:(event.clientX-bounds.left)/Math.max(1,bounds.width)-.5,y:(event.clientY-bounds.top)/Math.max(1,bounds.height)-.5};hovering=true
     }
     const leave=()=>{hovering=false}
-    const visibility=()=>{if(document.hidden)stop();else{paint?.(0);resume()}}
-    canvas.parentElement?.addEventListener('pointermove',move);canvas.parentElement?.addEventListener('pointerleave',leave);document.addEventListener('visibilitychange',visibility)
+    const visibility=()=>{if(ambientResting())stop();else{paint?.(0);resume()}}
+    const offAmbient=onAmbientChange(visibility)
+    canvas.parentElement?.addEventListener('pointermove',move);canvas.parentElement?.addEventListener('pointerleave',leave)
     image.onload=rebuild;image.onerror=()=>{canvas.dataset.flowerState='fallback'};image.src=branch
-    return()=>{alive=false;stop();cancelAnimationFrame(resizeFrame);observer.disconnect();canvas.parentElement?.removeEventListener('pointermove',move);canvas.parentElement?.removeEventListener('pointerleave',leave);document.removeEventListener('visibilitychange',visibility);image.onload=null;image.onerror=null}
+    return()=>{alive=false;stop();cancelAnimationFrame(resizeFrame);observer.disconnect();canvas.parentElement?.removeEventListener('pointermove',move);canvas.parentElement?.removeEventListener('pointerleave',leave);offAmbient();image.onload=null;image.onerror=null}
   },[still,animationSpeed,accentColor,backgroundColor,flowerGlow,flowerPointer,tint,splashNightMode])
   return <canvas ref={ref} data-ascii-flower data-flower-motion={still?'still':'sway'} aria-hidden="true"/>
 }

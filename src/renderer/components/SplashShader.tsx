@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { ambientResting, onAmbientChange } from '../lib/ambient'
 import { spectrumFeed } from '../lib/audio'
 import { isReactiveShader, shaderStyles } from '../lib/live-shaders'
 import { useThemedPreferences } from '../lib/preferences'
@@ -275,8 +276,10 @@ export default function SplashShader({ variant = 'splash', previewSource }: { va
     let targetActive = 0, currentActive = 0
     const draw = (time: number) => {
       if (disposed || gl.isContextLost()) return
-      if (reactive && time - lastDraw < 31) {
-        if (!document.hidden) animationFrame = window.requestAnimationFrame(draw)
+      // Every frame the shader draws makes the compositor redraw the whole window, glass blur
+      // included, so the header strip keeps to 30 frames a second on any display.
+      if ((reactive || variant === 'chrome') && time - lastDraw < 31) {
+        if (!ambientResting()) animationFrame = window.requestAnimationFrame(draw)
         return
       }
       lastDraw = time
@@ -314,7 +317,7 @@ export default function SplashShader({ variant = 'splash', previewSource }: { va
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       frameCount += 1
       if (frameCount % 12 === 0) canvas.dataset.shaderFrame = String(frameCount)
-      if (!motionOff && !document.hidden) animationFrame = window.requestAnimationFrame(draw)
+      if (!motionOff && !ambientResting()) animationFrame = window.requestAnimationFrame(draw)
     }
     const render = () => {
       window.cancelAnimationFrame(animationFrame)
@@ -344,9 +347,10 @@ export default function SplashShader({ variant = 'splash', previewSource }: { va
       render()
     }
     const onVisibility = () => {
-      if (document.hidden) window.cancelAnimationFrame(animationFrame)
+      if (ambientResting()) window.cancelAnimationFrame(animationFrame)
       else render()
     }
+    const offAmbient = onAmbientChange(onVisibility)
     const onContextLost = (event: Event) => {
       event.preventDefault()
       window.cancelAnimationFrame(animationFrame)
@@ -358,7 +362,6 @@ export default function SplashShader({ variant = 'splash', previewSource }: { va
     window.addEventListener('pointermove', onPointerMove, { passive: true })
     window.addEventListener('blur', onPointerLeave)
     reducedMotion.addEventListener('change', onMotionChange)
-    document.addEventListener('visibilitychange', onVisibility)
     render()
 
     return () => {
@@ -370,7 +373,7 @@ export default function SplashShader({ variant = 'splash', previewSource }: { va
       window.removeEventListener('pointermove', onPointerMove)
       window.removeEventListener('blur', onPointerLeave)
       reducedMotion.removeEventListener('change', onMotionChange)
-      document.removeEventListener('visibilitychange', onVisibility)
+      offAmbient()
       gl.deleteBuffer(buffer)
       gl.deleteProgram(program)
     }

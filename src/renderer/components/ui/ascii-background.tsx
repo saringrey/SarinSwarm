@@ -1,3 +1,4 @@
+import { ambientResting, onAmbientChange } from '../../lib/ambient'
 import {useEffect,useRef,useSyncExternalStore} from 'react'
 import {usePreferences} from '../../lib/preferences'
 import {asciiRecipe as recipe} from '../../lib/ascii-recipe'
@@ -73,17 +74,18 @@ export default function AsciiBackground() {
     let rebuild: (()=>void)|undefined
     const stop=()=>{cancelAnimationFrame(frame);frame=0}
     const tick=(time: number)=>{
-      if(!alive || document.hidden || paused) {stop();return}
+      if(!alive || ambientResting() || paused) {stop();return}
       if(time-last>=FRAME_INTERVAL) {paint?.(time/1000);last=time}
       frame=requestAnimationFrame(tick)
     }
-    const resume=()=>{stop();if(paint && !paused && !document.hidden) frame=requestAnimationFrame(tick)}
-    const visibility=()=>{if(document.hidden) stop();else {paint?.(0);resume()}}
+    const resume=()=>{stop();if(paint && !paused && !ambientResting()) frame=requestAnimationFrame(tick)}
+    const visibility=()=>{if(ambientResting()) stop();else {paint?.(0);resume()}}
+    const offAmbient=onAmbientChange(visibility)
     const observer=new ResizeObserver(()=>{
       cancelAnimationFrame(resizeFrame)
       resizeFrame=requestAnimationFrame(()=>rebuild?.())
     })
-    observer.observe(canvas);document.addEventListener('visibilitychange',visibility)
+    observer.observe(canvas)
     void Promise.all([loadImage(photoUrl),loadImage(maskUrl)]).then(([photo,mask])=>{
       if(!alive) return
       rebuild=()=>{
@@ -190,7 +192,7 @@ export default function AsciiBackground() {
       }
       rebuild()
     }).catch(error=>{if(alive) console.error(error)})
-    return ()=>{alive=false;stop();cancelAnimationFrame(resizeFrame);observer.disconnect();document.removeEventListener('visibilitychange',visibility)}
+    return ()=>{alive=false;stop();cancelAnimationFrame(resizeFrame);observer.disconnect();offAmbient()}
   },[paused])
   return <canvas ref={ref} data-ascii-background aria-hidden="true" style={{position:'absolute',inset:0,width:'100%',height:'100%',pointerEvents:'none'}} />
 }

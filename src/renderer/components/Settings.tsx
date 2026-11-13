@@ -124,6 +124,7 @@ export default function Settings(p: SettingsProps) {
           </>}
           {section === 'Accessibility' && <>
             <Switch label="Reduced motion" labelPosition="start" labelSpacing="spread" width="100%" description="Use immediate transitions throughout the interface. Your system's reduced motion preference is also respected." value={prefs.reducedMotion} onChange={reducedMotion => patch({reducedMotion})} />
+            <Switch label="Rest decoration in the background" labelPosition="start" labelSpacing="spread" width="100%" description="Background motion holds still while Swarm is behind another app, which saves most of the graphics work. Agents, status and terminals keep updating." value={prefs.restWhenBehind} onChange={restWhenBehind => patch({restWhenBehind})} />
             <Switch label="Animate icons on hover" labelPosition="start" labelSpacing="spread" width="100%" description="A small hover response for every icon inside a control. Turn this off to keep icons still." value={prefs.iconAnimation} isDisabled={prefs.reducedMotion} disabledMessage="Turn off Reduced motion to enable icon animation." onChange={iconAnimation => patch({iconAnimation})} />
             <HStack gap={2} wrap="wrap"><Button label="Adjust text and controls" variant="ghost" onClick={() => setSection('Interface')} /><Button label="Adjust contrast" variant="ghost" onClick={() => setSection('Appearance')} /></HStack>
           </>}
