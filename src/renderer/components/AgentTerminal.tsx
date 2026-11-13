@@ -236,16 +236,17 @@ export default function AgentTerminal({ api, params }: IDockviewPanelProps<Termi
         }
       }
       if (!alive.current) return
-      const processInfo = await window.swarm!.pty.spawn({ id, cwd, enabledProviderIds: connectedProviders(), ...viewport() })
+      let command = preset === 'custom' ? custom.trim() : presets.find(item => item.id === preset)?.command
+      if (command && model && /^[a-zA-Z0-9._/:+-]+$/.test(model)) command += ` --model '${model}'`
+      // The shell starts the program itself where it can; only then is nothing typed at a prompt.
+      const processInfo = await window.swarm!.pty.spawn({ id, cwd, enabledProviderIds: connectedProviders(), ...(command ? { command } : {}), ...viewport() })
       if (!alive.current) { await window.swarm!.pty.kill({ id }); return }
       const startedAt = Date.now()
       setStartedAt(startedAt)
       running.current = true; lastOutput.current = startedAt; lastActivityAt.current = startedAt
       sessions.update(id, { pid: processInfo.pid, startedAt, endedAt: undefined, lastActivityAt: startedAt, lastOutputAt: undefined, outputChars: 0 })
       status('active')
-      let command = preset === 'custom' ? custom.trim() : presets.find(item => item.id === preset)?.command
-      if (command && model && /^[a-zA-Z0-9._/:+-]+$/.test(model)) command += ` --model '${model}'`
-      if (command) await window.swarm!.pty.write({ id, data: `${command}\r` })
+      if (command && !processInfo.launched) await window.swarm!.pty.write({ id, data: `${command}\r` })
       // The brief is only useful once the CLI has a prompt to receive it. The
       // terminal prints its banner, paints, and settles; typing into that gap
       // is what drops half a prompt on the floor, so wait for the quiet.

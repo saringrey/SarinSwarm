@@ -26,6 +26,10 @@ export function validateSpawn(value: unknown): SpawnRequest {
     if (!Array.isArray(input.args) || input.args.length > 64) throw new Error('Invalid shell arguments')
     result.args = input.args.map(arg => text(arg, 'argument', 8192))
   }
+  if (input.command !== undefined) {
+    result.command = text(input.command, 'command', 8192)
+    if (/[\r\n\x00-\x08\x0b-\x1f\x7f]/.test(result.command)) throw new Error('Invalid command')
+  }
   if (input.env !== undefined) {
     const env = record(input.env)
     if (Object.keys(env).length > 128) throw new Error('Too many environment variables')

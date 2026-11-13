@@ -10,13 +10,15 @@ export interface SpawnRequest {
   cwd?: string
   env?: Record<string, string>
   args?: string[]
+  /** A program to start in the shell straight away, instead of typing it at a prompt. */
+  command?: string
   cols?: number
   rows?: number
   worktree?: boolean
 }
 export interface PtyData { id: string; data: string }
 export interface PtyExit { id: string; exitCode: number; signal?: number }
-export interface SessionInfo { id: string; pid: number; shell: string; cwd: string }
+export interface SessionInfo { id: string; pid: number; shell: string; cwd: string; /** True when the shell was started running the requested command, so nothing needs typing. */ launched?: boolean }
 /**
  * A model provider this machine can already reach. Note what is NOT here: the
  * key itself. Discovery reports the name, the kind, where it was found and a

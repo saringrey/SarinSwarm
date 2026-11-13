@@ -1,6 +1,6 @@
 import { existsSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import * as pty from 'node-pty'
 import type { PtyData, PtyExit, SessionInfo } from '../shared/bridge'
 import { dimensions, record, sessionId, validateSpawn } from './validation'
@@ -19,6 +19,17 @@ export function defaultShellArgs(shell: string, platform = process.platform): st
   if (platform !== 'win32') return ['-l']
   return /(^|[\\/])powershell\.exe$/i.test(shell) ? ['-NoLogo', '-ExecutionPolicy', 'RemoteSigned'] : []
 }
+/**
+ * Arguments that make the shell run `command` as soon as it starts. The shell is still a login,
+ * interactive one, so the same startup files run and the program gets the same PATH, variables and
+ * aliases as if it had been typed. What it skips is the prompt: nothing waits for it to be drawn,
+ * and prompt and history hooks (which can take seconds each) never run. When the program exits the
+ * pane carries on as an ordinary shell, as before. Unknown shells and Windows keep the typed start.
+ */
+export function commandArgs(shell: string, command: string, platform = process.platform): string[] | undefined {
+  if (platform === 'win32' || !['zsh', 'bash', 'fish'].includes(basename(shell))) return undefined
+  return ['-l', '-i', '-c', `${command}; exec '${shell.replaceAll("'", "'\\''")}' -l`]
+}
 type Entry = { process: pty.IPty; owner: number; startedAt: number; pending: string; timer?: ReturnType<typeof setTimeout>; subscriptions: pty.IDisposable[] }
 export class PtyManager {
   private sessions = new Map<string, Entry>()
@@ -33,7 +44,8 @@ export class PtyManager {
     const env: Record<string, string> = {}
     for (const [key, value] of Object.entries(process.env)) if (value !== undefined) env[key] = value
     Object.assign(env, req.env, { TERM: 'xterm-256color', COLORTERM: 'truecolor' })
-    const child = pty.spawn(shell, req.args || defaultShellArgs(shell), { name: 'xterm-256color', cwd, env, cols: req.cols || 80, rows: req.rows || 24 })
+    const direct = req.command && !req.args ? commandArgs(shell, req.command) : undefined
+    const child = pty.spawn(shell, direct || req.args || defaultShellArgs(shell), { name: 'xterm-256color', cwd, env, cols: req.cols || 80, rows: req.rows || 24 })
     const entry: Entry = { process: child, owner, startedAt: Date.now(), pending: '', subscriptions: [] }
     this.sessions.set(req.id, entry)
     const flush = () => {
@@ -52,7 +64,7 @@ export class PtyManager {
       this.emit(owner, 'pty:exit', { id: req.id, ...event })
       entry.subscriptions.forEach(subscription => subscription.dispose())
     }))
-    return { id: req.id, pid: child.pid, shell, cwd }
+    return { id: req.id, pid: child.pid, shell, cwd, launched: Boolean(direct) }
   }
   /** Live sessions' root process ids and start times, for resource measurement. */
   processes(): Map<string, { pid: number; startedAt: number }> {
