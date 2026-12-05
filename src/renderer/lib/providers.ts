@@ -98,6 +98,7 @@ const COMMAND_PRESET: Record<string, AgentPreset> = {
   codex: 'codex',
   opencode: 'opencode',
   gemini: 'gemini',
+  agy: 'agy',
   aider: 'aider',
   qwen: 'qwen',
   crush: 'crush',

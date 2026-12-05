@@ -26,6 +26,7 @@ describe('configured orchestrator choices',()=>{
   it('passes native CLI model names and preserves OpenCode provider prefixes',()=>{
     expect(coordinatorModels('claude',models).map(model=>model.value)).toEqual(['','fable','opus','sonnet','haiku','claude-configured'])
     expect(coordinatorModels('opencode',models)[1].value).toBe('openai/gpt-configured')
+    expect(coordinatorModels('agy',models).map(model=>model.value)).toEqual(['','gemini-4-neon-high','gemini-4-neon-xhigh','gemini-4-neon-medium','gemini-4-neon-low'])
   })
   it('does not treat a GitHub token as a Codex model account',()=>{
     expect(coordinatorChoices({providers:[provider('github',{agents:['codex','opencode']})],agents:[{command:'codex',label:'Codex',path:'/bin/codex'}],scannedAt:1},null)).toEqual([])

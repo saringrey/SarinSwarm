@@ -1,7 +1,11 @@
 import type {ModelRecord, ProviderRecord, ProviderScan} from './bridge'
 
 export const COORDINATORS = ['codex','claude','gemini','qwen','opencode'] as const
-export const AUTOMATED_HARNESSES = [...COORDINATORS,'crush','aider','goose','cursor-agent','custom'] as const
+/**
+ * Antigravity CLI (`agy`) is a worker only: its headless mode has no read-only or plan mode, so it cannot
+ * take the coordinator's planning and review turns.
+ */
+export const AUTOMATED_HARNESSES = [...COORDINATORS,'agy','crush','aider','goose','cursor-agent','custom'] as const
 const families:Record<string,string>={codex:'openai',claude:'anthropic',gemini:'google',qwen:'qwen'}
 const environments:Record<string,string>={OPENAI_API_KEY:'openai',ANTHROPIC_API_KEY:'anthropic',GEMINI_API_KEY:'google',GOOGLE_API_KEY:'google',OPENROUTER_API_KEY:'openrouter',GROQ_API_KEY:'groq',XAI_API_KEY:'xai',MISTRAL_API_KEY:'mistral',DEEPSEEK_API_KEY:'deepseek',TOGETHER_API_KEY:'together',GITHUB_TOKEN:'github-models'}
 
@@ -29,8 +33,12 @@ export function filterConfiguredModels(models:ModelRecord[],providers:ProviderRe
 }
 /** Models a harness accepts by name even when no local config lists them; the CLI resolves each alias to the newest release. */
 const KNOWN_MODELS:Record<string,{value:string;label:string}[]>={
-  claude:[{value:'fable',label:'Claude Fable (latest)'},{value:'opus',label:'Claude Opus (latest)'},{value:'sonnet',label:'Claude Sonnet (latest)'},{value:'haiku',label:'Claude Haiku (latest)'}]
+  claude:[{value:'fable',label:'Claude Fable (latest)'},{value:'opus',label:'Claude Opus (latest)'},{value:'sonnet',label:'Claude Sonnet (latest)'},{value:'haiku',label:'Claude Haiku (latest)'}],
+  // Slugs from `agy models` in the Antigravity CLI headless docs. Each slug carries its own effort level.
+  agy:[{value:'gemini-4-neon-high',label:'Gemini 4 Neon (High)'},{value:'gemini-4-neon-xhigh',label:'Gemini 4 Neon (XHigh)'},{value:'gemini-4-neon-medium',label:'Gemini 4 Neon (Medium)'},{value:'gemini-4-neon-low',label:'Gemini 4 Neon (Low)'}]
 }
+/** Models a harness accepts by name without a discovered catalog. */
+export function knownModels(command:string):{value:string;label:string}[] { return [...(KNOWN_MODELS[command]??[])] }
 export function coordinatorModels(command:string,models:ModelRecord[]):{value:string;label:string}[] {
   const listed=models.filter(model=>command==='opencode'||model.provider===families[command]).map(model=>({value:command==='opencode'?model.id:model.name,label:command==='opencode'?`${model.name} · ${model.provider}`:model.name}))
   const known=(KNOWN_MODELS[command]??[]).filter(model=>!listed.some(item=>item.value===model.value))
