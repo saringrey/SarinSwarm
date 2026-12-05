@@ -74,7 +74,12 @@ describe('orchestration plans',() => {
     expect(runnerArguments('custom',prompt,false,'','',['worker','--prompt','{prompt}']).args).toEqual(['--prompt',prompt])
     expect(() => runnerArguments('custom',prompt,false,'','',['worker'])).toThrow()
   })
-  it.each(['crush','aider','goose','cursor-agent','custom'])('rejects read-only assignments on %s while allowing writers',(harness)=>{
+  it('runs Antigravity CLI in print mode with the chosen model',() => {
+    const prompt = '-p $(touch /tmp/nope)'
+    expect(runnerArguments('agy',prompt,false,'gemini-4-neon-high')).toEqual({command:'agy',args:['-p',prompt,'--model','gemini-4-neon-high']})
+    expect(runnerArguments('agy',prompt).args).toEqual(['-p',prompt])
+  })
+  it.each(['agy','crush','aider','goose','cursor-agent','custom'])('rejects read-only assignments on %s while allowing writers',(harness)=>{
     const custom=['worker','--prompt','{prompt}']
     expect(()=>runnerArguments(harness,'Inspect files',true,'','',custom)).toThrow(/read-only/)
     expect(runnerArguments(harness,'Implement a change',false,'','',custom).command).toBe(harness==='custom'?'worker':harness)

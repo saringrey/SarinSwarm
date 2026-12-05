@@ -88,6 +88,7 @@ export const AGENT_CLIS: { command: string; label: string }[] = [
   { command: 'codex', label: 'Codex CLI' },
   { command: 'opencode', label: 'OpenCode' },
   { command: 'gemini', label: 'Gemini CLI' },
+  { command: 'agy', label: 'Antigravity CLI' },
   { command: 'aider', label: 'Aider' },
   { command: 'cursor-agent', label: 'Cursor CLI' },
   { command: 'qwen', label: 'Qwen Code' },

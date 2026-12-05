@@ -4,7 +4,7 @@ const STORAGE_KEY = 'swarm.v1.sessions'
 // PTYs are tied to this renderer process; their IDs cannot be resumed after restart.
 // Remove the old persisted list so stale runs do not return as duplicate agents.
 try { globalThis.localStorage?.removeItem(STORAGE_KEY) } catch { /* storage may be unavailable */ }
-export type AgentPreset = 'claude' | 'aider' | 'codex' | 'opencode' | 'gemini' | 'qwen' | 'crush' | 'goose' | 'cursor-agent' | 'hermes' | 'freebuff' | 'cline' | 'zsh' | 'custom'
+export type AgentPreset = 'claude' | 'aider' | 'codex' | 'opencode' | 'gemini' | 'agy' | 'qwen' | 'crush' | 'goose' | 'cursor-agent' | 'hermes' | 'freebuff' | 'cline' | 'zsh' | 'custom'
 export type SessionState = 'ready' | 'starting' | 'active' | 'idle' | 'exited' | 'error'
 export interface AgentSession { id: string; panel: string; name: string; number: number; preset: AgentPreset; state: SessionState; exitCode?: number; task?: string; model?: string; lastPrompt?: string; lastSentAt?: number; pid?: number; startedAt?: number; endedAt?: number; lastActivityAt?: number; lastOutputAt?: number; outputChars?: number }
 let snapshot: AgentSession[] = []
@@ -99,6 +99,7 @@ export const presets: { id: AgentPreset; label: string; command?: string }[] = [
   { id: 'cline', label: 'Cline', command: 'cline' },
   { id: 'codex', label: 'Codex CLI', command: 'codex' },
   { id: 'gemini', label: 'Gemini CLI', command: 'gemini' },
+  { id: 'agy', label: 'Antigravity CLI', command: 'agy' },
   { id: 'aider', label: 'Aider', command: 'aider' },
   { id: 'qwen', label: 'Qwen Code', command: 'qwen' },
   { id: 'crush', label: 'Crush', command: 'crush' },
@@ -113,7 +114,7 @@ export const presets: { id: AgentPreset; label: string; command?: string }[] = [
  * second because it can drive nearly every provider on the machine, which makes
  * it the most useful default when a swarm is split across several subscriptions.
  */
-export const runtimeRotation: AgentPreset[] = ['claude', 'opencode', 'codex', 'gemini', 'aider', 'qwen', 'crush', 'goose', 'cursor-agent', 'hermes', 'freebuff', 'cline', 'zsh']
+export const runtimeRotation: AgentPreset[] = ['claude', 'opencode', 'codex', 'gemini', 'agy', 'aider', 'qwen', 'crush', 'goose', 'cursor-agent', 'hermes', 'freebuff', 'cline', 'zsh']
 
 /** Runtime choices for selectors: every preset, by label. */
 export const harnessOptions = presets.map(p => ({ value: p.id, label: p.label }))

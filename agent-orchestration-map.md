@@ -29,7 +29,7 @@
   - `useSessions()` / `useFocusedSession()` react via `useSyncExternalStore` from React
   - `runtimeLabel(preset)` maps preset id → human label; `stateLabel(state, exitCode)` → human label
   - `runtimeRotation: AgentPreset[]` defines rotation order for grid assignment
-  - Preset list includes: claude, opencode, hermes, freebuff, cline, codex, gemini, aider, qwen, crush, goose, cursor-agent, zsh, custom
+  - Preset list includes: claude, opencode, hermes, freebuff, cline, codex, gemini, agy (Antigravity CLI), aider, qwen, crush, goose, cursor-agent, zsh, custom
 
 - **`src/main/index.ts`** — The `PtyManager` emits `pty:data` and `pty:exit` channels; each renderer terminal subscribes via `window.swarm?.pty.onData(event => ...)` and `window.swarm?.pty.onExit(event => ...)` to keep its local state in sync.
 

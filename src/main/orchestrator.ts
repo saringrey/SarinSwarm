@@ -23,6 +23,10 @@ export function runnerArguments(harness: string, prompt: string, readOnly = fals
   // run a build or a test. Auto lets Claude Code's own safety check decide instead of a prompt nobody answers.
   if (harness === 'claude') return { command:'claude', args:['--print','--output-format','stream-json','--verbose','--permission-prompts','none','--permission-mode',readOnly ? 'plan' : 'auto',...modelArgs,prompt] }
   if (harness === 'gemini' || harness === 'qwen') return { command:harness, args:['--prompt',prompt,'--approval-mode',readOnly ? 'plan' : harness === 'gemini' ? 'auto_edit' : 'auto-edit',...modelArgs] }
+  // Antigravity CLI print mode runs in its `auto` mode: workspace edits and safe commands go ahead, anything that
+  // needs approval is soft-denied. It signs in from the OS keychain and ignores GEMINI_API_KEY unless its own
+  // settings pick the API-key provider, so a saved Gemini key never moves it off the Google AI plan.
+  if (harness === 'agy') return { command:harness, args:['-p',prompt,...modelArgs] }
   if (harness === 'opencode') return { command:harness, args:['run',...(readOnly ? ['--agent','plan'] : []),...modelArgs,...(image ? ['--file',image] : []),prompt] }
   if (harness === 'crush') return { command:harness, args:['run','--quiet',...modelArgs,prompt] }
   if (harness === 'aider') return { command:harness, args:['--message',prompt,'--yes-always',...modelArgs] }
