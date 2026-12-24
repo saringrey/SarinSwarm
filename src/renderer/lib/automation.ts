@@ -57,8 +57,18 @@ export const mirroredWindows = {
 export function useMirroredWindows(): NativeWindow[] { return useSyncExternalStore(fn => { windowListeners.add(fn); return () => { windowListeners.delete(fn) } },() => windows) }
 /** Chromium's display request handler consumes one selected source; serialize selection and acquisition. */
 let captureQueue: Promise<unknown> = Promise.resolve()
-/** Mirrors watch at 30 fps and rise to 60 while input control is active; capture never exceeds the pane's pixels. */
-const captureCaps = { width: 2560, height: 1600, watchingFps: 30, interactingFps: 60 }
+/**
+ * A mirror is captured at 60 fps only while it is being used (the pointer is over it, or keys are
+ * going to it), at 30 while it is the selected pane, and at 15 otherwise. Each captured frame is
+ * copied and composited at full Retina size, so an animating window that nobody is touching was
+ * the most expensive thing a mirror did. Capture never exceeds the pane's pixels.
+ */
+export const captureCaps = { width: 2560, height: 1600, restingFps: 15, watchingFps: 30, interactingFps: 60 }
+/** The capture rate for a mirror in this state. */
+export function captureRate(state: { input: boolean; selected: boolean; engaged: boolean; resting: boolean }): number {
+  if (state.input && state.selected && state.engaged) return captureCaps.interactingFps
+  return state.selected && !state.resting ? captureCaps.watchingFps : captureCaps.restingFps
+}
 /** Aspect-preserving fit inside the capture budget — capping one axis alone would squash the mirror. */
 function fitWithin(width: number, height: number, maxWidth: number, maxHeight: number): { width: number; height: number } {
   const scale = Math.min(1,maxWidth / width,maxHeight / height)
@@ -69,7 +79,7 @@ export interface CaptureOptions { width?: number; height?: number; frameRate?: n
 export function captureConstraints(paneWidth = 0, paneHeight = 0, fps?: number): MediaTrackConstraints {
   const width = Math.round(paneWidth), height = Math.round(paneHeight)
   const size = width >= 128 && height >= 128 ? fitWithin(width,height,captureCaps.width,captureCaps.height) : undefined
-  const frameRate = fps === captureCaps.interactingFps ? captureCaps.interactingFps : captureCaps.watchingFps
+  const frameRate = fps === captureCaps.interactingFps || fps === captureCaps.restingFps ? fps : captureCaps.watchingFps
   return { ...(size ? { width:{ideal:size.width},height:{ideal:size.height} } : {}),frameRate:{ideal:frameRate,max:frameRate} }
 }
 export function captureWindow(id: string, options: CaptureOptions = {}): Promise<MediaStream> {

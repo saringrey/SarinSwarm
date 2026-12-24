@@ -74,6 +74,8 @@ export interface Preferences {
   splashDither: boolean
   splashDitherStrength: number
   notifications: boolean
+  /** Decoration holds still while Swarm is behind another app. */
+  restWhenBehind: boolean
   menuBar: boolean
   /** Minutes of inactivity before the screensaver; 0 turns it off. */
   screensaverMinutes: number
@@ -100,7 +102,7 @@ export const preferenceDefaults: Preferences = {
   glassBlur: 18, controlOpacity: 88, panelRadius: 20,
   flowerEnabled: true, flowerOpacity: 0.62, flowerGlow: 0.5, flowerPointer: true,
   launchIntro: true, launchSound: true, splashRim: true, splashDither: true, splashDitherStrength: 0.45,
-  notifications: true, menuBar: true, screensaverMinutes: 0, soundCues: false, nowPlayingGlow: true,
+  notifications: true, restWhenBehind: true, menuBar: true, screensaverMinutes: 0, soundCues: false, nowPlayingGlow: true,
   statusColors: { working: 'accent', idle: 'neutral', error: 'error', waiting: 'warning', success: 'success' },
   collapsibleSidebar: true
 }
@@ -184,7 +186,7 @@ export function normalizePreferences(value: unknown): Preferences {
     glassBlur: Math.round(clamp(p.glassBlur, d.glassBlur, 0, 40)),
     controlOpacity: Math.round(clamp(p.controlOpacity, d.controlOpacity, 40, 100)),
     panelRadius: Math.round(clamp(p.panelRadius, d.panelRadius, 0, 32)),
-    ...Object.fromEntries(['flowerEnabled','flowerPointer','launchIntro','launchSound','splashRim','splashDither','notifications','menuBar','soundCues','nowPlayingGlow'].map(key=>[key,typeof p[key as keyof Preferences]==='boolean' ? p[key as keyof Preferences]:d[key as keyof Preferences]])) as Pick<Preferences,'flowerEnabled'|'flowerPointer'|'launchIntro'|'launchSound'|'splashRim'|'splashDither'|'notifications'|'menuBar'|'soundCues'|'nowPlayingGlow'>,
+    ...Object.fromEntries(['flowerEnabled','flowerPointer','launchIntro','launchSound','splashRim','splashDither','notifications','restWhenBehind','menuBar','soundCues','nowPlayingGlow'].map(key=>[key,typeof p[key as keyof Preferences]==='boolean' ? p[key as keyof Preferences]:d[key as keyof Preferences]])) as Pick<Preferences,'flowerEnabled'|'flowerPointer'|'launchIntro'|'launchSound'|'splashRim'|'splashDither'|'notifications'|'restWhenBehind'|'menuBar'|'soundCues'|'nowPlayingGlow'>,
     flowerOpacity: clamp(p.flowerOpacity, d.flowerOpacity, 0, 1),
     flowerGlow: clamp(p.flowerGlow, d.flowerGlow, 0, 1),
     splashDitherStrength: clamp(p.splashDitherStrength, d.splashDitherStrength, 0, 1),

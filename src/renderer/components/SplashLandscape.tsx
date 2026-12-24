@@ -1,3 +1,4 @@
+import { ambientResting, onAmbientChange } from '../lib/ambient'
 import { useEffect, useRef, useState } from 'react'
 import { StackItem } from '@astryxdesign/core'
 import valley from '../assets/forest-valley.webp'
@@ -208,12 +209,18 @@ export default function SplashLandscape({ night = false }: { night?: boolean }) 
     return () => query.removeEventListener('change', update)
   }, [])
 
+  // The scene's drawing buffer is the size of the whole window. Leaving the launch screen gives it
+  // back at once instead of whenever the canvas happens to be collected. Only on unmount: a lost
+  // context cannot be handed out again to the same canvas when the effect below re-runs.
+  const context = useRef<WebGLRenderingContext | null>(null)
+  useEffect(() => () => { context.current?.getExtension('WEBGL_lose_context')?.loseContext() }, [])
   useEffect(() => {
     if (still) return
     const canvas = canvasRef.current
     if (!canvas) return
     setStatus('loading')
     const gl = canvas.getContext('webgl', { alpha: false, depth: false, antialias: false, powerPreference: 'low-power' })
+    context.current = gl
     if (!gl) { setStatus('fallback'); return }
     const vertex = gl.createShader(gl.VERTEX_SHADER)
     const fragment = gl.createShader(gl.FRAGMENT_SHADER)
@@ -276,7 +283,7 @@ export default function SplashLandscape({ night = false }: { night?: boolean }) 
     let ready = false
     const image = new Image()
     const draw = (now: number) => {
-      if (disposed || !ready || document.hidden || gl.isContextLost()) return
+      if (disposed || !ready || ambientResting() || gl.isContextLost()) return
       const editing = document.activeElement?.matches('input, textarea, [contenteditable="true"]')
       elapsed += previous ? Math.min(now - previous, 50) * .001 * setupSpeed * (editing ? .15 : 1) : 0
       previous = now
@@ -301,7 +308,7 @@ export default function SplashLandscape({ night = false }: { night?: boolean }) 
     const restart = () => {
       cancelAnimationFrame(frame)
       previous = 0
-      if (!document.hidden) frame = requestAnimationFrame(draw)
+      if (!ambientResting()) frame = requestAnimationFrame(draw)
     }
     image.onload = () => {
       if (disposed || gl.isContextLost()) return
@@ -319,7 +326,7 @@ export default function SplashLandscape({ night = false }: { night?: boolean }) 
     const restored = () => setGeneration(value => value + 1)
     canvas.addEventListener('webglcontextlost', lost)
     canvas.addEventListener('webglcontextrestored', restored)
-    document.addEventListener('visibilitychange', restart)
+    const offAmbient = onAmbientChange(restart)
     image.src = valley
     return () => {
       disposed = true
@@ -328,7 +335,7 @@ export default function SplashLandscape({ night = false }: { night?: boolean }) 
       image.onerror = null
       canvas.removeEventListener('webglcontextlost', lost)
       canvas.removeEventListener('webglcontextrestored', restored)
-      document.removeEventListener('visibilitychange', restart)
+      offAmbient()
       window.removeEventListener('pointermove', follow)
       release()
     }

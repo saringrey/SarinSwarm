@@ -1,3 +1,4 @@
+import { ambientResting, cancelBeat, onAmbientChange, requestBeat } from '../../lib/ambient'
 import {useEffect,useRef,useSyncExternalStore} from 'react'
 import {usePreferences} from '../../lib/preferences'
 import {asciiRecipe as recipe} from '../../lib/ascii-recipe'
@@ -5,7 +6,6 @@ import photoUrl from '../../assets/ascii-earth.jpg'
 import maskUrl from '../../assets/ascii-mask.png'
 
 const MAX_PIXELS=2_400_000
-const FRAME_INTERVAL=1000/30
 const chars=' .:-=+*#%@'
 const clamp=(value: number)=>Math.max(0,Math.min(1,value))
 const luminance=(r: number,g: number,b: number)=>.2126*r+.7152*g+.0722*b
@@ -68,22 +68,23 @@ export default function AsciiBackground() {
     const canvas=ref.current!
     const output=canvas.getContext('2d',{alpha:false})
     if(!output) return
-    let alive=true,frame=0,last=0,resizeFrame=0
+    let alive=true,frame=0,resizeFrame=0
     let paint: ((time: number)=>void)|undefined
     let rebuild: (()=>void)|undefined
-    const stop=()=>{cancelAnimationFrame(frame);frame=0}
+    const stop=()=>{cancelBeat(frame);frame=0}
     const tick=(time: number)=>{
-      if(!alive || document.hidden || paused) {stop();return}
-      if(time-last>=FRAME_INTERVAL) {paint?.(time/1000);last=time}
-      frame=requestAnimationFrame(tick)
+      if(!alive || ambientResting() || paused) {stop();return}
+      paint?.(time/1000)
+      frame=requestBeat(tick)
     }
-    const resume=()=>{stop();if(paint && !paused && !document.hidden) frame=requestAnimationFrame(tick)}
-    const visibility=()=>{if(document.hidden) stop();else {paint?.(0);resume()}}
+    const resume=()=>{stop();if(paint && !paused && !ambientResting()) frame=requestBeat(tick)}
+    const visibility=()=>{if(ambientResting()) stop();else {paint?.(0);resume()}}
+    const offAmbient=onAmbientChange(visibility)
     const observer=new ResizeObserver(()=>{
       cancelAnimationFrame(resizeFrame)
       resizeFrame=requestAnimationFrame(()=>rebuild?.())
     })
-    observer.observe(canvas);document.addEventListener('visibilitychange',visibility)
+    observer.observe(canvas)
     void Promise.all([loadImage(photoUrl),loadImage(maskUrl)]).then(([photo,mask])=>{
       if(!alive) return
       rebuild=()=>{
@@ -190,7 +191,7 @@ export default function AsciiBackground() {
       }
       rebuild()
     }).catch(error=>{if(alive) console.error(error)})
-    return ()=>{alive=false;stop();cancelAnimationFrame(resizeFrame);observer.disconnect();document.removeEventListener('visibilitychange',visibility)}
+    return ()=>{alive=false;stop();cancelAnimationFrame(resizeFrame);observer.disconnect();offAmbient()}
   },[paused])
   return <canvas ref={ref} data-ascii-background aria-hidden="true" style={{position:'absolute',inset:0,width:'100%',height:'100%',pointerEvents:'none'}} />
 }

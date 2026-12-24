@@ -10,7 +10,8 @@ import { Icons } from '../lib/icons'
 const {AppWindow, RefreshCw, X, ChevronDown, ChevronUp, Scaling, Menu, PanelsTopLeft, Ellipsis, SlidersHorizontal} = Icons
 import type { NativeInput, NativeWindow, NativeMenuItem } from '../../shared/bridge'
 import type { AppProgram } from '../lib/projects'
-import { appWindows, captureConstraints, captureWindow, mirroredWindows, useRun } from '../lib/automation'
+import { appWindows, captureConstraints, captureRate, captureWindow, mirroredWindows, useRun } from '../lib/automation'
+import { ambientResting, onAmbientChange } from '../lib/ambient'
 import { workspaceChord } from '../lib/shortcuts'
 import { contentInsets, darkInsets, mapPointer, noInsets, transparentInsets, type FrameInsets } from '../../shared/pointer-mapping'
 import { InlineMessage } from './ui/feedback'
@@ -116,6 +117,9 @@ function NativeWindowPane({ api,containerApi,params }: IDockviewPanelProps<Nativ
   const [windowChoices,setWindowChoices] = useState<NativeWindow[] | null>(null)
   const [selected,setSelected]=useState(containerApi.activePanel?.id===api.id)
   const [keyboardFocused,setKeyboardFocused]=useState(false)
+  // Engaged: the pointer is over the mirror, or keys went to it a moment ago.
+  const [engaged,setEngaged]=useState(false)
+  const [resting,setResting]=useState(ambientResting)
   const surface = useRef<HTMLDivElement>(null)
   const {appearance,patch,customizing,setCustomizing}=usePaneAppearance(api,params.appearance)
   const controlsCollapsed=appearance.collapsed
@@ -218,12 +222,12 @@ function NativeWindowPane({ api,containerApi,params }: IDockviewPanelProps<Nativ
     return () => { stopped = true; clearInterval(timer); media.cancelVideoFrameCallback?.(handle) }
   }, [connected, api, window.windowId])
   useEffect(() => {
-    // Watching traffic stays at 30 fps; enabling input raises the live mirror to 60.
+    // The rate follows how the mirror is being used; see captureRate.
     // The capture also follows the pane's size, so a pane made larger stays sharp instead of
     // upscaling the size it had when the mirror started.
     const element = surface.current
     if (!connected || !element) return
-    const frameRate = inputEnabled && selected ? 60:30
+    const frameRate = captureRate({input:inputEnabled,selected,engaged,resting})
     let timer: ReturnType<typeof setTimeout> | undefined, previous = ''
     const apply = () => {
       const constraints = captureConstraints(element.clientWidth * devicePixelRatio,element.clientHeight * devicePixelRatio,frameRate)
@@ -236,7 +240,20 @@ function NativeWindowPane({ api,containerApi,params }: IDockviewPanelProps<Nativ
     const observer = new ResizeObserver(() => { clearTimeout(timer); timer = setTimeout(apply,200) })
     observer.observe(element)
     return () => { clearTimeout(timer); observer.disconnect() }
-  },[connected,inputEnabled,selected])
+  },[connected,inputEnabled,selected,engaged,resting])
+  useEffect(() => onAmbientChange(() => setResting(ambientResting())),[])
+  useEffect(() => {
+    const element = surface.current
+    if (!connected || !element) return
+    let inside = false, timer: ReturnType<typeof setTimeout> | undefined
+    // The rate drops a moment after the pointer leaves, so crossing a pane edge does not flap it.
+    const rest = () => { clearTimeout(timer); timer = setTimeout(() => { if (!inside) setEngaged(false) },1500) }
+    const enter = () => { inside = true; clearTimeout(timer); setEngaged(true) }
+    const leave = () => { inside = false; rest() }
+    const typed = () => { setEngaged(true); rest() }
+    element.addEventListener('pointerenter',enter); element.addEventListener('pointermove',enter,{passive:true}); element.addEventListener('pointerleave',leave); element.addEventListener('keydown',typed)
+    return () => { clearTimeout(timer); element.removeEventListener('pointerenter',enter); element.removeEventListener('pointermove',enter); element.removeEventListener('pointerleave',leave); element.removeEventListener('keydown',typed); setEngaged(false) }
+  },[connected])
   useEffect(() => {
     // The real window is kept exactly behind this pane, at the pane's size unless the user chose
     // to keep its own. Behind Swarm it keeps drawing, and switching to the app finds its window
